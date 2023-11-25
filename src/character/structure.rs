@@ -1,0 +1,193 @@
+use resvg::usvg;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+use super::bounding_box::*;
+use super::component::*;
+use super::position::*;
+use crate::character::SubCharacter;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CharStructure {
+    pub components: Vec<CharComponentSpec>,
+    pub next: Vec<CharPosition>,
+}
+
+impl Default for CharStructure {
+    fn default() -> Self {
+        CharStructure {
+            components: Vec::new(),
+            next: vec![CharPosition {
+                x: 0.0,
+                y: 0.0,
+                anchor: CharPositionAnchor::BoundingBox(BoundingBoxAnchor::right()),
+            }],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoundingBoxResolveError {
+    component: String,
+    err: PosResolveError,
+}
+
+impl BoundingBoxResolveError {
+    fn comp_with_err(tag: String, err: PosResolveError) -> Self {
+        Self {
+            component: tag,
+            err,
+        }
+    }
+}
+
+impl CharStructure {
+    pub fn resolve_bb(
+        &self,
+        mut realization: Option<&mut HashMap<String, SubCharacter>>,
+    ) -> Result<ResolvedChar, Vec<BoundingBoxResolveError>> {
+        let mut components_local = self.components.clone();
+        let mut resolver_state = PartiallyResolvedChar::default();
+
+        // phase 1: resolve until no resolvable components are left
+        let mut len_prev = components_local.len() + 1;
+        while len_prev > components_local.len() {
+            len_prev = components_local.len();
+            components_local.retain(|comp| {
+                match comp.get_bb(
+                    &resolver_state,
+                    realization.as_mut().map(|r| r.get_mut(&comp.tag)).flatten(),
+                ) {
+                    Ok(bb) => {
+                        resolver_state.components.insert(comp.tag.clone(), bb);
+                        false
+                    }
+                    _ => true,
+                }
+            })
+        }
+
+        // phase 2: set parent bounding box
+        resolver_state.bb = Some(
+            resolver_state
+                .components
+                .iter()
+                .map(|(_, (tf, bb))| bb.transform(tf))
+                .fold(BoundingBox::default(), |prev, new| prev.max(&new)),
+        );
+
+        // phase 3: try to resolve remaining components
+        len_prev = components_local.len() + 1;
+        while len_prev > components_local.len() {
+            len_prev = components_local.len();
+            components_local.retain(|comp| {
+                match comp.get_bb(
+                    &resolver_state,
+                    realization.as_mut().map(|r| r.get_mut(&comp.tag)).flatten(),
+                ) {
+                    Ok(bb) => {
+                        resolver_state.components.insert(comp.tag.clone(), bb);
+                        false
+                    }
+                    _ => true,
+                }
+            })
+        }
+
+        if components_local.len() == 0 {
+            Ok(resolver_state.into())
+        } else {
+            Err(components_local
+                .iter()
+                .map(|comp| {
+                    BoundingBoxResolveError::comp_with_err(
+                        comp.tag.clone(),
+                        comp.get_bb(
+                            &resolver_state,
+                            realization.as_mut().map(|r| r.get_mut(&comp.tag)).flatten(),
+                        )
+                        .err()
+                        .unwrap_or(PosResolveError::InvalidSpec("unknown error".to_string())),
+                    )
+                })
+                .collect())
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct PartiallyResolvedChar {
+    pub bb: Option<BoundingBox>,
+    pub components: HashMap<String, (usvg::Transform, BoundingBox)>,
+}
+
+impl Default for PartiallyResolvedChar {
+    fn default() -> Self {
+        Self {
+            bb: None,
+            components: HashMap::new(),
+        }
+    }
+}
+
+impl From<ResolvedChar> for PartiallyResolvedChar {
+    fn from(value: ResolvedChar) -> Self {
+        Self {
+            bb: Some(value.bb),
+            components: value.components,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ResolvedChar {
+    pub bb: BoundingBox,
+    pub components: HashMap<String, (usvg::Transform, BoundingBox)>,
+}
+
+impl From<PartiallyResolvedChar> for ResolvedChar {
+    fn from(value: PartiallyResolvedChar) -> Self {
+        Self {
+            bb: value.bb.unwrap_or_default(),
+            components: value.components,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CharVariant {
+    pub structure: CharStructure,
+    pub conditions: Vec<()>,
+    pub tag: String,
+}
+
+impl Default for CharVariant {
+    fn default() -> Self {
+        CharVariant {
+            structure: CharStructure::default(),
+            conditions: Vec::new(),
+            tag: "default".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CharDefinition {
+    pub variants: Vec<CharVariant>,
+}
+
+impl Default for CharDefinition {
+    fn default() -> Self {
+        CharDefinition {
+            variants: vec![CharVariant::default()],
+        }
+    }
+}
+
+impl CharDefinition {
+    pub fn get_structure(&self) -> Option<CharStructure> {
+        Some(self.variants[0].structure.clone())
+    }
+}
+
+pub type CharLibrary = HashMap<String, CharDefinition>;
