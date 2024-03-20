@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use super::bounding_box::*;
 use super::component::*;
 use super::position::*;
+use super::CharCondition;
+use super::CharContext;
 use crate::character::SubCharacter;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -157,8 +159,17 @@ impl From<PartiallyResolvedChar> for ResolvedChar {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharVariant {
     pub structure: CharStructure,
-    pub conditions: Vec<()>,
+    pub conditions: Vec<CharCondition>,
     pub tag: String,
+}
+
+impl CharVariant {
+    pub fn check(&self, context: &CharContext) -> bool {
+        match self.conditions.iter().map(|cond| cond.check(context)).reduce(|a, b| a & b) {
+            Some(b) => b,
+            None => true
+        }
+    }
 }
 
 impl Default for CharVariant {
@@ -185,8 +196,8 @@ impl Default for CharDefinition {
 }
 
 impl CharDefinition {
-    pub fn get_structure(&self) -> Option<CharStructure> {
-        Some(self.variants[0].structure.clone())
+    pub fn get_structure(&self, context: &CharContext) -> Option<CharStructure> {
+        self.variants.iter().filter(|var| var.check(context)).next().map(|var| var.structure.clone())
     }
 }
 

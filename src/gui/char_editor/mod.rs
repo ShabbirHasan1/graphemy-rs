@@ -1,6 +1,7 @@
 mod comp_panel;
 mod details_panel;
 mod structure_edit;
+mod variant_panel;
 
 use crate::character::*;
 use crate::save::FileSettings;
@@ -112,6 +113,9 @@ impl CharEditor {
                                             as &str
                                     },
                                 );
+                            ui.menu_button("⚙", |ui| {
+                                variant_panel::show(ui, self.character.variants.get_mut(self.sel_variant).unwrap(), self.id);
+                            });
                             if ui.button("+").clicked() {
                                 let mut new_var = self
                                     .character

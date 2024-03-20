@@ -6,6 +6,10 @@ mod component;
 pub use component::*;
 mod position;
 pub use position::*;
+mod context;
+pub use context::*;
+mod condition;
+pub use condition::*;
 
 use crate::parsing::*;
 use crate::save::FileSettings;
@@ -22,11 +26,11 @@ pub struct Character {
 
 impl Character {
     /// Creates a drawable character from a `CharStructure` and a `ParsedCharacter`.
-    pub fn realize_from(spec: &ParsedCharacter, char_lib: &CharLibrary) -> Option<Character> {
+    pub fn realize_from(spec: &ParsedCharacter, char_lib: &CharLibrary, context: &CharContext) -> Option<Character> {
         let mut subchars: HashMap<String, SubCharacter> = HashMap::new();
         if let Some(structure) = char_lib
             .get(&spec.name)
-            .map(|d| d.get_structure())
+            .map(|d| d.get_structure(context))
             .flatten()
         {
             structure
@@ -38,7 +42,7 @@ impl Character {
                         match comp {
                             CharComponent::Container(_) => match sub_spec {
                                 ParsedCharacterSlot::Single(pchar) => {
-                                    if let Some(new_char) = Character::realize_from(pchar, char_lib)
+                                    if let Some(new_char) = Character::realize_from(pchar, char_lib, context.clone().enter_container(tag.to_string(), 1))
                                     {
                                         subchars.insert(
                                             tag.to_string(),
@@ -47,9 +51,15 @@ impl Character {
                                     }
                                 }
                                 ParsedCharacterSlot::Container { contents } => {
+                                    let mut local_context = context.clone();
+                                    local_context.enter_container(tag.to_string(), contents.len() as u32);
                                     let new_container = contents
                                         .iter()
-                                        .map(|pchar| Character::realize_from(pchar, char_lib))
+                                        .map(|pchar| {
+                                            let realization = Character::realize_from(pchar, char_lib, &local_context);
+                                            local_context.incr_pos();
+                                            realization
+                                        })
                                         .flatten()
                                         .collect();
                                     subchars.insert(
@@ -63,7 +73,7 @@ impl Character {
                             },
                             CharComponent::Reference => {
                                 if let ParsedCharacterSlot::Single(pchar) = sub_spec {
-                                    if let Some(new_char) = Character::realize_from(pchar, char_lib)
+                                    if let Some(new_char) = Character::realize_from(pchar, char_lib, context.clone().enter_container(tag.to_string(), 1))
                                     {
                                         subchars.insert(
                                             tag.to_string(),

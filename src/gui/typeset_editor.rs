@@ -1,4 +1,4 @@
-use crate::{character, parsing, save, text_layout};
+use crate::{character::{self, CharContext}, parsing, save, text_layout};
 
 use resvg::{self, tiny_skia, usvg};
 
@@ -64,9 +64,15 @@ impl Typesetter {
                                 pchars.iter().map(|pc| pc.to_string()).collect::<Vec<_>>()
                             );
                             self.err_str = None;
+                            let mut context = CharContext::default();
+                            context.container_size = pchars.len() as u32;
                             let chars = pchars
                                 .iter()
-                                .filter_map(|p| character::Character::realize_from(&p, library))
+                                .filter_map(|p| {
+                                    let prev_context = context.clone();
+                                    context.incr_pos();
+                                    character::Character::realize_from(&p, library, &prev_context)}
+                                )
                                 .collect();
                             match text_layout::typeset(
                                 chars,
