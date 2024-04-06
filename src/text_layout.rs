@@ -12,12 +12,14 @@ pub fn typeset(
     let mut tf = usvg::Transform::identity();
     let mut bbox = character::BoundingBox::default();
 
+    let context = character::CharContext::default();
+
     for mut char in input {
         let bb = char.get_bb()?;
         bbox = bbox.max(&bb.transform(&tf));
         let char_node = char.draw(&tf, settings);
         root.append(char_node);
-        let next = char.next();
+        let next = char.next(&context);
         tf = tf.post_translate(next.0, next.1);
     }
 

@@ -12,18 +12,20 @@ use crate::character::SubCharacter;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharStructure {
     pub components: Vec<CharComponentSpec>,
-    pub next: Vec<CharPosition>,
+    pub next: Vec<(CharPosition, Vec<CharCondition>)>,
 }
 
 impl Default for CharStructure {
     fn default() -> Self {
         CharStructure {
             components: Vec::new(),
-            next: vec![CharPosition {
-                x: 0.0,
-                y: 0.0,
-                anchor: CharPositionAnchor::BoundingBox(BoundingBoxAnchor::right()),
-            }],
+            next: vec![
+                (CharPosition {
+                    x: 0.0,
+                    y: 0.0,
+                    anchor: CharPositionAnchor::BoundingBox(BoundingBoxAnchor::right()),
+                }, vec![])
+                ],
         }
     }
 }
@@ -114,6 +116,13 @@ impl CharStructure {
                 })
                 .collect())
         }
+    }
+
+    pub fn get_next<'a> (&'a self, context: &CharContext) -> Option<&'a CharPosition> {
+        self.next.iter().filter_map(|(pos, cond)| {
+            let valid = cond.iter().map(|cond| cond.check(context)).reduce(|a, b| a | b).unwrap_or(true);
+            if valid {Some(pos)} else {None}
+        }).next()
     }
 }
 

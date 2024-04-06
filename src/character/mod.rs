@@ -190,10 +190,9 @@ impl Character {
         }
     }
 
-    pub fn next(self) -> (f32, f32) {
+    pub fn next(self, context: &CharContext) -> (f32, f32) {
         self.structure
-            .next
-            .first()
+            .get_next(context)
             .unwrap()
             .resolve(
                 &usvg::Transform::identity(),

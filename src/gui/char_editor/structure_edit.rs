@@ -304,7 +304,7 @@ pub(super) fn show(
                 }
             }
             for next in &structure.next {
-                let pos_resolved = next.resolve(&transform, &as_partially_resolved).unwrap();
+                let pos_resolved = next.0.resolve(&transform, &as_partially_resolved).unwrap();
                 painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::BLUE);
             }
 

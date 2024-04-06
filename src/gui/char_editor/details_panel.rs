@@ -1,8 +1,9 @@
 use crate::{character::*, save::FileSettings};
+use super::cond_panel;
 
 pub enum DetailsComponent<'a> {
     Component(&'a mut CharComponentSpec),
-    Next(&'a mut CharPosition),
+    Next(&'a mut CharPosition, &'a mut Vec<CharCondition>),
 }
 
 pub(super) fn show(
@@ -78,12 +79,13 @@ pub(super) fn show(
                     CharComponent::Container(layout) => todo!(),
                 }
             }
-            Some(DetailsComponent::Next(pos)) => {
+            Some(DetailsComponent::Next(pos, cond)) => {
                 ui.allocate_space((0.0, 5.0).into());
                 ui.horizontal(|ui| {
                     ui.label("Next position");
                     pos_entry(ui, pos);
                 });
+                cond_panel::show(ui, cond, &format!("next_{id}"))
             }
             None => {
                 ui.label("no component selected");

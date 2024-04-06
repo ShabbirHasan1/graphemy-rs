@@ -2,6 +2,7 @@ mod comp_panel;
 mod details_panel;
 mod structure_edit;
 mod variant_panel;
+mod cond_panel;
 
 use crate::character::*;
 use crate::save::FileSettings;
@@ -184,7 +185,7 @@ impl CharEditor {
                             .next
                             .get_mut(idx)
                         {
-                            Some(details_panel::DetailsComponent::Next(next))
+                            Some(details_panel::DetailsComponent::Next(&mut next.0, &mut next.1))
                         } else {
                             None
                         }
