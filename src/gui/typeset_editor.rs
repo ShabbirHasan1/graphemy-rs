@@ -66,15 +66,11 @@ impl Typesetter {
                             self.err_str = None;
                             let mut context = CharContext::default();
                             context.container_size = pchars.len() as u32;
-                            let chars = pchars
-                                .iter()
-                                .filter_map(|p| {
-                                    let prev_context = context.clone();
-                                    context.incr_pos();
-                                    character::Character::realize_from(&p, library, &prev_context)}
-                                )
-                                .collect();
-                            match text_layout::typeset(
+                            let chars = text_layout::typeset(pchars, library).unwrap_or_else(|e| {
+                                self.err_str = Some(format!("could not typeset: {e:?}"));
+                                vec![]
+                            });
+                            match text_layout::render(
                                 chars,
                                 ui.available_width().max(ui.available_height()) * 2.0,
                                 settings,

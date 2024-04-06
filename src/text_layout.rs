@@ -1,26 +1,47 @@
 use crate::character;
+use crate::parsing::ParsedCharacter;
 use crate::save::FileSettings;
 use resvg::usvg;
 
-pub fn typeset(
-    input: Vec<character::Character>,
+#[derive(Debug)]
+pub enum LayoutError {
+    NoCharVariant,
+    NoCharNext
+}
+
+pub fn typeset(pchars: Vec<ParsedCharacter>, library: &character::CharLibrary) -> Result<Vec<(character::Character, usvg::Transform)>, LayoutError> {
+    let mut context = character::CharContext::default();
+    context.container_size = pchars.len() as u32;
+
+    let mut tf = usvg::Transform::identity();
+    pchars
+        .iter()
+        .map(|p| {
+            let char_tf = tf.clone();
+            let mut char = character::Character::realize_from(&p, library, &context).ok_or(LayoutError::NoCharVariant)?;
+            char.get_bb();
+            let next = char.next(&context);
+            tf = tf.post_translate(next.0, next.1);
+            context.incr_pos();
+            Ok((char, char_tf))
+        })
+        .collect()
+}
+
+pub fn render(
+    input: Vec<(character::Character, usvg::Transform)>,
     size: f32,
     settings: &FileSettings,
 ) -> Result<usvg::Tree, Vec<character::BoundingBoxResolveError>> {
     let root = usvg::Node::new(usvg::NodeKind::Group(usvg::Group::default()));
 
-    let mut tf = usvg::Transform::identity();
     let mut bbox = character::BoundingBox::default();
 
-    let context = character::CharContext::default();
-
-    for mut char in input {
+    for (mut char, tf) in input {
         let bb = char.get_bb()?;
         bbox = bbox.max(&bb.transform(&tf));
         let char_node = char.draw(&tf, settings);
         root.append(char_node);
-        let next = char.next(&context);
-        tf = tf.post_translate(next.0, next.1);
     }
 
     let bb_with_margin = bbox.expand(5.0);
