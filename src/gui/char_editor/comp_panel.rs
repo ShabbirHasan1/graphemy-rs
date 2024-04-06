@@ -117,6 +117,14 @@ pub(super) fn show(
                         active_structure.components.len() - 1,
                     ));
                 };
+                if ui.button("n").on_hover_text("add new next position").clicked() {
+                    active_structure
+                        .next
+                        .push((CharPosition::new((0.0, 0.0)), Vec::new()));
+                    *sel_component = Some(SelComponent::Next(
+                        active_structure.next.len() - 1,
+                    ));
+                };
             });
         });
 }
