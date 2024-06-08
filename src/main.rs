@@ -9,5 +9,5 @@ fn main() {
         "graphemy",
         eframe::NativeOptions::default(),
         Box::new(|_cc| Box::new(gui::main_window::MainWindow::default())),
-    );
+    ).expect("egui exploded");
 }

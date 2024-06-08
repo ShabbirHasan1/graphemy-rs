@@ -53,8 +53,7 @@ impl PathSegment {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum CharContainerLayout {
-    Horizontal,
-    Vertical,
+    Auto,
     FixedSize,
 }
 
@@ -223,7 +222,19 @@ impl CharComponentSpec {
                 Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb()?)),
                 Some(SubCharacter::Container(_)) => unreachable!(),
             },
-            _ => todo!(),
+            CharComponent::Container(_) => match realization {
+                None | Some(SubCharacter::Empty) => Ok((self_tf, BoundingBox::default())),
+                Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb()?)),
+                Some(SubCharacter::Container(chars)) => {
+                    let bbs = chars.iter_mut()
+                        .map(|(ch, tf)| {
+                            Ok(ch.get_bb()?.transform(tf))
+                        })
+                        .collect::<Result<Vec<_>, PosResolveError>>()?;
+                    let bb = bbs.iter().fold(BoundingBox::default(), |a, b| a.max(b));
+                    Ok((self_tf, bb))
+                }
+            }
         }
     }
 }

@@ -215,7 +215,7 @@ pub(super) fn show(
                 }
             };
 
-            for mut comp in structure.components.iter_mut() {
+            for comp in structure.components.iter_mut() {
                 let (local_tf, _) = comp.get_bb(&as_partially_resolved, None).unwrap();
                 let total_tf = transform.pre_concat(local_tf);
                 let pos_resolved = comp
@@ -225,6 +225,9 @@ pub(super) fn show(
                 match &mut comp.comp {
                     CharComponent::Reference => {
                         painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::GREEN)
+                    }
+                    CharComponent::Container(_) => {
+                        painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::RED)
                     }
                     CharComponent::Path {
                         segments,
@@ -300,7 +303,6 @@ pub(super) fn show(
                             }
                         }
                     }
-                    _ => {}
                 }
             }
             for next in &structure.next {

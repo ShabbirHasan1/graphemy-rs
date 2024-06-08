@@ -69,23 +69,27 @@ impl ParserEditor {
                                     .num_columns(1)
                                     .show(ui, |ui| {
                                         for (idx, (name, rule)) in parser.rules.iter().enumerate() {
-                                        let label = ui.add_sized(
-                                            (ui.available_width(), 18.0),
-                                            egui::SelectableLabel::new(
-                                                self.sel_rule == Some(idx),
-                                                name,
-                                            ),
-                                        );
-                                        if label.clicked() {
-                                            self.sel_rule = Some(idx);
-                                            self.display_rule = Some((name.clone(), rule.spec.clone(), rule.rule_type))
-                                        }
-                                        label.context_menu(|ui| {
-                                            if ui.button("Delete").clicked() {
-                                                schedule_delete = Some(idx);
-                                                ui.close_menu();
+                                            let label = ui.add_sized(
+                                                (ui.available_width(), 18.0),
+                                                egui::SelectableLabel::new(
+                                                    self.sel_rule == Some(idx),
+                                                    name,
+                                                ),
+                                            );
+                                            if label.clicked() {
+                                                self.sel_rule = Some(idx);
+                                                self.display_rule = Some((
+                                                    name.clone(),
+                                                    rule.spec.clone(),
+                                                    rule.rule_type,
+                                                ))
                                             }
-                                        });
+                                            label.context_menu(|ui| {
+                                                if ui.button("Delete").clicked() {
+                                                    schedule_delete = Some(idx);
+                                                    ui.close_menu();
+                                                }
+                                            });
                                             ui.end_row();
                                         }
                                     });

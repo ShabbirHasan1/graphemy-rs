@@ -7,14 +7,20 @@ pub enum CharCondition {
     TopLevel,
     ContainerName(String),
     ContainerPos(i32),
-    ContainerDepth(u32)
+    ContainerDepth(u32),
 }
 
 impl CharCondition {
     pub fn check(&self, context: &CharContext) -> bool {
         match self {
             Self::TopLevel => context.container_name.is_none(),
-            Self::ContainerName(name) => if let Some(ref actual) = context.container_name {name == actual} else {false},
+            Self::ContainerName(name) => {
+                if let Some(ref actual) = context.container_name {
+                    name == actual
+                } else {
+                    false
+                }
+            }
             Self::ContainerDepth(depth) => *depth == context.container_depth,
             Self::ContainerPos(pos) => {
                 if *pos >= 0 {

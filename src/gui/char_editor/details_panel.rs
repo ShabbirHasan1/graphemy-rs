@@ -1,5 +1,5 @@
-use crate::{character::*, save::FileSettings};
 use super::cond_panel;
+use crate::{character::*, save::FileSettings};
 
 pub enum DetailsComponent<'a> {
     Component(&'a mut CharComponentSpec),
@@ -76,7 +76,9 @@ pub(super) fn show(
                     CharComponent::Reference => {
                         ui.allocate_space(ui.available_size());
                     }
-                    CharComponent::Container(layout) => todo!(),
+                    CharComponent::Container(_layout) => {
+                        ui.allocate_space(ui.available_size());
+                    }
                 }
             }
             Some(DetailsComponent::Next(pos, cond)) => {

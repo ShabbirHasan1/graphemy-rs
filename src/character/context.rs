@@ -23,6 +23,11 @@ impl CharContext {
 
 impl Default for CharContext {
     fn default() -> Self {
-        Self { container_name: None, container_pos: 0, container_size: 1, container_depth: 0 }
+        Self {
+            container_name: None,
+            container_pos: 0,
+            container_size: 1,
+            container_depth: 0,
+        }
     }
 }

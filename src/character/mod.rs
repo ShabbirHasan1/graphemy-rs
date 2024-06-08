@@ -11,7 +11,8 @@ pub use context::*;
 mod condition;
 pub use condition::*;
 
-use crate::parsing::*;
+use crate::text_layout::LayoutError;
+use crate::{parsing::*, text_layout};
 use crate::save::FileSettings;
 use resvg::usvg;
 use std::collections::HashMap;
@@ -26,7 +27,11 @@ pub struct Character {
 
 impl Character {
     /// Creates a drawable character from a `CharStructure` and a `ParsedCharacter`.
-    pub fn realize_from(spec: &ParsedCharacter, char_lib: &CharLibrary, context: &CharContext) -> Option<Character> {
+    pub fn realize_from(
+        spec: &ParsedCharacter,
+        char_lib: &CharLibrary,
+        context: &CharContext,
+    ) -> Result<Option<Character>, LayoutError> {
         let mut subchars: HashMap<String, SubCharacter> = HashMap::new();
         if let Some(structure) = char_lib
             .get(&spec.name)
@@ -37,31 +42,24 @@ impl Character {
                 .components
                 .iter()
                 .filter(|c| c.has_inner())
-                .for_each(|CharComponentSpec { comp, pos: _, tag }| {
+                .map(|CharComponentSpec { comp, pos: _, tag }| {
                     if let Some(sub_spec) = spec.content.get(tag) {
                         match comp {
                             CharComponent::Container(_) => match sub_spec {
                                 ParsedCharacterSlot::Single(pchar) => {
-                                    if let Some(new_char) = Character::realize_from(pchar, char_lib, context.clone().enter_container(tag.to_string(), 1))
-                                    {
+                                    if let Some(new_char) = Character::realize_from(
+                                        pchar,
+                                        char_lib,
+                                        context.clone().enter_container(tag.to_string(), 1),
+                                    )? {
                                         subchars.insert(
                                             tag.to_string(),
-                                            SubCharacter::Container(vec![new_char]),
+                                            SubCharacter::Container(vec![(new_char, usvg::Transform::identity())]),
                                         );
                                     }
                                 }
                                 ParsedCharacterSlot::Container { contents } => {
-                                    let mut local_context = context.clone();
-                                    local_context.enter_container(tag.to_string(), contents.len() as u32);
-                                    let new_container = contents
-                                        .iter()
-                                        .map(|pchar| {
-                                            let realization = Character::realize_from(pchar, char_lib, &local_context);
-                                            local_context.incr_pos();
-                                            realization
-                                        })
-                                        .flatten()
-                                        .collect();
+                                    let new_container = text_layout::typeset(contents, char_lib)?;
                                     subchars.insert(
                                         tag.to_string(),
                                         SubCharacter::Container(new_container),
@@ -73,8 +71,11 @@ impl Character {
                             },
                             CharComponent::Reference => {
                                 if let ParsedCharacterSlot::Single(pchar) = sub_spec {
-                                    if let Some(new_char) = Character::realize_from(pchar, char_lib, context.clone().enter_container(tag.to_string(), 1))
-                                    {
+                                    if let Some(new_char) = Character::realize_from(
+                                        pchar,
+                                        char_lib,
+                                        context.clone().enter_container(tag.to_string(), 1),
+                                    )? {
                                         subchars.insert(
                                             tag.to_string(),
                                             SubCharacter::Single(new_char),
@@ -93,14 +94,15 @@ impl Character {
                     } else {
                         subchars.insert(tag.to_string(), SubCharacter::Empty);
                     }
-                });
-            Some(Character {
+                    Ok(())
+                }).collect::<Result<Vec<_>, LayoutError>>()?;
+            Ok(Some(Character {
                 structure: structure.clone(),
                 sub: subchars,
                 resolved: None,
-            })
+            }))
         } else {
-            None
+            Ok(None)
         }
     }
 
@@ -143,7 +145,6 @@ impl Character {
                                     resolved[2].1,
                                 );
                             }
-                            _ => todo!(),
                         }
                     }
 
@@ -166,8 +167,13 @@ impl Character {
 
                     node.append(usvg::Node::new(usvg::NodeKind::Path(final_path)));
                 }
-                CharComponent::Container(layout) => {
-                    if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {}
+                CharComponent::Container(_layout) => {
+                    if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {
+                        chs.iter()
+                            .for_each(|(ch, tf)| {
+                                node.append(ch.draw(&comp_tf.post_concat(*tf), settings))
+                            })
+                    }
                 }
                 CharComponent::Reference => {
                     if let Some(SubCharacter::Single(ch)) = self.sub.get(&comp.tag) {
@@ -190,21 +196,20 @@ impl Character {
         }
     }
 
-    pub fn next(&self, context: &CharContext) -> (f32, f32) {
+    pub fn next(&self, context: &CharContext) -> Option<(f32, f32)> {
         self.structure
-            .get_next(context)
-            .unwrap()
+            .get_next(context)?
             .resolve(
                 &usvg::Transform::identity(),
                 &PartiallyResolvedChar::from(self.resolved.as_ref().unwrap().clone()),
             )
-            .unwrap()
+            .ok()
     }
 }
 
 #[derive(Debug, Clone)]
 pub enum SubCharacter {
     Single(Character),
-    Container(Vec<Character>),
+    Container(Vec<(Character, usvg::Transform)>),
     Empty,
 }

@@ -1,6 +1,7 @@
 use resvg::usvg;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use thiserror::Error;
 
 use super::bounding_box::*;
 use super::component::*;
@@ -19,20 +20,23 @@ impl Default for CharStructure {
     fn default() -> Self {
         CharStructure {
             components: Vec::new(),
-            next: vec![
-                (CharPosition {
+            next: vec![(
+                CharPosition {
                     x: 0.0,
                     y: 0.0,
                     anchor: CharPositionAnchor::BoundingBox(BoundingBoxAnchor::right()),
-                }, vec![])
-                ],
+                },
+                vec![],
+            )],
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Error, Clone, PartialEq)]
+#[error("could not resolve bounding box for {component}: {err}")]
 pub struct BoundingBoxResolveError {
     component: String,
+    #[source]
     err: PosResolveError,
 }
 
@@ -118,11 +122,22 @@ impl CharStructure {
         }
     }
 
-    pub fn get_next<'a> (&'a self, context: &CharContext) -> Option<&'a CharPosition> {
-        self.next.iter().filter_map(|(pos, cond)| {
-            let valid = cond.iter().map(|cond| cond.check(context)).reduce(|a, b| a | b).unwrap_or(true);
-            if valid {Some(pos)} else {None}
-        }).next()
+    pub fn get_next<'a>(&'a self, context: &CharContext) -> Option<&'a CharPosition> {
+        self.next
+            .iter()
+            .filter_map(|(pos, cond)| {
+                let valid = cond
+                    .iter()
+                    .map(|cond| cond.check(context))
+                    .reduce(|a, b| a | b)
+                    .unwrap_or(true);
+                if valid {
+                    Some(pos)
+                } else {
+                    None
+                }
+            })
+            .next()
     }
 }
 
@@ -174,9 +189,14 @@ pub struct CharVariant {
 
 impl CharVariant {
     pub fn check(&self, context: &CharContext) -> bool {
-        match self.conditions.iter().map(|cond| cond.check(context)).reduce(|a, b| a & b) {
+        match self
+            .conditions
+            .iter()
+            .map(|cond| cond.check(context))
+            .reduce(|a, b| a & b)
+        {
             Some(b) => b,
-            None => true
+            None => true,
         }
     }
 }
@@ -206,7 +226,11 @@ impl Default for CharDefinition {
 
 impl CharDefinition {
     pub fn get_structure(&self, context: &CharContext) -> Option<CharStructure> {
-        self.variants.iter().filter(|var| var.check(context)).next().map(|var| var.structure.clone())
+        self.variants
+            .iter()
+            .filter(|var| var.check(context))
+            .next()
+            .map(|var| var.structure.clone())
     }
 }
 

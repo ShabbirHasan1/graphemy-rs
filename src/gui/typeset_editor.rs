@@ -1,4 +1,7 @@
-use crate::{character::{self, CharContext}, parsing, save, text_layout};
+use crate::{
+    character::{self, CharContext},
+    parsing, save, text_layout,
+};
 
 use resvg::{self, tiny_skia, usvg};
 
@@ -66,8 +69,8 @@ impl Typesetter {
                             self.err_str = None;
                             let mut context = CharContext::default();
                             context.container_size = pchars.len() as u32;
-                            let chars = text_layout::typeset(pchars, library).unwrap_or_else(|e| {
-                                self.err_str = Some(format!("could not typeset: {e:?}"));
+                            let chars = text_layout::typeset(&pchars, library).unwrap_or_else(|e| {
+                                self.err_str = Some(format!("could not typeset: {e}"));
                                 vec![]
                             });
                             match text_layout::render(
@@ -94,13 +97,13 @@ impl Typesetter {
                                 }
                                 Err(e) => {
                                     self.texture_handle = None;
-                                    self.err_str = Some(format!("layout error: {:?}", e));
+                                    self.err_str = Some(format!("layout error: {e:?}"));
                                 }
                             }
                         }
                         Err(err) => {
                             println!("{:?}", err);
-                            self.err_str = Some(format!("parse error: {:?}", err));
+                            self.err_str = Some(format!("parse error: {err}"));
                             self.texture_handle = None;
                         }
                     };

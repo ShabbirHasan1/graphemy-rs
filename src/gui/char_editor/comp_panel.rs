@@ -103,11 +103,15 @@ pub(super) fn show(
                         active_structure.components.len() - 1,
                     ));
                 };
-                ui.menu_button("c", |ui| {
-                    ui.button("h");
-                    ui.button("v");
-                    ui.button("f");
-                });
+                if ui.button("c").on_hover_text("add new container").clicked() {
+                    active_structure
+                        .components
+                        .push(CharComponentSpec::new_container(format!("con{}", num_comp + 1), CharContainerLayout::Auto));
+                    *edit_state = super::EditState::PlaceComponent;
+                    *sel_component = Some(SelComponent::Component(
+                        active_structure.components.len() - 1,
+                    ));
+                };
                 if ui.button("r").on_hover_text("add new reference").clicked() {
                     active_structure
                         .components
@@ -117,13 +121,15 @@ pub(super) fn show(
                         active_structure.components.len() - 1,
                     ));
                 };
-                if ui.button("n").on_hover_text("add new next position").clicked() {
+                if ui
+                    .button("n")
+                    .on_hover_text("add new next position")
+                    .clicked()
+                {
                     active_structure
                         .next
                         .push((CharPosition::new((0.0, 0.0)), Vec::new()));
-                    *sel_component = Some(SelComponent::Next(
-                        active_structure.next.len() - 1,
-                    ));
+                    *sel_component = Some(SelComponent::Next(active_structure.next.len() - 1));
                 };
             });
         });

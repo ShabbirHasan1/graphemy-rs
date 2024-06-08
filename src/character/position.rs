@@ -1,5 +1,6 @@
 use super::*;
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoundingBoxAnchor {
@@ -66,11 +67,15 @@ pub struct CharPosition {
     pub anchor: CharPositionAnchor,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Error, Clone, PartialEq)]
 pub enum PosResolveError {
+    #[error("position needs parent to resolve: {0}")]
     NeedsParent(String),
+    #[error("position needs sibling to resolve: {0}")]
     NeedsSibling(String),
+    #[error("invalid position specification: {0}")]
     InvalidSpec(String),
+    #[error("could not resolve child position: {0:?}")]
     ChildResolveErr(Vec<BoundingBoxResolveError>),
 }
 

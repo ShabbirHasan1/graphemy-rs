@@ -206,13 +206,18 @@ struct PreprocessedRegex {
     sub_regex: HashMap<String, String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Error, Clone)]
 pub enum RegexPreprocessError {
+    #[error("no named group")]
     NoGroup,
+    #[error("multiple top level groups")]
     MultipleTopLevel,
+    #[error("hierarchy too deep")]
     TooDeep,
+    #[error("could not parse regex for preprocessing: {0}")]
     ParseError(String),
-    RegexError(String),
+    #[error("could not parse regex: {0}")]
+    RegexError(#[from] regex::Error),
 }
 
 impl From<nom::Err<nom::error::Error<&str>>> for RegexPreprocessError {
@@ -313,11 +318,5 @@ impl TryFrom<&str> for CompiledRegex {
         let preproc = PreprocessedRegex::try_from(value)?;
         println!("{:?}", preproc);
         Self::try_from(preproc)
-    }
-}
-
-impl From<regex::Error> for RegexPreprocessError {
-    fn from(value: regex::Error) -> Self {
-        Self::RegexError(value.to_string())
     }
 }

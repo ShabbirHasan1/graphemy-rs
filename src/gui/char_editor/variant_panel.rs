@@ -1,7 +1,7 @@
-use crate::character::*;
 use super::cond_panel;
+use crate::character::*;
 
-pub(super) fn show (ui: &mut egui::Ui, variant: &mut CharVariant, id: i32) {
+pub(super) fn show(ui: &mut egui::Ui, variant: &mut CharVariant, id: i32) {
     ui.horizontal(|ui| {
         ui.label("Variant:");
         ui.text_edit_singleline(&mut variant.tag);

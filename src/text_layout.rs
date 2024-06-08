@@ -1,15 +1,23 @@
-use crate::character;
+use crate::character::{self, BoundingBoxResolveError};
 use crate::parsing::ParsedCharacter;
 use crate::save::FileSettings;
 use resvg::usvg;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum LayoutError {
+    #[error("no matching character variant")]
     NoCharVariant,
-    NoCharNext
+    #[error("no next character position")]
+    NoCharNext,
+    #[error("could not resolve bounding box: {0}")]
+    BoundingBox(#[from] BoundingBoxResolveError),
 }
 
-pub fn typeset(pchars: Vec<ParsedCharacter>, library: &character::CharLibrary) -> Result<Vec<(character::Character, usvg::Transform)>, LayoutError> {
+pub fn typeset(
+    pchars: &Vec<ParsedCharacter>,
+    library: &character::CharLibrary,
+) -> Result<Vec<(character::Character, usvg::Transform)>, LayoutError> {
     let mut context = character::CharContext::default();
     context.container_size = pchars.len() as u32;
 
@@ -18,11 +26,13 @@ pub fn typeset(pchars: Vec<ParsedCharacter>, library: &character::CharLibrary) -
         .iter()
         .map(|p| {
             let char_tf = tf.clone();
-            let mut char = character::Character::realize_from(&p, library, &context).ok_or(LayoutError::NoCharVariant)?;
-            char.get_bb();
-            let next = char.next(&context);
+            let mut char = character::Character::realize_from(&p, library, &context)?
+                .ok_or(LayoutError::NoCharVariant)?;
+            char.get_bb().map_err(|e| e.first().unwrap().clone())?;
+            let next = char.next(&context).ok_or_else(|| LayoutError::NoCharNext)?;
             tf = tf.post_translate(next.0, next.1);
             context.incr_pos();
+            println!("{context:?}");
             Ok((char, char_tf))
         })
         .collect()

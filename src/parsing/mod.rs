@@ -3,6 +3,7 @@ mod regex_preprocess;
 use regex_preprocess::{CompiledRegex, RegexPreprocessError};
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
@@ -103,13 +104,11 @@ impl ParserRuleInst {
             Self::RegEx(compiled) => {
                 if let Some(cap) = compiled.main.captures(input) {
                     let len = cap.get(0).unwrap().as_str().len();
-                    println!("{}", cap.get(0).unwrap().as_str());
                     let content = compiled
                         .sub
                         .iter()
                         .filter_map(|(tag, sub_regex)| {
                             if let Some(sub) = cap.name(&tag) {
-                                println!("{}: {}", tag, sub.as_str());
                                 let mut matches = sub_regex
                                     .find_iter(sub.as_str())
                                     .map(|m| m.as_str().to_string())
@@ -122,12 +121,16 @@ impl ParserRuleInst {
                                     .into_iter()
                                     .flatten()
                                     .collect::<Vec<_>>();
-                                println!("{:?}", sub_chars);
-                                Some((tag.clone(), match sub_chars.len() {
-                                    0 => ParsedCharacterSlot::Empty,
-                                    1 => ParsedCharacterSlot::Single(sub_chars[0].clone()),
-                                    _ => ParsedCharacterSlot::Container { contents: sub_chars }
-                                }))
+                                Some((
+                                    tag.clone(),
+                                    match sub_chars.len() {
+                                        0 => ParsedCharacterSlot::Empty,
+                                        1 => ParsedCharacterSlot::Single(sub_chars[0].clone()),
+                                        _ => ParsedCharacterSlot::Container {
+                                            contents: sub_chars,
+                                        },
+                                    },
+                                ))
                             } else {
                                 None
                             }
@@ -210,30 +213,22 @@ impl ParserInst {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Error)]
 pub enum ParseError {
+    #[error("invalid input: {0}")]
     Input(String),
-    Spec(String),
+    #[error("could not process regex parser specification: {0}")]
+    Regex(#[from] RegexPreprocessError),
+    #[error("could not parse explicit character structure specification: {0}")]
+    CharSpec(String)
 }
 
 impl From<nom::Err<nom::error::Error<&str>>> for ParseError {
     fn from(value: nom::Err<nom::error::Error<&str>>) -> Self {
-        Self::Spec(match value {
+        Self::CharSpec(match value {
             nom::Err::Incomplete(_) => "incomplete".to_string(),
             nom::Err::Error(e) => e.input.to_string(),
             nom::Err::Failure(e) => e.input.to_string(),
-        })
-    }
-}
-
-impl From<RegexPreprocessError> for ParseError {
-    fn from(value: RegexPreprocessError) -> Self {
-        Self::Spec(match value {
-            RegexPreprocessError::ParseError(e) => format!("preprocessing parse error: {}", e),
-            RegexPreprocessError::RegexError(e) => format!("regex compile error: {}", e),
-            RegexPreprocessError::NoGroup => "no named groups".to_string(),
-            RegexPreprocessError::MultipleTopLevel => "multiple top-level named groups".to_string(),
-            RegexPreprocessError::TooDeep => "hierarchy too deep".to_string(),
         })
     }
 }
