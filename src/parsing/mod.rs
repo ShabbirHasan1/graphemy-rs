@@ -3,23 +3,31 @@ mod regex_preprocess;
 use regex_preprocess::{CompiledRegex, RegexPreprocessError};
 
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 use std::collections::HashMap;
+use thiserror::Error;
 
+/// A component with in a parsed character
 #[derive(Debug, Clone)]
 pub enum ParsedCharacterSlot {
+    /// A single sub-character, used for references and containers
     Single(ParsedCharacter),
+    /// Multiple sub-characters, used for containers
     Container { contents: Vec<ParsedCharacter> },
+    /// An empth reference or container
     Empty,
 }
 
+/// An abstract parsed character
 #[derive(Debug, Clone)]
 pub struct ParsedCharacter {
+    /// The name of the character
     pub name: String,
+    /// Contents of any components of the character
     pub content: HashMap<String, ParsedCharacterSlot>,
 }
 
 impl ToString for ParsedCharacter {
+    /// Generates a string representation of the parsed character. The generated output is in the same format parsed by [explicit_charspec].
     fn to_string(&self) -> String {
         let content_str = self
             .content
@@ -47,6 +55,8 @@ impl ToString for ParsedCharacter {
     }
 }
 
+/// A parser rule definition, stored as the original string and a type to interpret it as. The actual processing is handled by
+/// [ParserRuleInst], which this type is converted to when parsing text.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParserRule {
     pub spec: String,
@@ -54,6 +64,7 @@ pub struct ParserRule {
 }
 
 impl ParserRule {
+    /// Creates a new empty rule
     pub fn new(rule_type: ParseRuleType) -> Self {
         ParserRule {
             spec: "".to_string(),
@@ -62,14 +73,21 @@ impl ParserRule {
     }
 }
 
+/// Parsing rule types
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub enum ParseRuleType {
+    /// Substring rule
     SubString,
+    /// Regular expression rule
     RegEx,
 }
 
+/// A parser rule
 enum ParserRuleInst {
+    /// A substring rule which checks for any prefixes of the input string matching one of its entries and replaces it with the
+    /// appropriate character
     SubString(Vec<(String, ParsedCharacter)>),
+    /// A regular expression rule which parses the text with a regular expression and maps its named groups to subcharacters.
     RegEx(CompiledRegex),
 }
 
@@ -91,6 +109,7 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
 }
 
 impl ParserRuleInst {
+    /// Attempts to parse the given input string with the parser rule.
     fn parse(&self, input: &str, parser: &ParserInst) -> Option<(ParsedCharacter, usize)> {
         match self {
             Self::SubString(options) => {
@@ -151,12 +170,14 @@ impl ParserRuleInst {
     }
 }
 
+/// The character parser definition is a list of parser rules
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharParser {
     pub rules: Vec<(String, ParserRule)>,
 }
 
 impl CharParser {
+    /// Parses the given input with this parser. The parser is first compiled into a [ParserInst].
     pub fn parse(&self, input: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let instance = ParserInst::try_from(self)?;
         let mut input_int = input.to_string().clone();
@@ -170,6 +191,7 @@ impl Default for CharParser {
     }
 }
 
+/// A compiled parser instance which can parse text
 struct ParserInst {
     rules: Vec<(String, ParserRuleInst)>,
 }
@@ -190,6 +212,7 @@ impl TryFrom<&CharParser> for ParserInst {
 }
 
 impl ParserInst {
+    /// Parses the given input string by repeatedly applying [ParserInst::parse_one].
     pub fn parse(&self, input: &mut str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let mut res = Vec::new();
         let mut input_int = input;
@@ -203,6 +226,7 @@ impl ParserInst {
         Ok(res)
     }
 
+    /// Parses one character from the given input string if possible
     fn parse_one(&self, input: &str) -> Option<(ParsedCharacter, usize)> {
         for (_, rule) in &self.rules {
             if let Some((pchar, len)) = rule.parse(input, self) {
@@ -213,14 +237,18 @@ impl ParserInst {
     }
 }
 
+/// Errors in parsing
 #[derive(Debug, Clone, Error)]
 pub enum ParseError {
+    /// Asserted when the input could not be parsed by any of the parser's rules
     #[error("invalid input: {0}")]
     Input(String),
+    /// Asserted when a regex rule could not be preprocessed by [regex_preprocess].
     #[error("could not process regex parser specification: {0}")]
     Regex(#[from] RegexPreprocessError),
+    /// Asserted when a substring rule could not be parsed by [explicit_charspec].
     #[error("could not parse explicit character structure specification: {0}")]
-    CharSpec(String)
+    CharSpec(String),
 }
 
 impl From<nom::Err<nom::error::Error<&str>>> for ParseError {

@@ -11,6 +11,9 @@ use nom::sequence::{delimited, pair, preceded};
 use nom::{IResult, Parser};
 use nom_unicode::complete::{space0, space1};
 
+/// Parses the contents of a slot assignment.
+///
+/// This may be either a single [char()] or a comma-separated list of them, enclosed by square brackets.
 fn comp_slot(input: &str) -> IResult<&str, ParsedCharacterSlot> {
     alt((
         map(
@@ -27,6 +30,10 @@ fn comp_slot(input: &str) -> IResult<&str, ParsedCharacterSlot> {
     ))(input)
 }
 
+/// Parses a slot assignment within a compound character of the form `<slot>: <content>` where `<slot>` is an [identifier] and
+/// `<content>` is a [comp_slot].
+///
+/// An empty slot may be specified with `<slot>:_`
 fn slot_assign(input: &str) -> IResult<&str, (String, ParsedCharacterSlot)> {
     alt((
         map(identifier.and(tag(":_")), |(k, _)| {
@@ -39,6 +46,7 @@ fn slot_assign(input: &str) -> IResult<&str, (String, ParsedCharacterSlot)> {
     ))(input)
 }
 
+/// Parses a compound character of the form `<name>(<slot>, ...)` where `<name>` is an [identifier] and `<slot>` is a [slot_assign]
 fn compound_char(input: &str) -> IResult<&str, ParsedCharacter> {
     map(
         pair(
@@ -56,6 +64,7 @@ fn compound_char(input: &str) -> IResult<&str, ParsedCharacter> {
     )(input)
 }
 
+/// Parses a simple character taking the form of an [identifier]
 fn simple_char(input: &str) -> IResult<&str, ParsedCharacter> {
     map(identifier, |r| ParsedCharacter {
         name: r,
@@ -63,10 +72,13 @@ fn simple_char(input: &str) -> IResult<&str, ParsedCharacter> {
     })(input)
 }
 
+/// Parses a character spec using either [compound_char] or [simple_char]
 fn char(input: &str) -> IResult<&str, ParsedCharacter> {
     alt((compound_char, simple_char))(input)
 }
 
+/// Parses a character assignment of the form `<substring>: <character spec>` where `<substring>` is an [identifier] and
+/// `<character spec>` is a [char()].
 fn char_assign(input: &str) -> IResult<&str, (String, ParsedCharacter)> {
     alt((
         map(
@@ -77,16 +89,19 @@ fn char_assign(input: &str) -> IResult<&str, (String, ParsedCharacter)> {
     ))(input)
 }
 
+/// Parses an escaped character, i.e. any character prefixed by a backslash
 fn escaped(input: &str) -> IResult<&str, char> {
     preceded(tag("\\"), anychar)(input)
 }
 
+/// Parses an identifier, where all characters which have special meaning in the parser (`()[], :\` and newlines) must be escaped
 fn identifier(input: &str) -> IResult<&str, String> {
     map(many1(alt((none_of("()[], \\\n:"), escaped))), |s| {
         s.into_iter().collect()
     })(input)
 }
 
+/// Parses a list of substring to parsed character mappings
 pub fn parse_spec(input: &str) -> IResult<&str, Vec<(String, ParsedCharacter)>> {
     alt((
         separated_list1(space1, char_assign),

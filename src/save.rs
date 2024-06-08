@@ -8,6 +8,7 @@ use crate::character;
 use crate::parsing;
 use crate::parsing::CharParser;
 
+/// The data contained in a graphemy writing system file.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SaveFile {
     pub settings: FileSettings,
@@ -16,12 +17,14 @@ pub struct SaveFile {
 }
 
 impl SaveFile {
+    /// Saves the file to the given filename.
     pub fn save(&self, filename: &path::PathBuf) -> ron::error::Result<()> {
         let f = File::create(filename)?;
 
         ron::ser::to_writer_pretty(f, self, ron::ser::PrettyConfig::new())
     }
 
+    /// Loads the given file.
     pub fn load(filename: &path::PathBuf) -> ron::error::SpannedResult<SaveFile> {
         let f = File::open(filename)?;
 
@@ -43,11 +46,16 @@ impl Default for SaveFile {
     }
 }
 
+/// General file settings not contained in the character library or parser.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct FileSettings {
+    /// The default size of the viewport for new characters
     pub char_size: f32,
+    /// The grid size of the character editor
     pub grid_size: f32,
+    /// The library of available stroke types
     pub stroke_settings: HashMap<String, character::StrokeSettings>,
+    /// The color of output text
     pub fgcolor: (u8, u8, u8, u8),
 }
 

@@ -11,17 +11,21 @@ pub use context::*;
 mod condition;
 pub use condition::*;
 
+use crate::save::FileSettings;
 use crate::text_layout::LayoutError;
 use crate::{parsing::*, text_layout};
-use crate::save::FileSettings;
 use resvg::usvg;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+/// A resolved drawable character
 #[derive(Debug, Clone)]
 pub struct Character {
+    /// The underlying character structure this character is an instance of
     structure: CharStructure,
+    /// The subcharacters contained within the character
     sub: HashMap<String, SubCharacter>,
+    /// The resolved bounding box information
     resolved: Option<ResolvedChar>,
 }
 
@@ -54,7 +58,10 @@ impl Character {
                                     )? {
                                         subchars.insert(
                                             tag.to_string(),
-                                            SubCharacter::Container(vec![(new_char, usvg::Transform::identity())]),
+                                            SubCharacter::Container(vec![(
+                                                new_char,
+                                                usvg::Transform::identity(),
+                                            )]),
                                         );
                                     }
                                 }
@@ -95,7 +102,8 @@ impl Character {
                         subchars.insert(tag.to_string(), SubCharacter::Empty);
                     }
                     Ok(())
-                }).collect::<Result<Vec<_>, LayoutError>>()?;
+                })
+                .collect::<Result<Vec<_>, LayoutError>>()?;
             Ok(Some(Character {
                 structure: structure.clone(),
                 sub: subchars,
@@ -106,6 +114,7 @@ impl Character {
         }
     }
 
+    /// Draws the character into an SVG node
     pub fn draw(&self, at: &usvg::Transform, settings: &FileSettings) -> usvg::Node {
         let node = usvg::Node::new(usvg::NodeKind::Group(usvg::Group::default()));
 
@@ -169,10 +178,9 @@ impl Character {
                 }
                 CharComponent::Container(_layout) => {
                     if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {
-                        chs.iter()
-                            .for_each(|(ch, tf)| {
-                                node.append(ch.draw(&comp_tf.post_concat(*tf), settings))
-                            })
+                        chs.iter().for_each(|(ch, tf)| {
+                            node.append(ch.draw(&comp_tf.post_concat(*tf), settings))
+                        })
                     }
                 }
                 CharComponent::Reference => {
@@ -186,6 +194,7 @@ impl Character {
         node
     }
 
+    /// Returns the bounding box of the character, resolving it if necessary
     pub fn get_bb(&mut self) -> Result<BoundingBox, Vec<BoundingBoxResolveError>> {
         if let Some(res) = &self.resolved {
             Ok(res.bb.clone())
@@ -196,6 +205,7 @@ impl Character {
         }
     }
 
+    /// Returns the position of the next character in the given context
     pub fn next(&self, context: &CharContext) -> Option<(f32, f32)> {
         self.structure
             .get_next(context)?
@@ -207,9 +217,13 @@ impl Character {
     }
 }
 
+/// The realization of references and containers within a character instance
 #[derive(Debug, Clone)]
 pub enum SubCharacter {
+    /// A single character, applicable for references and containers
     Single(Character),
+    /// A container with multiple characters which may be at different positions
     Container(Vec<(Character, usvg::Transform)>),
+    /// No character contained in the slot
     Empty,
 }

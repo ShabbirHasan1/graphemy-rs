@@ -106,7 +106,10 @@ pub(super) fn show(
                 if ui.button("c").on_hover_text("add new container").clicked() {
                     active_structure
                         .components
-                        .push(CharComponentSpec::new_container(format!("con{}", num_comp + 1), CharContainerLayout::Auto));
+                        .push(CharComponentSpec::new_container(
+                            format!("con{}", num_comp + 1),
+                            CharContainerLayout::Auto,
+                        ));
                     *edit_state = super::EditState::PlaceComponent;
                     *sel_component = Some(SelComponent::Component(
                         active_structure.components.len() - 1,

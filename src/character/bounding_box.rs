@@ -1,6 +1,7 @@
 use resvg::usvg;
 use serde::{Deserialize, Serialize};
 
+/// An axis aligned character bounding box
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoundingBox {
     pub top: f32,
@@ -21,6 +22,7 @@ impl Default for BoundingBox {
 }
 
 impl BoundingBox {
+    /// An empty bounding box, calling [BoundingBox::max] on this will always return the second operand as-is.
     pub const NOTHING: BoundingBox = BoundingBox {
         top: f32::INFINITY,
         bottom: -f32::INFINITY,
@@ -28,6 +30,7 @@ impl BoundingBox {
         right: -f32::INFINITY,
     };
 
+    /// Creates a bounding box from an x/y position, containing only that point
     pub fn from(pos: (f32, f32)) -> BoundingBox {
         BoundingBox {
             top: pos.1,
@@ -37,6 +40,7 @@ impl BoundingBox {
         }
     }
 
+    /// Creates a bounding box containing both of the operands
     pub fn max(&self, other: &BoundingBox) -> BoundingBox {
         BoundingBox {
             top: self.top.min(other.top),
@@ -46,10 +50,12 @@ impl BoundingBox {
         }
     }
 
+    /// Expands the bounding box by the given amount in all directions
     pub fn expand(&self, amount: f32) -> BoundingBox {
         self.expand_xy(amount, amount)
     }
 
+    /// Expands the bounding box by the given amounts
     pub fn expand_xy(&self, amount_x: f32, amount_y: f32) -> BoundingBox {
         BoundingBox {
             top: self.top - amount_y,
@@ -59,10 +65,12 @@ impl BoundingBox {
         }
     }
 
+    /// Returns the width and height of the bounding box
     pub fn size(&self) -> (f32, f32) {
         (self.right - self.left, self.bottom - self.top)
     }
 
+    /// Applies the given transform to the bounding box and returns a bounding box containing the result
     pub fn transform(&self, tf: &usvg::Transform) -> BoundingBox {
         let mut points = [
             usvg::tiny_skia_path::Point::from_xy(self.left, self.top),
@@ -81,6 +89,7 @@ impl BoundingBox {
         }
     }
 
+    /// Translates the bounding box by the given amount
     pub fn translate(&mut self, vec: (f32, f32)) {
         self.left += vec.0;
         self.right += vec.0;

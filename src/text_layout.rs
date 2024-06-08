@@ -4,6 +4,7 @@ use crate::save::FileSettings;
 use resvg::usvg;
 use thiserror::Error;
 
+/// Errors in the typesetting engine
 #[derive(Debug, Error)]
 pub enum LayoutError {
     #[error("no matching character variant")]
@@ -14,6 +15,7 @@ pub enum LayoutError {
     BoundingBox(#[from] BoundingBoxResolveError),
 }
 
+/// Resolves and sets the given characters.
 pub fn typeset(
     pchars: &Vec<ParsedCharacter>,
     library: &character::CharLibrary,
@@ -38,6 +40,7 @@ pub fn typeset(
         .collect()
 }
 
+/// Generates SVG data from a typeset character data produced by [typeset].
 pub fn render(
     input: Vec<(character::Character, usvg::Transform)>,
     size: f32,

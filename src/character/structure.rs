@@ -10,9 +10,12 @@ use super::CharCondition;
 use super::CharContext;
 use crate::character::SubCharacter;
 
+/// A character structure
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharStructure {
+    /// Individual components within the structure
     pub components: Vec<CharComponentSpec>,
+    /// Potential next character positions
     pub next: Vec<(CharPosition, Vec<CharCondition>)>,
 }
 
@@ -32,15 +35,19 @@ impl Default for CharStructure {
     }
 }
 
+/// Errors generated when resolving character bounding boxes
 #[derive(Debug, Error, Clone, PartialEq)]
 #[error("could not resolve bounding box for {component}: {err}")]
 pub struct BoundingBoxResolveError {
+    /// The name of the component causing the error
     component: String,
+    /// The cause of the error
     #[source]
     err: PosResolveError,
 }
 
 impl BoundingBoxResolveError {
+    /// Creates a new instance of the error type
     fn comp_with_err(tag: String, err: PosResolveError) -> Self {
         Self {
             component: tag,
@@ -50,6 +57,15 @@ impl BoundingBoxResolveError {
 }
 
 impl CharStructure {
+    /// Resolves the bounding box of a character structure, either for editor display if `realization` is `None` or for typesetting otherwise.
+    ///
+    /// The resolution operates in three phases:
+    ///
+    /// - Resolve all components which can be resolved without resolving the parent bounding box. This is done by repeatedly attempting to
+    ///   resolve components until a pass has not added any new resolved components.
+    /// - Calculate the parent bounding box to contain all the component bounding boxes calculated in the first phase.
+    /// - Resolve all remaining components if possible. This is again done in repeated passes, returning an error if there are unresolved
+    ///   components after a pass has not added any new resolved components.
     pub fn resolve_bb(
         &self,
         mut realization: Option<&mut HashMap<String, SubCharacter>>,
@@ -122,6 +138,7 @@ impl CharStructure {
         }
     }
 
+    /// Gets the position of the next character in the given context
     pub fn get_next<'a>(&'a self, context: &CharContext) -> Option<&'a CharPosition> {
         self.next
             .iter()
@@ -141,9 +158,13 @@ impl CharStructure {
     }
 }
 
+/// Used to store the state of the resolution process. Essentially a [ResolvedChar] which may not have a bounding box and may have
+/// missing components.
 #[derive(Debug, Clone)]
 pub struct PartiallyResolvedChar {
+    /// The character bounding box, if it has been calculated
     pub bb: Option<BoundingBox>,
+    /// Bounding boxes of the components which have already been resolved
     pub components: HashMap<String, (usvg::Transform, BoundingBox)>,
 }
 
@@ -165,9 +186,12 @@ impl From<ResolvedChar> for PartiallyResolvedChar {
     }
 }
 
+/// A resolved character with positions and bounding boxes for all its components
 #[derive(Debug, Clone)]
 pub struct ResolvedChar {
+    /// The character's bounding box, cached for convenience
     pub bb: BoundingBox,
+    /// The component bounding boxes
     pub components: HashMap<String, (usvg::Transform, BoundingBox)>,
 }
 
@@ -180,14 +204,19 @@ impl From<PartiallyResolvedChar> for ResolvedChar {
     }
 }
 
+/// A character variant is a named [CharStructure] with conditions for its selection.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharVariant {
+    /// The structure this variant wraps
     pub structure: CharStructure,
+    /// The conditions for the selection of this variant
     pub conditions: Vec<CharCondition>,
+    /// The name of the variant
     pub tag: String,
 }
 
 impl CharVariant {
+    /// Checks if the variant can be used in the given context
     pub fn check(&self, context: &CharContext) -> bool {
         match self
             .conditions
@@ -211,8 +240,10 @@ impl Default for CharVariant {
     }
 }
 
+/// A character definition is simply a list of variants.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharDefinition {
+    /// The variants of this character
     pub variants: Vec<CharVariant>,
 }
 
@@ -225,6 +256,7 @@ impl Default for CharDefinition {
 }
 
 impl CharDefinition {
+    /// Returns the first variant of this character that is suitable for the given context
     pub fn get_structure(&self, context: &CharContext) -> Option<CharStructure> {
         self.variants
             .iter()

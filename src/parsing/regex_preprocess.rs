@@ -10,26 +10,33 @@ use nom::IResult;
 
 use regex;
 
+/// Parses an escaped character, i.e. a backslash followed by any character
 fn escaped(input: &str) -> IResult<&str, Vec<char>> {
     map(pair(char('\\'), anychar), |c| vec![c.0, c.1])(input)
 }
 
+/// Parses regex text not including parentheses
 fn regex_text(input: &str) -> IResult<&str, String> {
     map(many1(alt((many1(none_of("()\\")), escaped))), |s| {
         s.into_iter().flatten().collect()
     })(input)
 }
 
+/// Parses a group name, allowing any text except parentheses and angle brackets
 fn group_name(input: &str) -> IResult<&str, String> {
     map(many1(alt((many1(none_of("()<>\\\n")), escaped))), |s| {
         s.into_iter().flatten().collect()
     })(input)
 }
 
+/// Internal abstraction for parsing and modifying regular expressions
 #[derive(Debug, Clone)]
 enum RegexContent {
+    /// Any regex content which is not a group
     Normal(String),
+    /// A non-named group
     Group(Vec<RegexContent>),
+    /// A named group, which may be repeatable
     NamedGroup {
         name: String,
         content: Vec<RegexContent>,
@@ -38,6 +45,7 @@ enum RegexContent {
 }
 
 impl RegexContent {
+    /// Converts the structure back into a string representation for use in the main parsing regular expression
     fn to_string_main(&self) -> String {
         match self {
             Self::Normal(s) => s.clone(),
@@ -77,6 +85,7 @@ impl RegexContent {
         }
     }
 
+    /// Converts the structure back into a string for parsing groups matched within the main regex
     fn to_string_sub(&self) -> String {
         match self {
             Self::Normal(s) => s.clone(),
@@ -104,6 +113,7 @@ impl RegexContent {
         }
     }
 
+    /// Returns true if the instance is a [RegexContent::NamedGroup]
     fn is_named_group(&self) -> bool {
         match self {
             Self::NamedGroup {
@@ -115,6 +125,7 @@ impl RegexContent {
         }
     }
 
+    /// Returns true if any of the groups within the expression contain a [RegexContent::NamedGroup]
     fn has_named_subgroup(&self) -> bool {
         match self {
             Self::Normal(_) => false,
@@ -131,6 +142,7 @@ impl RegexContent {
         }
     }
 
+    /// Gets all named subgroups of the expression
     fn get_named_subgroups(&self) -> Vec<&Self> {
         match self {
             Self::Normal(_) => Vec::new(),
@@ -155,6 +167,7 @@ impl RegexContent {
     }
 }
 
+/// Parses a named group within a regular expression into a [RegexContent::NamedGroup]
 fn named_group(input: &str) -> IResult<&str, RegexContent> {
     map(
         tuple((
@@ -185,37 +198,50 @@ fn named_group(input: &str) -> IResult<&str, RegexContent> {
     )(input)
 }
 
+/// Parses an unnamed group within a regular expression into a [RegexContent::Group]
 fn unnamed_group(input: &str) -> IResult<&str, RegexContent> {
     map(delimited(tag("("), regex_content, tag(")")), |c| {
         RegexContent::Group(c)
     })(input)
 }
 
+/// Parses any non-group regular expression content into [RegexContent::Normal]
 fn base_content(input: &str) -> IResult<&str, RegexContent> {
     map(regex_text, |c| RegexContent::Normal(c))(input)
 }
 
+/// Parses regex content.
 fn regex_content(input: &str) -> IResult<&str, Vec<RegexContent>> {
     many1(alt((named_group, unnamed_group, base_content)))(input)
 }
 
+/// A preprocessed regular expression
 #[derive(Debug, Clone)]
 struct PreprocessedRegex {
+    /// The name of the main group in the original expression
     main_name: String,
+    /// The preprocessed regular expression string
     regex_str: String,
+    /// Preprocessed strings for all the groups within the regular expression string
     sub_regex: HashMap<String, String>,
 }
 
+/// Errors occurring in regular expression preprocessing
 #[derive(Debug, Error, Clone)]
 pub enum RegexPreprocessError {
+    /// Asserted if there was no top level group
     #[error("no named group")]
     NoGroup,
+    /// Asserted if there were multiple named groups at the top level of the expression
     #[error("multiple top level groups")]
     MultipleTopLevel,
+    /// Asserted if there were multiple levels of named groups within the top level group
     #[error("hierarchy too deep")]
     TooDeep,
+    /// Asserted if the regular expression could not be parsed by the preprocessor
     #[error("could not parse regex for preprocessing: {0}")]
     ParseError(String),
+    /// Asserted if the regular expression could not be parsed by the regex compiler
     #[error("could not parse regex: {0}")]
     RegexError(#[from] regex::Error),
 }
@@ -286,9 +312,13 @@ impl TryFrom<&str> for PreprocessedRegex {
     }
 }
 
+/// A compiled preprocessed regular expression
 pub struct CompiledRegex {
+    /// The name of the top level group
     pub name: String,
+    /// The compiled main regex
     pub main: regex::Regex,
+    /// The compiled regular expressions for each named group
     pub sub: HashMap<String, regex::Regex>,
 }
 
