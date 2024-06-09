@@ -114,7 +114,7 @@ impl Typesetter {
                         egui::Image::new(egui::ImageSource::Texture(
                             egui::load::SizedTexture::from_handle(&texture),
                         ))
-                        .fit_to_exact_size(ui.available_size()),
+                        .fit_to_fraction((0.95, 0.95).into()),
                     );
                 } else if let Some(s) = self.err_str.as_ref() {
                     ui.label(s);
