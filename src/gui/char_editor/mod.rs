@@ -5,7 +5,7 @@ mod structure_edit;
 mod variant_panel;
 
 use crate::character::*;
-use crate::save::FileSettings;
+use crate::settings::FileSettings;
 
 enum EditState {
     Idle,
@@ -60,7 +60,7 @@ impl CharEditor {
     }
 
     pub fn new(id: i32, settings: &FileSettings) -> Self {
-        let char_def = CharDefinition::default();
+        let char_def = CharDefinition::new(settings);
         CharEditor {
             id: id,
             char_name: "New Character".to_string(),

@@ -1,7 +1,7 @@
 use eframe::App;
 use std::path;
 
-use super::{char_editor, menu_bar, parser_editor, side_bar, typeset_editor};
+use super::{char_editor, menu_bar, parser_editor, settings_window, side_bar, typeset_editor};
 use crate::save;
 
 pub struct MainWindow {
@@ -13,6 +13,7 @@ pub struct MainWindow {
     open_editors: Vec<char_editor::CharEditor>,
     typesetter: typeset_editor::Typesetter,
     parser_editor: parser_editor::ParserEditor,
+    settings: settings_window::SettingsWindow,
     editor_counter: i32,
 }
 
@@ -27,6 +28,7 @@ impl Default for MainWindow {
             open_editors: Vec::new(),
             typesetter: typeset_editor::Typesetter::new(),
             parser_editor: parser_editor::ParserEditor::new(),
+            settings: settings_window::SettingsWindow::new(),
             editor_counter: 0,
         }
     }
@@ -49,6 +51,7 @@ impl App for MainWindow {
             &mut self.cur_filename,
             &mut self.typesetter,
             &mut self.parser_editor,
+            &mut self.settings,
             ctx,
             _frame,
         );
@@ -78,12 +81,12 @@ impl App for MainWindow {
                     .retain_mut(|ed| ed.show(ctx, &mut savefile.characters, &savefile.settings));
                 self.typesetter.show(
                     ctx,
-                    &self.cur_file.as_ref().unwrap().characters,
-                    &self.cur_file.as_ref().unwrap().parser,
-                    &self.cur_file.as_ref().unwrap().settings,
+                    &savefile.characters,
+                    &savefile.parser,
+                    &savefile.settings,
                 );
-                self.parser_editor
-                    .show(ctx, &mut self.cur_file.as_mut().unwrap().parser);
+                self.parser_editor.show(ctx, &mut savefile.parser);
+                self.settings.show(ctx, &mut savefile.settings);
             }
             None => {
                 egui::CentralPanel::default().show(ctx, |ui| {

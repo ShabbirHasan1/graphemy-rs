@@ -1,5 +1,5 @@
 use crate::character::*;
-use crate::save::FileSettings;
+use crate::settings::FileSettings;
 use resvg::usvg;
 
 pub(super) fn show(

@@ -1,6 +1,6 @@
 use crate::{
     character::{self, CharContext},
-    parsing, save, text_layout,
+    parsing, settings, text_layout,
 };
 
 use resvg::{self, tiny_skia, usvg};
@@ -37,7 +37,7 @@ impl Typesetter {
         ctx: &egui::Context,
         library: &character::CharLibrary,
         parser: &parsing::CharParser,
-        settings: &save::FileSettings,
+        settings: &settings::FileSettings,
     ) {
         egui::Window::new("Typeset")
             .open(&mut self.open)

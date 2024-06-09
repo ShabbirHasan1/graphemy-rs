@@ -2,6 +2,8 @@ use super::*;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+/// A position anchored to a bounding box may be anchored in either the horizontal and vertical direction, and to any relative position
+/// (0.0 to 1.0) within each of those directions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoundingBoxAnchor {
     horizontal: Option<f32>,
@@ -9,6 +11,7 @@ pub struct BoundingBoxAnchor {
 }
 
 impl BoundingBoxAnchor {
+    /// Resolves a position with the given bounding box anchor and adds the given coordinates to it
     pub fn pos(&self, bb: &BoundingBox, x: f32, y: f32) -> (f32, f32) {
         let base_x = match self.horizontal {
             Some(t) => bb.left + t * (bb.right - bb.left),
@@ -48,18 +51,32 @@ impl BoundingBoxAnchor {
             vertical: Some(1.0),
         }
     }
+
+    pub fn origin() -> BoundingBoxAnchor {
+        BoundingBoxAnchor {
+            horizontal: None,
+            vertical: None,
+        }
+    }
 }
 
+/// Character positions may anchor to either the character origin, the character bounding box, or relative to another component in
+/// the same character.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum CharPositionAnchor {
+    /// Anchor to the character origin
     Origin,
+    /// Anchor to the character bounding box
     BoundingBox(BoundingBoxAnchor),
+    /// Anchor to the component with the given tag, using either [CharPositionAnchor::Origin] or [CharPositionAnchor::BoundingBox]
+    /// to define the exact behavior
     Sibling {
         tag: String,
         anchor: Box<CharPositionAnchor>,
     },
 }
 
+/// A character position consisting of an anchor and an offset from that anchor
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharPosition {
     pub x: f32,
@@ -67,14 +84,19 @@ pub struct CharPosition {
     pub anchor: CharPositionAnchor,
 }
 
+/// Errors in resolving positions
 #[derive(Debug, Error, Clone, PartialEq)]
 pub enum PosResolveError {
+    /// Asserted if a position needs the parent bounding box to be resolved but it is not available
     #[error("position needs parent to resolve: {0}")]
     NeedsParent(String),
+    /// Asserted if a position needs a sibling component to be resolved but it is not available
     #[error("position needs sibling to resolve: {0}")]
     NeedsSibling(String),
+    /// Asserted if a position specification is invalid, i.e. a sibling of sibling specification
     #[error("invalid position specification: {0}")]
     InvalidSpec(String),
+    /// Asserted if a position could not be resolved because a bounding box resolution error occurred
     #[error("could not resolve child position: {0:?}")]
     ChildResolveErr(Vec<BoundingBoxResolveError>),
 }
@@ -86,6 +108,7 @@ impl From<Vec<BoundingBoxResolveError>> for PosResolveError {
 }
 
 impl CharPosition {
+    /// Creates a character position with the given offset anchored to the character origin
     pub fn new(pos: (f32, f32)) -> Self {
         CharPosition {
             x: pos.0,
@@ -94,6 +117,7 @@ impl CharPosition {
         }
     }
 
+    /// Tries to resolve the position
     pub fn resolve(
         &self,
         transform: &usvg::Transform,

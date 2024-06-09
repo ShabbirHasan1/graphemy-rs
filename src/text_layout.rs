@@ -1,6 +1,6 @@
 use crate::character::{self, BoundingBoxResolveError};
 use crate::parsing::ParsedCharacter;
-use crate::save::FileSettings;
+use crate::settings::FileSettings;
 use resvg::usvg;
 use thiserror::Error;
 

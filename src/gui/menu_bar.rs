@@ -2,7 +2,7 @@ use std::path;
 
 use crate::save;
 
-use super::{parser_editor, typeset_editor};
+use super::{parser_editor, settings_window, typeset_editor};
 
 pub struct MenuBar {
     open_file_picker: Option<egui_file::FileDialog>,
@@ -16,6 +16,7 @@ impl MenuBar {
         cur_filename: &mut Option<path::PathBuf>,
         typesetter: &mut typeset_editor::Typesetter,
         parser_editor: &mut parser_editor::ParserEditor,
+        settings_window: &mut settings_window::SettingsWindow,
         ctx: &egui::Context,
         _frame: &mut eframe::Frame,
     ) {
@@ -90,6 +91,9 @@ impl MenuBar {
                     }
                     if ui.button("Parsing").clicked() {
                         parser_editor.open = true;
+                    }
+                    if ui.button("Settings").clicked() {
+                        settings_window.open(&cur_file.as_ref().unwrap().settings);
                     }
                 });
 

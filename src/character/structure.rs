@@ -9,6 +9,7 @@ use super::position::*;
 use super::CharCondition;
 use super::CharContext;
 use crate::character::SubCharacter;
+use crate::settings::FileSettings;
 
 /// A character structure
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -57,6 +58,21 @@ impl BoundingBoxResolveError {
 }
 
 impl CharStructure {
+    /// Creates a new empty character structure based on the given settings
+    fn new(settings: &FileSettings) -> Self {
+        CharStructure {
+            components: Vec::new(),
+            next: vec![(
+                CharPosition {
+                    x: 0.0,
+                    y: 0.0,
+                    anchor: CharPositionAnchor::BoundingBox(settings.main_direction.to_bb_anchor()),
+                },
+                vec![],
+            )],
+        }
+    }
+
     /// Resolves the bounding box of a character structure, either for editor display if `realization` is `None` or for typesetting otherwise.
     ///
     /// The resolution operates in three phases:
@@ -216,6 +232,14 @@ pub struct CharVariant {
 }
 
 impl CharVariant {
+    pub fn new(settings: &FileSettings) -> Self {
+        CharVariant {
+            structure: CharStructure::new(settings),
+            conditions: Vec::new(),
+            tag: "default".to_string(),
+        }
+    }
+
     /// Checks if the variant can be used in the given context
     pub fn check(&self, context: &CharContext) -> bool {
         match self
@@ -256,6 +280,12 @@ impl Default for CharDefinition {
 }
 
 impl CharDefinition {
+    pub fn new(settings: &FileSettings) -> Self {
+        CharDefinition {
+            variants: vec![CharVariant::new(settings)],
+        }
+    }
+
     /// Returns the first variant of this character that is suitable for the given context
     pub fn get_structure(&self, context: &CharContext) -> Option<CharStructure> {
         self.variants

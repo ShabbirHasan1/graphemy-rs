@@ -11,7 +11,7 @@ pub use context::*;
 mod condition;
 pub use condition::*;
 
-use crate::save::FileSettings;
+use crate::settings::FileSettings;
 use crate::text_layout::LayoutError;
 use crate::{parsing::*, text_layout};
 use resvg::usvg;

@@ -1,5 +1,5 @@
 use super::cond_panel;
-use crate::{character::*, save::FileSettings};
+use crate::{character::*, settings::FileSettings};
 
 pub enum DetailsComponent<'a> {
     Component(&'a mut CharComponentSpec),

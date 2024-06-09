@@ -1,0 +1,95 @@
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::character::{self, BoundingBoxAnchor};
+
+/// General file settings not contained in the character library or parser.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileSettings {
+    /// The default size of the viewport for new characters
+    pub char_size: f32,
+    /// The grid size of the character editor
+    pub grid_size: f32,
+    /// The library of available stroke types
+    pub stroke_settings: HashMap<String, character::StrokeSettings>,
+    /// The color of output text
+    pub fgcolor: (u8, u8, u8, u8),
+    /// The writing direction
+    pub main_direction: WritingDirection,
+}
+
+impl Default for FileSettings {
+    fn default() -> FileSettings {
+        FileSettings {
+            char_size: 10.0,
+            grid_size: 1.0,
+            stroke_settings: HashMap::from([(
+                "default".to_string(),
+                character::StrokeSettings::default(),
+            )]),
+            fgcolor: (255, 255, 255, 255),
+            main_direction: WritingDirection::LeftRight,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum WritingDirection {
+    LeftRight,
+    RightLeft,
+    TopDown,
+    BottomUp,
+    Custom(character::BoundingBoxAnchor),
+}
+
+impl Default for WritingDirection {
+    fn default() -> Self {
+        Self::LeftRight
+    }
+}
+
+impl ToString for WritingDirection {
+    fn to_string(&self) -> String {
+        match self {
+            Self::LeftRight => "Left to Right".to_string(),
+            Self::RightLeft => "Right to Left".to_string(),
+            Self::TopDown => "Top Down".to_string(),
+            Self::BottomUp => "Bottom Up".to_string(),
+            Self::Custom(_) => "Custom".to_string(),
+        }
+    }
+}
+
+impl WritingDirection {
+    pub fn from_index(idx: usize) -> Self {
+        match idx {
+            0 => Self::LeftRight,
+            1 => Self::RightLeft,
+            2 => Self::TopDown,
+            3 => Self::BottomUp,
+            4 => Self::Custom(BoundingBoxAnchor::origin()),
+            _ => Self::LeftRight,
+        }
+    }
+
+    pub fn to_bb_anchor(&self) -> character::BoundingBoxAnchor {
+        match self {
+            Self::LeftRight => character::BoundingBoxAnchor::right(),
+            Self::RightLeft => character::BoundingBoxAnchor::left(),
+            Self::TopDown => character::BoundingBoxAnchor::bottom(),
+            Self::BottomUp => character::BoundingBoxAnchor::top(),
+            Self::Custom(anchor) => anchor.clone(),
+        }
+    }
+
+    pub fn list_index(&self) -> usize {
+        match self {
+            Self::LeftRight => 0,
+            Self::RightLeft => 1,
+            Self::TopDown => 2,
+            Self::BottomUp => 3,
+            Self::Custom(_) => 4,
+        }
+    }
+}
