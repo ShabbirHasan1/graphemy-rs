@@ -37,42 +37,6 @@ pub(super) fn show(
                 .pre_scale(scale, scale);
             let tf_inv = transform.invert().unwrap();
 
-            let mut origin = usvg::tiny_skia_path::Point::from((0.0, 0.0));
-            transform.map_point(&mut origin);
-            let mut corner =
-                usvg::tiny_skia_path::Point::from((settings.char_size, -settings.char_size));
-            transform.map_point(&mut corner);
-            // draw box around standard character size
-            let charbox_stroke = egui::Stroke::new(1.0, egui::Color32::DARK_GRAY);
-            painter.line_segment(
-                [
-                    (origin.x, clip_rect.min.y).into(),
-                    (origin.x, clip_rect.max.y).into(),
-                ],
-                charbox_stroke,
-            );
-            painter.line_segment(
-                [
-                    (corner.x, clip_rect.min.y).into(),
-                    (corner.x, clip_rect.max.y).into(),
-                ],
-                charbox_stroke,
-            );
-            painter.line_segment(
-                [
-                    (clip_rect.min.x, origin.y).into(),
-                    (clip_rect.max.x, origin.y).into(),
-                ],
-                charbox_stroke,
-            );
-            painter.line_segment(
-                [
-                    (clip_rect.min.x, corner.y).into(),
-                    (clip_rect.max.x, corner.y).into(),
-                ],
-                charbox_stroke,
-            );
-
             draw_grid(&painter, &transform, settings);
 
             let mut bbox_min = usvg::tiny_skia_path::Point::from((
@@ -92,12 +56,6 @@ pub(super) fn show(
                 },
                 egui::Rounding::ZERO,
                 egui::Stroke::new(1.0, egui::Color32::GRAY),
-            );
-
-            painter.circle_stroke(
-                (origin.x, origin.y).into(),
-                7.0,
-                egui::Stroke::new(2.0, egui::Color32::GRAY),
             );
 
             match edit_state {
@@ -215,112 +173,48 @@ pub(super) fn show(
                 }
             };
 
-            for comp in structure.components.iter_mut() {
-                let (local_tf, _) = comp.get_bb(&as_partially_resolved, None).unwrap();
-                let total_tf = transform.pre_concat(local_tf);
-                let pos_resolved = comp
-                    .pos
-                    .resolve(&transform, &as_partially_resolved)
-                    .unwrap();
-                match &mut comp.comp {
-                    CharComponent::Reference => {
-                        painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::GREEN)
-                    }
-                    CharComponent::Container(_) => {
-                        painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::RED)
-                    }
-                    CharComponent::Path {
-                        segments,
-                        fill: _,
-                        stroke: _,
-                    } => {
-                        painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::GRAY);
-                        let mut prev_pos = (0.0, 0.0);
-                        for seg in segments {
-                            match seg {
-                                PathSegment::Move(to) => {
-                                    let to_resolved =
-                                        to.resolve(&total_tf, &as_partially_resolved).unwrap();
-                                    painter.circle_stroke(
-                                        to_resolved.into(),
-                                        5.0,
-                                        egui::Stroke::new(2.0, egui::Color32::WHITE),
-                                    );
-                                    prev_pos = to_resolved;
-                                }
-                                PathSegment::Line(to) => {
-                                    let to_resolved =
-                                        to.resolve(&total_tf, &as_partially_resolved).unwrap();
-                                    painter.circle_stroke(
-                                        to_resolved.into(),
-                                        5.0,
-                                        egui::Stroke::new(2.0, egui::Color32::WHITE),
-                                    );
-                                    painter.line_segment(
-                                        [prev_pos.into(), to_resolved.into()],
-                                        egui::Stroke::new(2.0, egui::Color32::WHITE),
-                                    );
-                                    prev_pos = to_resolved;
-                                }
-                                PathSegment::Bezier(positions) => {
-                                    let resolved = positions
-                                        .as_ref()
-                                        .iter()
-                                        .map(|p| {
-                                            p.resolve(&total_tf, &as_partially_resolved).unwrap()
-                                        })
-                                        .collect::<Vec<_>>();
-                                    for pos in &resolved {
-                                        painter.circle_stroke(
-                                            pos.into(),
-                                            5.0,
-                                            egui::Stroke::new(2.0, egui::Color32::WHITE),
-                                        );
-                                    }
-                                    painter.line_segment(
-                                        [prev_pos.into(), resolved[0].into()],
-                                        egui::Stroke::new(1.0, egui::Color32::GRAY),
-                                    );
-                                    painter.line_segment(
-                                        [resolved[1].into(), resolved[2].into()],
-                                        egui::Stroke::new(1.0, egui::Color32::GRAY),
-                                    );
-                                    painter.add(egui::Shape::CubicBezier(
-                                        egui::epaint::CubicBezierShape {
-                                            points: [
-                                                prev_pos.into(),
-                                                resolved[0].into(),
-                                                resolved[1].into(),
-                                                resolved[2].into(),
-                                            ],
-                                            closed: false,
-                                            fill: egui::Color32::TRANSPARENT,
-                                            stroke: egui::Stroke::new(2.0, egui::Color32::WHITE),
-                                        },
-                                    ));
-                                    prev_pos = resolved[2];
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            for next in &structure.next {
-                let pos_resolved = next.0.resolve(&transform, &as_partially_resolved).unwrap();
-                painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::BLUE);
-            }
+            let mut select_positions =
+                draw_preview(&painter, &transform, structure, &as_partially_resolved);
 
+            // handle middle mouse to pan
             if response.dragged_by(egui::PointerButton::Middle) {
                 view.translate((response.drag_delta() / -scale).into());
             }
             if response.hovered() {
+                // handle scroll to zoom
                 ui.input(|input| {
-                    let scroll = input.scroll_delta.y;
+                    let scroll = -input.scroll_delta.y;
                     if scroll != 0.0 {
                         let size = view.size();
                         *view = view.expand_xy(size.0 * scroll * 0.002, size.1 * scroll * 0.002);
                     }
-                })
+                });
+                // highlight closest overed selectable positions
+                let pos = response.hover_pos().unwrap_or_default();
+                let point = usvg::tiny_skia_path::Point::from((pos.x, pos.y));
+                select_positions.retain(|SelectPos { pos, reference: _ }| {
+                    let pos_point = usvg::tiny_skia_path::Point::from(*pos);
+                    pos_point.distance(point) < 5.0
+                });
+                select_positions.sort_by(|a, b| {
+                    let pos_a_point = usvg::tiny_skia_path::Point::from(a.pos);
+                    let pos_b_point = usvg::tiny_skia_path::Point::from(b.pos);
+                    let dist_a = pos_a_point.distance(point);
+                    let dist_b = pos_b_point.distance(point);
+                    dist_a
+                        .partial_cmp(&dist_b)
+                        .unwrap_or(std::cmp::Ordering::Less)
+                });
+                if let Some(sp @ SelectPos { pos, reference: _ }) = select_positions.first() {
+                    painter.circle_stroke(
+                        pos.into(),
+                        7.0,
+                        egui::Stroke::new(2.0, egui::Color32::LIGHT_BLUE),
+                    );
+                    if response.drag_started_by(egui::PointerButton::Primary) {
+                        println!("dragging position: {:?}", sp)
+                    }
+                }
             }
         }
         Err(err) => {
@@ -335,7 +229,229 @@ pub(super) fn show(
     }
 }
 
+#[derive(Debug)]
+struct SelectPos {
+    pub pos: (f32, f32),
+    pub reference: SelectPosRef,
+}
+
+impl SelectPos {
+    fn comp(pos: (f32, f32), idx: usize) -> Self {
+        Self {
+            pos,
+            reference: SelectPosRef::Component(idx),
+        }
+    }
+
+    fn path(pos: (f32, f32), cidx: usize, sidx: usize, pidx: usize) -> Self {
+        Self {
+            pos,
+            reference: SelectPosRef::Path {
+                comp: cidx,
+                seg: sidx,
+                point: pidx,
+            },
+        }
+    }
+
+    fn next(pos: (f32, f32), idx: usize) -> Self {
+        Self {
+            pos,
+            reference: SelectPosRef::Next(idx),
+        }
+    }
+}
+
+#[derive(Debug)]
+enum SelectPosRef {
+    Component(usize),
+    Path {
+        comp: usize,
+        seg: usize,
+        point: usize,
+    },
+    Next(usize),
+}
+
+fn draw_preview(
+    painter: &egui::Painter,
+    transform: &usvg::Transform,
+    structure: &mut CharStructure,
+    as_partially_resolved: &PartiallyResolvedChar,
+) -> Vec<SelectPos> {
+    let mut select_positions = Vec::new();
+
+    for (idx, comp) in structure.components.iter_mut().enumerate() {
+        let (local_tf, _) = comp.get_bb(as_partially_resolved, None).unwrap();
+        let total_tf = transform.pre_concat(local_tf);
+        let pos_resolved = comp
+            .pos
+            .resolve(&transform, &as_partially_resolved)
+            .unwrap();
+        match &mut comp.comp {
+            CharComponent::Reference => {
+                painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::GREEN);
+                select_positions.push(SelectPos::comp(pos_resolved, idx));
+            }
+            CharComponent::Container(_) => {
+                painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::RED);
+                select_positions.push(SelectPos::comp(pos_resolved, idx));
+            }
+            CharComponent::Path {
+                segments,
+                fill: _,
+                stroke: _,
+            } => {
+                painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::GRAY);
+                let mut prev_pos = (0.0, 0.0);
+                for (seg_idx, seg) in segments.iter_mut().enumerate() {
+                    prev_pos = draw_path_seg(
+                        painter,
+                        seg,
+                        prev_pos,
+                        &total_tf,
+                        as_partially_resolved,
+                        &mut select_positions,
+                        idx,
+                        seg_idx,
+                    );
+                }
+            }
+        }
+    }
+    for (idx, (next, _)) in structure.next.iter().enumerate() {
+        let pos_resolved = next.resolve(&transform, &as_partially_resolved).unwrap();
+        painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::BLUE);
+        select_positions.push(SelectPos::next(pos_resolved, idx));
+    }
+    select_positions
+}
+
+fn draw_path_seg(
+    painter: &egui::Painter,
+    seg: &PathSegment,
+    prev_pos: (f32, f32),
+    transform: &usvg::Transform,
+    as_partially_resolved: &PartiallyResolvedChar,
+    select_positions: &mut Vec<SelectPos>,
+    comp_idx: usize,
+    seg_idx: usize,
+) -> (f32, f32) {
+    match seg {
+        PathSegment::Move(to) => {
+            let to_resolved = to.resolve(&transform, as_partially_resolved).unwrap();
+            painter.circle_stroke(
+                to_resolved.into(),
+                5.0,
+                egui::Stroke::new(2.0, egui::Color32::WHITE),
+            );
+            select_positions.push(SelectPos::path(to_resolved, comp_idx, seg_idx, 0));
+            to_resolved
+        }
+        PathSegment::Line(to) => {
+            let to_resolved = to.resolve(&transform, as_partially_resolved).unwrap();
+            painter.circle_stroke(
+                to_resolved.into(),
+                5.0,
+                egui::Stroke::new(2.0, egui::Color32::WHITE),
+            );
+            painter.line_segment(
+                [prev_pos.into(), to_resolved.into()],
+                egui::Stroke::new(2.0, egui::Color32::WHITE),
+            );
+            select_positions.push(SelectPos::path(to_resolved, comp_idx, seg_idx, 0));
+            to_resolved
+        }
+        PathSegment::Bezier(positions) => {
+            let resolved = positions
+                .as_ref()
+                .iter()
+                .map(|p| p.resolve(&transform, &as_partially_resolved).unwrap())
+                .collect::<Vec<_>>();
+            for pos in &resolved {
+                painter.circle_stroke(
+                    pos.into(),
+                    5.0,
+                    egui::Stroke::new(2.0, egui::Color32::WHITE),
+                );
+            }
+            painter.line_segment(
+                [prev_pos.into(), resolved[0].into()],
+                egui::Stroke::new(1.0, egui::Color32::GRAY),
+            );
+            painter.line_segment(
+                [resolved[1].into(), resolved[2].into()],
+                egui::Stroke::new(1.0, egui::Color32::GRAY),
+            );
+            painter.add(egui::Shape::CubicBezier(egui::epaint::CubicBezierShape {
+                points: [
+                    prev_pos.into(),
+                    resolved[0].into(),
+                    resolved[1].into(),
+                    resolved[2].into(),
+                ],
+                closed: false,
+                fill: egui::Color32::TRANSPARENT,
+                stroke: egui::Stroke::new(2.0, egui::Color32::WHITE),
+            }));
+            if resolved[0] != prev_pos {
+                select_positions.push(SelectPos::path(resolved[0], comp_idx, seg_idx, 0));
+            }
+            if resolved[1] != resolved[2] {
+                select_positions.push(SelectPos::path(resolved[1], comp_idx, seg_idx, 1));
+            }
+            select_positions.push(SelectPos::path(resolved[2], comp_idx, seg_idx, 2));
+            resolved[2]
+        }
+    }
+}
+
 fn draw_grid(painter: &egui::Painter, transform: &usvg::Transform, settings: &FileSettings) {
+    let clip_rect = painter.clip_rect();
+    let mut origin = usvg::tiny_skia_path::Point::from((0.0, 0.0));
+    transform.map_point(&mut origin);
+    let (x_sign, y_sign) = settings.main_direction.get_signs();
+    let mut corner = usvg::tiny_skia_path::Point::from((
+        x_sign * settings.char_size,
+        y_sign * settings.char_size,
+    ));
+    transform.map_point(&mut corner);
+
+    painter.circle_stroke(
+        (origin.x, origin.y).into(),
+        7.0,
+        egui::Stroke::new(2.0, egui::Color32::GRAY),
+    );
+    // draw box around standard character size
+    let charbox_stroke = egui::Stroke::new(1.0, egui::Color32::DARK_GRAY);
+    painter.line_segment(
+        [
+            (origin.x, clip_rect.min.y).into(),
+            (origin.x, clip_rect.max.y).into(),
+        ],
+        charbox_stroke,
+    );
+    painter.line_segment(
+        [
+            (corner.x, clip_rect.min.y).into(),
+            (corner.x, clip_rect.max.y).into(),
+        ],
+        charbox_stroke,
+    );
+    painter.line_segment(
+        [
+            (clip_rect.min.x, origin.y).into(),
+            (clip_rect.max.x, origin.y).into(),
+        ],
+        charbox_stroke,
+    );
+    painter.line_segment(
+        [
+            (clip_rect.min.x, corner.y).into(),
+            (clip_rect.max.x, corner.y).into(),
+        ],
+        charbox_stroke,
+    );
     let clip_rect = painter.clip_rect();
     let tf_inv = transform.invert().unwrap();
     let stroke = egui::Stroke::new(0.5, egui::Color32::DARK_GRAY);

@@ -61,6 +61,7 @@ impl CharEditor {
 
     pub fn new(id: i32, settings: &FileSettings) -> Self {
         let char_def = CharDefinition::new(settings);
+        let (x_sign, y_sign) = settings.main_direction.get_signs();
         CharEditor {
             id: id,
             char_name: "New Character".to_string(),
@@ -69,10 +70,26 @@ impl CharEditor {
             sel_variant: 0,
             sel_component: None,
             view: BoundingBox {
-                top: -settings.char_size,
-                bottom: 0.0,
-                left: 0.0,
-                right: settings.char_size,
+                top: if y_sign < 0.0 {
+                    -settings.char_size
+                } else {
+                    0.0
+                },
+                bottom: if y_sign > 0.0 {
+                    settings.char_size
+                } else {
+                    0.0
+                },
+                left: if x_sign < 0.0 {
+                    -settings.char_size
+                } else {
+                    0.0
+                },
+                right: if x_sign > 0.0 {
+                    settings.char_size
+                } else {
+                    0.0
+                },
             }
             .expand(settings.grid_size),
             edit_state: EditState::Idle,

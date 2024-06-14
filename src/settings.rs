@@ -92,4 +92,18 @@ impl WritingDirection {
             Self::Custom(_) => 4,
         }
     }
+
+    pub fn get_signs(&self) -> (f32, f32) {
+        let x_sign = match self {
+            WritingDirection::LeftRight => 1.0,
+            WritingDirection::RightLeft => -1.0,
+            _ => 1.0,
+        };
+        let y_sign = match self {
+            WritingDirection::TopDown => 1.0,
+            WritingDirection::BottomUp => -1.0,
+            _ => -1.0,
+        };
+        (x_sign, y_sign)
+    }
 }
