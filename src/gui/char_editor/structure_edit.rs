@@ -4,7 +4,7 @@ use crate::character::*;
 use crate::settings::FileSettings;
 use resvg::usvg;
 
-use super::SelComponent;
+use super::{EditState, SelComponent};
 
 pub(super) fn show(
     ui: &mut egui::Ui,
@@ -261,8 +261,9 @@ pub(super) fn show(
                             7.0,
                             egui::Stroke::new(2.0, egui::Color32::LIGHT_BLUE),
                         );
+                        let can_drag = if let EditState::Idle = edit_state {true} else {false};
                         // set the drag point if we start a drag action
-                        if response.drag_started_by(egui::PointerButton::Primary) {
+                        if response.drag_started_by(egui::PointerButton::Primary) && can_drag {
                             *drag_point = Some(sp.clone());
                             *sel_component = match reference {
                                 SelectPosRef::Component(comp)

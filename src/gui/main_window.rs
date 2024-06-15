@@ -115,6 +115,7 @@ impl App for MainWindow {
                 self.settings.show(ctx, &mut savefile.settings);
             }
             None => {
+                self.open_editors.clear();
                 egui::CentralPanel::default().show(ctx, |ui| {
                     ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
                         ui.heading("no file open");

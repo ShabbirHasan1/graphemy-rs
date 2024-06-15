@@ -110,7 +110,7 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
 
 impl ParserRuleInst {
     /// Attempts to parse the given input string with the parser rule.
-    fn parse(&self, input: &str, parser: &ParserInst) -> Option<(ParsedCharacter, usize)> {
+    fn parse(&self, input: &str, parser: &ParserInst, name: &str) -> Option<(ParsedCharacter, usize)> {
         match self {
             Self::SubString(options) => {
                 for (substr, spec) in options {
@@ -134,7 +134,7 @@ impl ParserRuleInst {
                                     .collect::<Vec<_>>();
                                 let sub_chars = matches
                                     .iter_mut()
-                                    .map(|s| parser.parse(s))
+                                    .map(|s| parser.parse(s, name))
                                     .collect::<Result<Vec<_>, _>>()
                                     .unwrap_or_default()
                                     .into_iter()
@@ -181,7 +181,7 @@ impl CharParser {
     pub fn parse(&self, input: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let instance = ParserInst::try_from(self)?;
         let mut input_int = input.to_string().clone();
-        instance.parse(&mut input_int)
+        instance.parse(&mut input_int, "")
     }
 }
 
@@ -213,12 +213,12 @@ impl TryFrom<&CharParser> for ParserInst {
 
 impl ParserInst {
     /// Parses the given input string by repeatedly applying [ParserInst::parse_one].
-    pub fn parse(&self, input: &mut str) -> Result<Vec<ParsedCharacter>, ParseError> {
+    pub fn parse(&self, input: &mut str, parent: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let mut res = Vec::new();
         let mut input_int = input;
         while input_int.len() > 0 {
             let (ch, num_parsed) = self
-                .parse_one(input_int)
+                .parse_one(input_int, parent)
                 .ok_or(ParseError::Input(input_int.to_string()))?;
             res.push(ch);
             input_int = &mut input_int[num_parsed..];
@@ -227,10 +227,12 @@ impl ParserInst {
     }
 
     /// Parses one character from the given input string if possible
-    fn parse_one(&self, input: &str) -> Option<(ParsedCharacter, usize)> {
-        for (_, rule) in &self.rules {
-            if let Some((pchar, len)) = rule.parse(input, self) {
-                return Some((pchar, len));
+    fn parse_one(&self, input: &str, parent: &str) -> Option<(ParsedCharacter, usize)> {
+        for (name, rule) in &self.rules {
+            if parent != name {
+                if let Some((pchar, len)) = rule.parse(input, self, name) {
+                    return Some((pchar, len));
+                }
             }
         }
         None
