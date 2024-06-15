@@ -13,8 +13,8 @@ pub(super) fn show(
     settings: &FileSettings,
 ) {
     egui::TopBottomPanel::bottom(format!("editor_details_{}", id))
-        .min_height(120.0)
-        .max_height(240.0)
+        .min_height(140.0)
+        .max_height(300.0)
         .resizable(true)
         .show_inside(ui, |ui| match comp {
             Some(DetailsComponent::Component(c)) => {

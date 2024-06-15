@@ -28,6 +28,7 @@ pub struct CharEditor {
     sel_component: Option<SelComponent>,
     view: BoundingBox,
     edit_state: EditState,
+    drag_point: Option<structure_edit::SelectPos>,
     modified: bool,
     try_save: bool,
     try_close: bool,
@@ -53,6 +54,7 @@ impl CharEditor {
             sel_component: None,
             view: initial_bb,
             edit_state: EditState::Idle,
+            drag_point: None,
             modified: false,
             try_save: false,
             try_close: false,
@@ -93,6 +95,7 @@ impl CharEditor {
             }
             .expand(settings.grid_size),
             edit_state: EditState::Idle,
+            drag_point: None,
             modified: false,
             try_save: false,
             try_close: false,
@@ -111,8 +114,8 @@ impl CharEditor {
             .id(egui::Id::new(format!("editor_window_{}", self.id)))
             .interactable(!self.try_save)
             .open(&mut open)
-            .min_width(500.0)
-            .min_height(500.0)
+            .min_width(700.0)
+            .min_height(700.0)
             .show(ctx, |ui| {
                 egui::TopBottomPanel::top(format!("editor_top_panel_{}", self.id)).show_inside(
                     ui,
@@ -228,6 +231,8 @@ impl CharEditor {
                         .structure,
                     &mut self.view,
                     &mut self.edit_state,
+                    &mut self.sel_component,
+                    &mut self.drag_point,
                     &settings,
                 );
             });

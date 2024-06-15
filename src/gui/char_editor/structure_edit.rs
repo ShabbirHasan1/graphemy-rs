@@ -1,12 +1,18 @@
+use std::borrow::{Borrow, BorrowMut};
+
 use crate::character::*;
 use crate::settings::FileSettings;
 use resvg::usvg;
+
+use super::SelComponent;
 
 pub(super) fn show(
     ui: &mut egui::Ui,
     structure: &mut CharStructure,
     view: &mut BoundingBox,
     edit_state: &mut super::EditState,
+    sel_component: &mut Option<super::SelComponent>,
+    drag_point: &mut Option<SelectPos>,
     settings: &FileSettings,
 ) {
     let (response, painter) = ui.allocate_painter(
@@ -173,6 +179,49 @@ pub(super) fn show(
                 }
             };
 
+            let sel_comp_pos = match sel_component {
+                Some(SelComponent::Component(idx)) => {
+                    Some(structure.components.get(*idx).unwrap().pos.borrow())
+                }
+                Some(SelComponent::Next(idx)) => Some(structure.next.get(*idx).unwrap().0.borrow()),
+                None => None,
+            };
+            match sel_comp_pos {
+                Some(CharPosition { x, y, anchor }) => {
+                    match anchor {
+                        // don't draw anchor reference for origin anchored things
+                        CharPositionAnchor::Origin => {}
+                        CharPositionAnchor::BoundingBox(bba) => {
+                            let anchor_pos =
+                                bba.pos(as_partially_resolved.bb.as_ref().unwrap(), 0.0, 0.0);
+                            let mut anchor_point =
+                                usvg::tiny_skia_path::Point::from_xy(anchor_pos.0, anchor_pos.1);
+                            transform.map_point(&mut anchor_point);
+                            painter.circle_filled(
+                                (anchor_point.x, anchor_point.y).into(),
+                                2.0,
+                                egui::Color32::WHITE,
+                            );
+                            let obj_pos = (anchor_pos.0 + x, anchor_pos.1 + y);
+                            let mut obj_point =
+                                usvg::tiny_skia_path::Point::from_xy(obj_pos.0, obj_pos.1);
+                            transform.map_point(&mut obj_point);
+                            painter.line_segment(
+                                [
+                                    (anchor_point.x, anchor_point.y).into(),
+                                    (obj_point.x, obj_point.y).into(),
+                                ],
+                                egui::Stroke::new(1.0, egui::Color32::GRAY),
+                            );
+                        }
+                        CharPositionAnchor::Sibling { tag: _, anchor: _ } => {
+                            todo!()
+                        }
+                    }
+                }
+                None => {}
+            }
+
             let mut select_positions =
                 draw_preview(&painter, &transform, structure, &as_partially_resolved);
 
@@ -189,31 +238,94 @@ pub(super) fn show(
                         *view = view.expand_xy(size.0 * scroll * 0.002, size.1 * scroll * 0.002);
                     }
                 });
-                // highlight closest overed selectable positions
-                let pos = response.hover_pos().unwrap_or_default();
-                let point = usvg::tiny_skia_path::Point::from((pos.x, pos.y));
-                select_positions.retain(|SelectPos { pos, reference: _ }| {
-                    let pos_point = usvg::tiny_skia_path::Point::from(*pos);
-                    pos_point.distance(point) < 5.0
-                });
-                select_positions.sort_by(|a, b| {
-                    let pos_a_point = usvg::tiny_skia_path::Point::from(a.pos);
-                    let pos_b_point = usvg::tiny_skia_path::Point::from(b.pos);
-                    let dist_a = pos_a_point.distance(point);
-                    let dist_b = pos_b_point.distance(point);
-                    dist_a
-                        .partial_cmp(&dist_b)
-                        .unwrap_or(std::cmp::Ordering::Less)
-                });
-                if let Some(sp @ SelectPos { pos, reference: _ }) = select_positions.first() {
-                    painter.circle_stroke(
-                        pos.into(),
-                        7.0,
-                        egui::Stroke::new(2.0, egui::Color32::LIGHT_BLUE),
-                    );
-                    if response.drag_started_by(egui::PointerButton::Primary) {
-                        println!("dragging position: {:?}", sp)
+                // highlight closest hovered selectable positions
+                if drag_point.is_none() {
+                    let pos = response.hover_pos().unwrap_or_default();
+                    let point = usvg::tiny_skia_path::Point::from((pos.x, pos.y));
+                    select_positions.retain(|SelectPos { pos, reference: _ }| {
+                        let pos_point = usvg::tiny_skia_path::Point::from(*pos);
+                        pos_point.distance(point) < 5.0
+                    });
+                    select_positions.sort_by(|a, b| {
+                        let pos_a_point = usvg::tiny_skia_path::Point::from(a.pos);
+                        let pos_b_point = usvg::tiny_skia_path::Point::from(b.pos);
+                        let dist_a = pos_a_point.distance(point);
+                        let dist_b = pos_b_point.distance(point);
+                        dist_a
+                            .partial_cmp(&dist_b)
+                            .unwrap_or(std::cmp::Ordering::Less)
+                    });
+                    if let Some(sp @ SelectPos { pos, reference }) = select_positions.first() {
+                        painter.circle_stroke(
+                            pos.into(),
+                            7.0,
+                            egui::Stroke::new(2.0, egui::Color32::LIGHT_BLUE),
+                        );
+                        // set the drag point if we start a drag action
+                        if response.drag_started_by(egui::PointerButton::Primary) {
+                            *drag_point = Some(sp.clone());
+                            *sel_component = match reference {
+                                SelectPosRef::Component(comp)
+                                | SelectPosRef::Path {
+                                    comp,
+                                    seg: _,
+                                    point: _,
+                                } => Some(SelComponent::Component(*comp)),
+                                SelectPosRef::Next(idx) => Some(SelComponent::Next(*idx)),
+                            }
+                        }
                     }
+                }
+            }
+            if let Some(SelectPos { pos, reference }) = drag_point {
+                painter.circle_stroke(
+                    (*pos).into(),
+                    7.0,
+                    egui::Stroke::new(2.0, egui::Color32::WHITE),
+                );
+                let drag_amt = response.drag_delta();
+                let mut drag_amt_conv = usvg::tiny_skia_path::Point::from((drag_amt.x, drag_amt.y));
+                let scale_tf = usvg::Transform::from_scale(tf_inv.sx, tf_inv.sy);
+                scale_tf.map_point(&mut drag_amt_conv);
+                *pos = (pos.0 + drag_amt.x, pos.1 + drag_amt.y);
+                match reference {
+                    SelectPosRef::Component(idx) => {
+                        let comp = structure.components.get_mut(*idx).unwrap();
+                        comp.pos.x += drag_amt_conv.x;
+                        comp.pos.y += drag_amt_conv.y;
+                    }
+                    SelectPosRef::Path { comp, seg, point } => {
+                        if let CharComponent::Path {
+                            segments,
+                            fill: _,
+                            stroke: _,
+                        } = structure
+                            .components
+                            .get_mut(*comp)
+                            .unwrap()
+                            .comp
+                            .borrow_mut()
+                        {
+                            match segments.get_mut(*seg).unwrap() {
+                                PathSegment::Move(pos) | PathSegment::Line(pos) => {
+                                    pos.x += drag_amt_conv.x;
+                                    pos.y += drag_amt_conv.y;
+                                }
+                                PathSegment::Bezier(positions) => {
+                                    positions[*point].x += drag_amt_conv.x;
+                                    positions[*point].y += drag_amt_conv.y;
+                                }
+                            }
+                        }
+                    }
+                    SelectPosRef::Next(idx) => {
+                        let next = structure.next.get_mut(*idx).unwrap();
+                        next.0.x += drag_amt_conv.x;
+                        next.0.y += drag_amt_conv.y;
+                    }
+                }
+                if response.drag_released() {
+                    *drag_point = None;
                 }
             }
         }
@@ -229,10 +341,10 @@ pub(super) fn show(
     }
 }
 
-#[derive(Debug)]
-struct SelectPos {
-    pub pos: (f32, f32),
-    pub reference: SelectPosRef,
+#[derive(Debug, Clone)]
+pub(super) struct SelectPos {
+    pos: (f32, f32),
+    reference: SelectPosRef,
 }
 
 impl SelectPos {
@@ -262,7 +374,7 @@ impl SelectPos {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum SelectPosRef {
     Component(usize),
     Path {
