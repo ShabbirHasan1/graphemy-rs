@@ -8,14 +8,19 @@ use crate::character::{self, BoundingBoxAnchor};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileSettings {
     /// The default size of the viewport for new characters
+    #[serde(default)]
     pub char_size: f32,
     /// The grid size of the character editor
+    #[serde(default)]
     pub grid_size: f32,
     /// The library of available stroke types
+    #[serde(default)]
     pub stroke_settings: HashMap<String, character::StrokeSettings>,
     /// The color of output text
+    #[serde(default)]
     pub fgcolor: (u8, u8, u8, u8),
     /// The writing direction
+    #[serde(default)]
     pub main_direction: WritingDirection,
 }
 

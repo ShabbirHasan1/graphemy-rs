@@ -32,21 +32,31 @@ pub struct CharEditor {
     modified: bool,
     try_save: bool,
     try_close: bool,
+    to_top: bool,
 }
 
 impl CharEditor {
-    pub fn with_char(name: &String, library: &CharLibrary, id: i32) -> Option<Self> {
+    pub fn with_char(
+        name: &String,
+        library: &CharLibrary,
+        settings: &FileSettings,
+        id: i32,
+    ) -> Option<Self> {
         let character = library.get(name)?;
         let variant = character.variants.get(0)?;
         let initial_bb = if let Ok(resolved) = variant.structure.resolve_bb(None) {
-            let size = resolved.bb.size();
+            let with_base = resolved.bb.max(&BoundingBox::from_settings(
+                &settings.main_direction,
+                settings.char_size,
+            ));
+            let size = with_base.size();
             let max = size.0.max(size.1) + 1.0;
-            resolved.bb.expand(max * 0.1)
+            with_base.expand(max * 0.1)
         } else {
             BoundingBox::default().expand(10.0)
         };
         Some(CharEditor {
-            id: id,
+            id,
             char_name: name.clone(),
             character: character.clone(),
             prev_name: Some(name.clone()),
@@ -58,47 +68,27 @@ impl CharEditor {
             modified: false,
             try_save: false,
             try_close: false,
+            to_top: false,
         })
     }
 
     pub fn new(id: i32, settings: &FileSettings) -> Self {
         let char_def = CharDefinition::new(settings);
-        let (x_sign, y_sign) = settings.main_direction.get_signs();
         CharEditor {
-            id: id,
+            id,
             char_name: "New Character".to_string(),
             character: char_def,
             prev_name: None,
             sel_variant: 0,
             sel_component: None,
-            view: BoundingBox {
-                top: if y_sign < 0.0 {
-                    -settings.char_size
-                } else {
-                    0.0
-                },
-                bottom: if y_sign > 0.0 {
-                    settings.char_size
-                } else {
-                    0.0
-                },
-                left: if x_sign < 0.0 {
-                    -settings.char_size
-                } else {
-                    0.0
-                },
-                right: if x_sign > 0.0 {
-                    settings.char_size
-                } else {
-                    0.0
-                },
-            }
-            .expand(settings.grid_size),
+            view: BoundingBox::from_settings(&settings.main_direction, settings.char_size)
+                .expand(settings.grid_size),
             edit_state: EditState::Idle,
             drag_point: None,
             modified: false,
             try_save: false,
             try_close: false,
+            to_top: false,
         }
     }
 
@@ -110,13 +100,19 @@ impl CharEditor {
     ) -> bool {
         let mut open = true;
         let mut force_close = false;
+        let gui_id = egui::Id::new(format!("editor_window_{}", self.id));
         egui::Window::new(format!("Editing {}", self.char_name))
-            .id(egui::Id::new(format!("editor_window_{}", self.id)))
+            .id(gui_id)
             .interactable(!self.try_save)
             .open(&mut open)
             .min_width(700.0)
             .min_height(700.0)
             .show(ctx, |ui| {
+                if self.to_top {
+                    ui.ctx()
+                        .move_to_top(egui::LayerId::new(egui::Order::Middle, gui_id));
+                    self.to_top = false;
+                }
                 egui::TopBottomPanel::top(format!("editor_top_panel_{}", self.id)).show_inside(
                     ui,
                     |ui| {
@@ -287,5 +283,13 @@ impl CharEditor {
             self.prev_name = Some(self.char_name.clone());
             true
         }
+    }
+
+    pub fn to_top(&mut self) {
+        self.to_top = true;
+    }
+
+    pub fn char_name(&self) -> &str {
+        self.char_name.as_str()
     }
 }

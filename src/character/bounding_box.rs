@@ -1,6 +1,8 @@
 use resvg::usvg;
 use serde::{Deserialize, Serialize};
 
+use crate::settings::WritingDirection;
+
 /// An axis aligned character bounding box
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoundingBox {
@@ -37,6 +39,16 @@ impl BoundingBox {
             bottom: pos.1,
             left: pos.0,
             right: pos.0,
+        }
+    }
+
+    pub fn from_settings(dir: &WritingDirection, size: f32) -> Self {
+        let (x_sign, y_sign) = dir.get_signs();
+        Self {
+            top: if y_sign < 0.0 { -size } else { 0.0 },
+            bottom: if y_sign > 0.0 { size } else { 0.0 },
+            left: if x_sign < 0.0 { -size } else { 0.0 },
+            right: if x_sign > 0.0 { size } else { 0.0 },
         }
     }
 

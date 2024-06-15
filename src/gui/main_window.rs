@@ -65,13 +65,39 @@ impl App for MainWindow {
                             char_editor::CharEditor::new(self.editor_counter, &savefile.settings),
                         ),
                         side_bar::OpenCharCmd::Existing(name) => {
-                            if let Some(ed) = char_editor::CharEditor::with_char(
+                            if let Some(ed) = self
+                                .open_editors
+                                .iter_mut()
+                                .filter(|ed| ed.char_name() == name)
+                                .next()
+                            {
+                                ed.to_top();
+                            } else if let Some(ed) = char_editor::CharEditor::with_char(
                                 &name,
                                 &savefile.characters,
+                                &savefile.settings,
                                 self.editor_counter,
                             ) {
                                 self.open_editors.push(ed);
                             }
+                        }
+                        side_bar::OpenCharCmd::Copy(name) => {
+                            if let Some(ch) = savefile.characters.get(&name) {
+                                let new_char = ch.clone();
+                                let new_name = name + " copy";
+                                savefile.characters.insert(new_name.clone(), new_char);
+                                if let Some(ed) = char_editor::CharEditor::with_char(
+                                    &new_name,
+                                    &savefile.characters,
+                                    &savefile.settings,
+                                    self.editor_counter,
+                                ) {
+                                    self.open_editors.push(ed);
+                                }
+                            }
+                        }
+                        side_bar::OpenCharCmd::Delete(name) => {
+                            savefile.characters.remove(&name);
                         }
                     }
                     self.editor_counter += 1;

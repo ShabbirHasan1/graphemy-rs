@@ -63,10 +63,11 @@ impl ParserEditor {
                         egui::ScrollArea::vertical()
                             .auto_shrink([false, false])
                             .max_width(ui.available_width())
-                            .max_height(ui.available_height() - 40.0)
+                            .max_height(ui.available_height() - 50.0)
                             .show(ui, |ui| {
                                 egui::Grid::new("parser_editor_side_grid")
                                     .num_columns(1)
+                                    .striped(true)
                                     .show(ui, |ui| {
                                         for (idx, (name, rule)) in parser.rules.iter().enumerate() {
                                             let label = ui.add_sized(
@@ -85,7 +86,7 @@ impl ParserEditor {
                                                 ))
                                             }
                                             label.context_menu(|ui| {
-                                                if ui.button("Delete").clicked() {
+                                                if ui.small_button("Delete").clicked() {
                                                     schedule_delete = Some(idx);
                                                     ui.close_menu();
                                                 }
@@ -94,8 +95,8 @@ impl ParserEditor {
                                         }
                                     });
                             });
+                        let num_rules = parser.rules.len();
                         ui.horizontal(|ui| {
-                            let num_rules = parser.rules.len();
                             if ui.button("b").on_hover_text("add new basic rule").clicked() {
                                 parser.rules.push((
                                     format!("rule{}", num_rules),
@@ -109,6 +110,30 @@ impl ParserEditor {
                                     parsing::ParserRule::new(parsing::ParseRuleType::RegEx),
                                 ));
                                 self.select(num_rules, parser);
+                            };
+                        });
+                        ui.horizontal(|ui| {
+                            if ui.button("^").on_hover_text("move up").clicked() {
+                                if let Some(idx) = self.sel_rule {
+                                    if idx > 0 && idx < num_rules {
+                                        let temp = parser.rules.get(idx).unwrap().clone();
+                                        *parser.rules.get_mut(idx).unwrap() =
+                                            parser.rules.get(idx - 1).unwrap().clone();
+                                        *parser.rules.get_mut(idx - 1).unwrap() = temp;
+                                        self.select(idx - 1, parser);
+                                    }
+                                }
+                            };
+                            if ui.button("v").on_hover_text("move down").clicked() {
+                                if let Some(idx) = self.sel_rule {
+                                    if idx < (num_rules - 1) {
+                                        let temp = parser.rules.get(idx).unwrap().clone();
+                                        *parser.rules.get_mut(idx).unwrap() =
+                                            parser.rules.get(idx + 1).unwrap().clone();
+                                        *parser.rules.get_mut(idx + 1).unwrap() = temp;
+                                        self.select(idx + 1, parser);
+                                    }
+                                }
                             };
                         });
                     });
