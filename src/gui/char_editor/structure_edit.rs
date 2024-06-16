@@ -84,6 +84,16 @@ pub(super) fn show(
                                     fill: _,
                                     stroke: _,
                                 } => {
+                                    // normalize paths to use origin position as base position
+                                    match &mut seg[0] {
+                                        PathSegment::Move(pos) => {
+                                            pos.x = point.x;
+                                            pos.y = point.y;
+                                        }
+                                        _ => {}
+                                    }
+                                    comp.pos.x = 0.0;
+                                    comp.pos.y = 0.0;
                                     seg.push(PathSegment::Line(CharPosition {
                                         x: 0.0,
                                         y: 0.0,
@@ -186,40 +196,48 @@ pub(super) fn show(
                 Some(SelComponent::Next(idx)) => Some(structure.next.get(*idx).unwrap().0.borrow()),
                 None => None,
             };
-            match sel_comp_pos {
-                Some(CharPosition { x, y, anchor }) => {
+            let draw_anchor = match sel_comp_pos {
+                Some(char_pos_obj @ CharPosition { x: _, y: _, anchor }) => {
                     match anchor {
                         // don't draw anchor reference for origin anchored things
-                        CharPositionAnchor::Origin => {}
-                        CharPositionAnchor::BoundingBox(bba) => {
-                            let anchor_pos =
-                                bba.pos(as_partially_resolved.bb.as_ref().unwrap(), 0.0, 0.0);
-                            let mut anchor_point =
-                                usvg::tiny_skia_path::Point::from_xy(anchor_pos.0, anchor_pos.1);
-                            transform.map_point(&mut anchor_point);
-                            painter.circle_filled(
-                                (anchor_point.x, anchor_point.y).into(),
-                                2.0,
-                                egui::Color32::WHITE,
-                            );
-                            let obj_pos = (anchor_pos.0 + x, anchor_pos.1 + y);
-                            let mut obj_point =
-                                usvg::tiny_skia_path::Point::from_xy(obj_pos.0, obj_pos.1);
-                            transform.map_point(&mut obj_point);
-                            painter.line_segment(
-                                [
-                                    (anchor_point.x, anchor_point.y).into(),
-                                    (obj_point.x, obj_point.y).into(),
-                                ],
-                                egui::Stroke::new(1.0, egui::Color32::GRAY),
-                            );
-                        }
-                        CharPositionAnchor::Sibling { tag: _, anchor: _ } => {
-                            todo!()
+                        CharPositionAnchor::Origin => None,
+                        anch => {
+                            let char_pos_anchor = CharPosition {
+                                x: 0.0,
+                                y: 0.0,
+                                anchor: anch.clone(),
+                            };
+                            let anchor_pos = char_pos_anchor
+                                .resolve(&usvg::Transform::identity(), &as_partially_resolved);
+                            let obj_pos = char_pos_obj
+                                .resolve(&usvg::Transform::identity(), &as_partially_resolved);
+                            match (anchor_pos, obj_pos) {
+                                (Ok(apos), Ok(opos)) => Some((apos, opos)),
+                                _ => None,
+                            }
                         }
                     }
                 }
-                None => {}
+                None => None,
+            };
+            if let Some((anchor_pos, obj_pos)) = draw_anchor {
+                let mut anchor_point =
+                    usvg::tiny_skia_path::Point::from_xy(anchor_pos.0, anchor_pos.1);
+                transform.map_point(&mut anchor_point);
+                painter.circle_filled(
+                    (anchor_point.x, anchor_point.y).into(),
+                    2.0,
+                    egui::Color32::WHITE,
+                );
+                let mut obj_point = usvg::tiny_skia_path::Point::from_xy(obj_pos.0, obj_pos.1);
+                transform.map_point(&mut obj_point);
+                painter.line_segment(
+                    [
+                        (anchor_point.x, anchor_point.y).into(),
+                        (obj_point.x, obj_point.y).into(),
+                    ],
+                    egui::Stroke::new(1.0, egui::Color32::GRAY),
+                );
             }
 
             let mut select_positions =
@@ -261,7 +279,11 @@ pub(super) fn show(
                             7.0,
                             egui::Stroke::new(2.0, egui::Color32::LIGHT_BLUE),
                         );
-                        let can_drag = if let EditState::Idle = edit_state {true} else {false};
+                        let can_drag = if let EditState::Idle = edit_state {
+                            true
+                        } else {
+                            false
+                        };
                         // set the drag point if we start a drag action
                         if response.drag_started_by(egui::PointerButton::Primary) && can_drag {
                             *drag_point = Some(sp.clone());
@@ -415,7 +437,6 @@ fn draw_preview(
                 fill: _,
                 stroke: _,
             } => {
-                painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::GRAY);
                 let mut prev_pos = (0.0, 0.0);
                 for (seg_idx, seg) in segments.iter_mut().enumerate() {
                     prev_pos = draw_path_seg(
@@ -433,9 +454,10 @@ fn draw_preview(
         }
     }
     for (idx, (next, _)) in structure.next.iter().enumerate() {
-        let pos_resolved = next.resolve(&transform, &as_partially_resolved).unwrap();
-        painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::BLUE);
-        select_positions.push(SelectPos::next(pos_resolved, idx));
+        if let Ok(pos_resolved) = next.resolve(&transform, &as_partially_resolved) {
+            painter.circle_filled(pos_resolved.into(), 5.0, egui::Color32::BLUE);
+            select_positions.push(SelectPos::next(pos_resolved, idx));
+        }
     }
     select_positions
 }

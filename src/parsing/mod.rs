@@ -110,7 +110,12 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
 
 impl ParserRuleInst {
     /// Attempts to parse the given input string with the parser rule.
-    fn parse(&self, input: &str, parser: &ParserInst, name: &str) -> Option<(ParsedCharacter, usize)> {
+    fn parse(
+        &self,
+        input: &str,
+        parser: &ParserInst,
+        name: &str,
+    ) -> Option<(ParsedCharacter, usize)> {
         match self {
             Self::SubString(options) => {
                 for (substr, spec) in options {

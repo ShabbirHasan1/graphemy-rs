@@ -53,8 +53,14 @@ pub fn render(
     for (mut char, tf) in input {
         let bb = char.get_bb()?;
         bbox = bbox.max(&bb.transform(&tf));
-        let char_node = char.draw(&tf, settings);
-        root.append(char_node);
+        match char.draw(&tf, settings) {
+            Ok(char_node) => {
+                root.append(char_node);
+            }
+            Err(e) => {
+                println!("{e}");
+            }
+        }
     }
 
     let bb_with_margin = bbox.expand(5.0);

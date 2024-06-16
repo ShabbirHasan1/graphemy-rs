@@ -220,6 +220,17 @@ impl CharComponentSpec {
         }
     }
 
+    pub fn is_path(&self) -> bool {
+        match self.comp {
+            CharComponent::Path {
+                segments: _,
+                fill: _,
+                stroke: _,
+            } => true,
+            _ => false,
+        }
+    }
+
     /// Gets the component's bounding box, either for editor display when `realization` is `None` or for typesetting otherwise.
     pub fn get_bb(
         &self,

@@ -115,11 +115,20 @@ impl Character {
     }
 
     /// Draws the character into an SVG node
-    pub fn draw(&self, at: &usvg::Transform, settings: &FileSettings) -> usvg::Node {
+    pub fn draw(
+        &self,
+        at: &usvg::Transform,
+        settings: &FileSettings,
+    ) -> Result<usvg::Node, PosResolveError> {
         let node = usvg::Node::new(usvg::NodeKind::Group(usvg::Group::default()));
+        let resolver = if let Some(resolved) = &self.resolved {
+            resolved.clone().into()
+        } else {
+            todo!()
+        };
 
         for comp in &self.structure.components {
-            let resolved_pos = comp.pos.resolve(at, &Default::default()).unwrap();
+            let resolved_pos = comp.pos.resolve(at, &resolver)?;
             let comp_tf = usvg::Transform::from_translate(resolved_pos.0, resolved_pos.1);
             match &comp.comp {
                 CharComponent::Path {
@@ -131,20 +140,18 @@ impl Character {
                     for seg in segments {
                         match seg {
                             PathSegment::Move(to) => {
-                                let resolved_to =
-                                    to.resolve(&comp_tf, &Default::default()).unwrap();
+                                let resolved_to = to.resolve(&comp_tf, &resolver)?;
                                 builder.move_to(resolved_to.0, resolved_to.1);
                             }
                             PathSegment::Line(to) => {
-                                let resolved_to =
-                                    to.resolve(&comp_tf, &Default::default()).unwrap();
+                                let resolved_to = to.resolve(&comp_tf, &resolver)?;
                                 builder.line_to(resolved_to.0, resolved_to.1);
                             }
                             PathSegment::Bezier(positions) => {
                                 let resolved = positions
                                     .iter()
-                                    .map(|p| p.resolve(&comp_tf, &Default::default()).unwrap())
-                                    .collect::<Vec<_>>();
+                                    .map(|p| p.resolve(&comp_tf, &resolver))
+                                    .collect::<Result<Vec<_>, _>>()?;
                                 builder.cubic_to(
                                     resolved[0].0,
                                     resolved[0].1,
@@ -178,20 +185,26 @@ impl Character {
                 }
                 CharComponent::Container(_layout) => {
                     if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {
-                        chs.iter().for_each(|(ch, tf)| {
-                            node.append(ch.draw(&comp_tf.post_concat(*tf), settings))
-                        })
-                    }
+                        chs.iter()
+                            .map(|(ch, tf)| {
+                                let new_child = ch.draw(&comp_tf.post_concat(*tf), settings)?;
+                                node.append(new_child);
+                                Ok(())
+                            })
+                            .collect::<Result<Vec<_>, PosResolveError>>()
+                    } else {
+                        Ok(vec![])
+                    }?;
                 }
                 CharComponent::Reference => {
                     if let Some(SubCharacter::Single(ch)) = self.sub.get(&comp.tag) {
-                        node.append(ch.draw(&comp_tf, settings))
+                        node.append(ch.draw(&comp_tf, settings)?)
                     }
                 }
             }
         }
 
-        node
+        Ok(node)
     }
 
     /// Returns the bounding box of the character, resolving it if necessary

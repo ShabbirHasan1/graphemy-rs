@@ -20,10 +20,12 @@ pub(super) fn show(
             Some(DetailsComponent::Component(c)) => {
                 ui.allocate_space((0.0, 5.0).into());
                 ui.text_edit_singleline(&mut c.tag);
-                ui.horizontal(|ui| {
-                    ui.label("Position");
-                    pos_entry(ui, &mut c.pos);
-                });
+                if !c.is_path() {
+                    ui.horizontal(|ui| {
+                        ui.label("Position");
+                        pos_entry(ui, &mut c.pos, settings);
+                    });
+                }
                 match &mut c.comp {
                     CharComponent::Path {
                         ref mut segments,
@@ -69,7 +71,7 @@ pub(super) fn show(
                                 })
                         });
                         egui::ScrollArea::vertical().show(ui, |ui| {
-                            path_segments(ui, segments);
+                            path_segments(ui, segments, settings);
                             ui.allocate_space(ui.available_size());
                         });
                     }
@@ -85,7 +87,7 @@ pub(super) fn show(
                 ui.allocate_space((0.0, 5.0).into());
                 ui.horizontal(|ui| {
                     ui.label("Next position");
-                    pos_entry(ui, pos);
+                    pos_entry(ui, pos, settings);
                 });
                 cond_panel::show(ui, cond, &format!("next_{id}"))
             }
@@ -95,48 +97,75 @@ pub(super) fn show(
         });
 }
 
-fn pos_entry(ui: &mut egui::Ui, pos: &mut CharPosition) {
+fn pos_entry(ui: &mut egui::Ui, pos: &mut CharPosition, settings: &FileSettings) {
     ui.allocate_space((ui.available_width() - 130.0, 0.0).into());
     ui.menu_button("⚓", |ui| {
-        let type_text = match pos.anchor {
-            CharPositionAnchor::Origin => "origin",
-            CharPositionAnchor::BoundingBox(_) => "parent bounding box",
-            CharPositionAnchor::Sibling { tag: _, anchor: _ } => "sibling",
-        };
-        ui.label(type_text);
+        anchor_panel(ui, &mut pos.anchor, settings);
     });
     ui.add_sized((40.0, 18.0), egui::DragValue::new(&mut pos.x));
     ui.add_sized((40.0, 18.0), egui::DragValue::new(&mut pos.y));
 }
 
-fn path_segments(ui: &mut egui::Ui, segments: &mut Vec<PathSegment>) {
+fn anchor_panel(ui: &mut egui::Ui, anchor: &mut CharPositionAnchor, settings: &FileSettings) {
+    let type_text = match anchor {
+        CharPositionAnchor::Origin => "Origin",
+        CharPositionAnchor::BoundingBox(_) => "Parent bounding box",
+        CharPositionAnchor::Sibling { tag: _, anchor } => match anchor.as_ref() {
+            CharPositionAnchor::Origin => "Sibling origin",
+            CharPositionAnchor::BoundingBox(_) => "Sibling bounding box",
+            _ => unreachable!(),
+        },
+    };
+    ui.menu_button(type_text, |ui| {
+        if ui.selectable_label(false, "Origin").clicked() {
+            *anchor = CharPositionAnchor::Origin;
+        }
+        if ui.selectable_label(false, "Parent bounding box").clicked() {
+            *anchor = CharPositionAnchor::BoundingBox(settings.main_direction.to_bb_anchor());
+        }
+        if ui.selectable_label(false, "Sibling origin").clicked() {
+            *anchor = CharPositionAnchor::Sibling {
+                tag: "".to_string(),
+                anchor: Box::new(CharPositionAnchor::Origin),
+            };
+        }
+        if ui.selectable_label(false, "Sibling bounding box").clicked() {
+            *anchor = CharPositionAnchor::Sibling {
+                tag: "".to_string(),
+                anchor: Box::new(CharPositionAnchor::BoundingBox(BoundingBoxAnchor::origin())),
+            };
+        }
+    });
+}
+
+fn path_segments(ui: &mut egui::Ui, segments: &mut Vec<PathSegment>, settings: &FileSettings) {
     for (idx, seg) in segments.iter_mut().enumerate() {
         match seg {
             PathSegment::Move(pos) => {
                 ui.horizontal(|ui| {
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{}", idx)));
                     ui.label("move");
-                    pos_entry(ui, pos);
+                    pos_entry(ui, pos, settings);
                 });
             }
             PathSegment::Line(pos) => {
                 ui.horizontal(|ui| {
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{}", idx)));
                     ui.label("line");
-                    pos_entry(ui, pos);
+                    pos_entry(ui, pos, settings);
                 });
             }
             PathSegment::Bezier(positions) => {
                 ui.horizontal(|ui| {
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{}", idx)));
                     ui.label("bezier");
-                    pos_entry(ui, &mut positions[0]);
+                    pos_entry(ui, &mut positions[0], settings);
                 });
                 ui.horizontal(|ui| {
-                    pos_entry(ui, &mut positions[1]);
+                    pos_entry(ui, &mut positions[1], settings);
                 });
                 ui.horizontal(|ui| {
-                    pos_entry(ui, &mut positions[2]);
+                    pos_entry(ui, &mut positions[2], settings);
                 });
             }
         }
