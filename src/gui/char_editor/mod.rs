@@ -178,6 +178,16 @@ impl CharEditor {
                             }
                         });
                     });
+                let comp_names = self
+                    .character
+                    .variants
+                    .get(self.sel_variant)
+                    .unwrap()
+                    .structure
+                    .components
+                    .iter()
+                    .map(|comp| comp.tag.clone())
+                    .collect();
 
                 let details_component = match self.sel_component {
                     Some(SelComponent::Component(idx)) => {
@@ -215,7 +225,7 @@ impl CharEditor {
                     }
                     None => None,
                 };
-                details_panel::show(ui, self.id, details_component, settings);
+                details_panel::show(ui, self.id, details_component, &comp_names, settings);
 
                 structure_edit::show(
                     ui,

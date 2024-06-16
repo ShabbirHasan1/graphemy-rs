@@ -10,6 +10,7 @@ pub(super) fn show(
     ui: &mut egui::Ui,
     id: i32,
     comp: Option<DetailsComponent>,
+    component_names: &Vec<String>,
     settings: &FileSettings,
 ) {
     egui::TopBottomPanel::bottom(format!("editor_details_{}", id))
@@ -23,7 +24,7 @@ pub(super) fn show(
                 if !c.is_path() {
                     ui.horizontal(|ui| {
                         ui.label("Position");
-                        pos_entry(ui, &mut c.pos, settings);
+                        pos_entry(ui, &mut c.pos, component_names, settings);
                     });
                 }
                 match &mut c.comp {
@@ -71,7 +72,7 @@ pub(super) fn show(
                                 })
                         });
                         egui::ScrollArea::vertical().show(ui, |ui| {
-                            path_segments(ui, segments, settings);
+                            path_segments(ui, segments, component_names, settings);
                             ui.allocate_space(ui.available_size());
                         });
                     }
@@ -87,7 +88,7 @@ pub(super) fn show(
                 ui.allocate_space((0.0, 5.0).into());
                 ui.horizontal(|ui| {
                     ui.label("Next position");
-                    pos_entry(ui, pos, settings);
+                    pos_entry(ui, pos, component_names, settings);
                 });
                 cond_panel::show(ui, cond, &format!("next_{id}"))
             }
@@ -97,16 +98,26 @@ pub(super) fn show(
         });
 }
 
-fn pos_entry(ui: &mut egui::Ui, pos: &mut CharPosition, settings: &FileSettings) {
-    ui.allocate_space((ui.available_width() - 130.0, 0.0).into());
+fn pos_entry(
+    ui: &mut egui::Ui,
+    pos: &mut CharPosition,
+    components: &Vec<String>,
+    settings: &FileSettings,
+) {
+    ui.allocate_space((ui.available_width() - 150.0, 0.0).into());
     ui.menu_button("⚓", |ui| {
-        anchor_panel(ui, &mut pos.anchor, settings);
+        anchor_panel(ui, &mut pos.anchor, components, settings);
     });
-    ui.add_sized((40.0, 18.0), egui::DragValue::new(&mut pos.x));
-    ui.add_sized((40.0, 18.0), egui::DragValue::new(&mut pos.y));
+    ui.add_sized((50.0, 18.0), egui::DragValue::new(&mut pos.x).prefix("x "));
+    ui.add_sized((50.0, 18.0), egui::DragValue::new(&mut pos.y).prefix("y "));
 }
 
-fn anchor_panel(ui: &mut egui::Ui, anchor: &mut CharPositionAnchor, settings: &FileSettings) {
+fn anchor_panel(
+    ui: &mut egui::Ui,
+    anchor: &mut CharPositionAnchor,
+    components: &Vec<String>,
+    settings: &FileSettings,
+) {
     let type_text = match anchor {
         CharPositionAnchor::Origin => "Origin",
         CharPositionAnchor::BoundingBox(_) => "Parent bounding box",
@@ -119,53 +130,126 @@ fn anchor_panel(ui: &mut egui::Ui, anchor: &mut CharPositionAnchor, settings: &F
     ui.menu_button(type_text, |ui| {
         if ui.selectable_label(false, "Origin").clicked() {
             *anchor = CharPositionAnchor::Origin;
+            ui.close_menu();
         }
         if ui.selectable_label(false, "Parent bounding box").clicked() {
             *anchor = CharPositionAnchor::BoundingBox(settings.main_direction.to_bb_anchor());
         }
-        if ui.selectable_label(false, "Sibling origin").clicked() {
-            *anchor = CharPositionAnchor::Sibling {
-                tag: "".to_string(),
-                anchor: Box::new(CharPositionAnchor::Origin),
-            };
-        }
-        if ui.selectable_label(false, "Sibling bounding box").clicked() {
-            *anchor = CharPositionAnchor::Sibling {
-                tag: "".to_string(),
-                anchor: Box::new(CharPositionAnchor::BoundingBox(BoundingBoxAnchor::origin())),
-            };
-        }
+        ui.menu_button("Sibling Origin", |ui| {
+            for name in components {
+                if ui.selectable_label(false, name).clicked() {
+                    *anchor = CharPositionAnchor::Sibling {
+                        tag: name.clone(),
+                        anchor: Box::new(CharPositionAnchor::Origin),
+                    };
+                }
+            }
+        });
+        ui.menu_button("Sibling bounding box", |ui| {
+            for name in components {
+                if ui.selectable_label(false, name).clicked() {
+                    *anchor = CharPositionAnchor::Sibling {
+                        tag: name.clone(),
+                        anchor: Box::new(CharPositionAnchor::BoundingBox(
+                            BoundingBoxAnchor::origin(),
+                        )),
+                    };
+                }
+            }
+        });
     });
+    match anchor {
+        CharPositionAnchor::Origin => {}
+        CharPositionAnchor::BoundingBox(bba) => bb_anchor_adjust(ui, bba),
+        CharPositionAnchor::Sibling { tag, anchor } => {
+            ui.menu_button(tag.clone(), |ui| {
+                for comp in components {
+                    if ui.selectable_label(false, comp.as_str()).clicked() {
+                        *tag = comp.clone();
+                    }
+                }
+            });
+            match anchor.as_mut() {
+                CharPositionAnchor::Origin => {}
+                CharPositionAnchor::BoundingBox(bba) => {
+                    bb_anchor_adjust(ui, bba);
+                }
+                _ => unreachable!(),
+            };
+        }
+    }
 }
 
-fn path_segments(ui: &mut egui::Ui, segments: &mut Vec<PathSegment>, settings: &FileSettings) {
+fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor) {
+    let (mut x_ena, mut x_val) = match anchor.horizontal {
+        Some(val) => (true, val),
+        None => (false, 0.0),
+    };
+    let (mut y_ena, mut y_val) = match anchor.vertical {
+        Some(val) => (true, val),
+        None => (false, 0.0),
+    };
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut x_ena, "");
+        ui.add_sized(
+            (50.0, 18.0),
+            egui::DragValue::new(&mut x_val)
+                .prefix("x ")
+                .clamp_range(0.0..=1.0)
+                .speed(0.02),
+        );
+        ui.checkbox(&mut y_ena, "");
+        ui.add_sized(
+            (50.0, 18.0),
+            egui::DragValue::new(&mut y_val)
+                .prefix("y ")
+                .clamp_range(0.0..=1.0)
+                .speed(0.02),
+        );
+    });
+    anchor.horizontal = match (x_ena, x_val) {
+        (true, val) => Some(val),
+        (false, _) => None,
+    };
+    anchor.vertical = match (y_ena, y_val) {
+        (true, val) => Some(val),
+        (false, _) => None,
+    }
+}
+
+fn path_segments(
+    ui: &mut egui::Ui,
+    segments: &mut Vec<PathSegment>,
+    component_names: &Vec<String>,
+    settings: &FileSettings,
+) {
     for (idx, seg) in segments.iter_mut().enumerate() {
         match seg {
             PathSegment::Move(pos) => {
                 ui.horizontal(|ui| {
-                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{}", idx)));
+                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("move");
-                    pos_entry(ui, pos, settings);
+                    pos_entry(ui, pos, component_names, settings);
                 });
             }
             PathSegment::Line(pos) => {
                 ui.horizontal(|ui| {
-                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{}", idx)));
+                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("line");
-                    pos_entry(ui, pos, settings);
+                    pos_entry(ui, pos, component_names, settings);
                 });
             }
             PathSegment::Bezier(positions) => {
                 ui.horizontal(|ui| {
-                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{}", idx)));
+                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("bezier");
-                    pos_entry(ui, &mut positions[0], settings);
+                    pos_entry(ui, &mut positions[0], component_names, settings);
                 });
                 ui.horizontal(|ui| {
-                    pos_entry(ui, &mut positions[1], settings);
+                    pos_entry(ui, &mut positions[1], component_names, settings);
                 });
                 ui.horizontal(|ui| {
-                    pos_entry(ui, &mut positions[2], settings);
+                    pos_entry(ui, &mut positions[2], component_names, settings);
                 });
             }
         }

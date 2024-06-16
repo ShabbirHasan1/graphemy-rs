@@ -353,10 +353,15 @@ pub(super) fn show(
             }
         }
         Err(err) => {
+            let error_str = err
+                .iter()
+                .map(|e| format!("{e}"))
+                .collect::<Vec<_>>()
+                .join("\n");
             painter.text(
                 painter.clip_rect().min,
                 egui::Align2::LEFT_TOP,
-                format!("Error resolving character: {:?}", err),
+                format!("Error resolving character:\n{error_str}"),
                 egui::FontId::default(),
                 egui::Color32::RED,
             );

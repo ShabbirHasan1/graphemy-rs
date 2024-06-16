@@ -6,8 +6,8 @@ use thiserror::Error;
 /// (0.0 to 1.0) within each of those directions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoundingBoxAnchor {
-    horizontal: Option<f32>,
-    vertical: Option<f32>,
+    pub horizontal: Option<f32>,
+    pub vertical: Option<f32>,
 }
 
 impl BoundingBoxAnchor {
@@ -88,8 +88,8 @@ pub struct CharPosition {
 #[derive(Debug, Error, Clone, PartialEq)]
 pub enum PosResolveError {
     /// Asserted if a position needs the parent bounding box to be resolved but it is not available
-    #[error("position needs parent to resolve: {0}")]
-    NeedsParent(String),
+    #[error("position needs parent to resolve")]
+    NeedsParent,
     /// Asserted if a position needs a sibling component to be resolved but it is not available
     #[error("position needs sibling to resolve: {0}")]
     NeedsSibling(String),
@@ -131,10 +131,11 @@ impl CharPosition {
             }
             CharPositionAnchor::Sibling { tag, anchor } => {
                 if let Some((sib_tf, sib_bb)) = resolver_state.components.get(tag) {
+                    let local_tf = transform.pre_concat(sib_tf.clone());
                     match anchor.as_ref() {
                         CharPositionAnchor::Origin => {
                             let mut point = usvg::tiny_skia_path::Point::from_xy(self.x, self.y);
-                            sib_tf.map_point(&mut point);
+                            local_tf.map_point(&mut point);
                             Ok((point.x, point.y))
                         }
                         CharPositionAnchor::BoundingBox(anchor) => {
@@ -143,7 +144,7 @@ impl CharPosition {
                                 anchored_pos.0,
                                 anchored_pos.1,
                             );
-                            sib_tf.map_point(&mut point);
+                            local_tf.map_point(&mut point);
                             Ok((point.x, point.y))
                         }
                         CharPositionAnchor::Sibling { tag: _, anchor: _ } => Err(
@@ -163,7 +164,7 @@ impl CharPosition {
                     transform.map_point(&mut point);
                     Ok((point.x, point.y))
                 } else {
-                    Err(PosResolveError::NeedsParent("".to_string()))
+                    Err(PosResolveError::NeedsParent)
                 }
             }
         }
