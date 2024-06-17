@@ -14,7 +14,7 @@ pub(super) fn show(
     sel_component: &mut Option<super::SelComponent>,
     drag_point: &mut Option<SelectPos>,
     settings: &FileSettings,
-) {
+) -> f32 {
     let (response, painter) = ui.allocate_painter(
         egui::Vec2::new(ui.available_width() - 5.0, ui.available_height() - 5.0),
         egui::Sense::click_and_drag(),
@@ -374,6 +374,7 @@ pub(super) fn show(
                     *drag_point = None;
                 }
             }
+            snap_increment
         }
         Err(err) => {
             let error_str = err
@@ -388,6 +389,7 @@ pub(super) fn show(
                 egui::FontId::default(),
                 egui::Color32::RED,
             );
+            1.0
         }
     }
 }

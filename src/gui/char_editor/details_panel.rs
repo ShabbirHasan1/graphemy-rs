@@ -12,6 +12,7 @@ pub(super) fn show(
     comp: Option<DetailsComponent>,
     component_names: &Vec<String>,
     settings: &FileSettings,
+    snap_increment: f32,
 ) {
     egui::TopBottomPanel::bottom(format!("editor_details_{}", id))
         .min_height(140.0)
@@ -24,7 +25,7 @@ pub(super) fn show(
                 if !c.is_path() {
                     ui.horizontal(|ui| {
                         ui.label("Position");
-                        pos_entry(ui, &mut c.pos, component_names, settings);
+                        pos_entry(ui, &mut c.pos, component_names, settings, snap_increment);
                     });
                 }
                 match &mut c.comp {
@@ -72,7 +73,7 @@ pub(super) fn show(
                                 })
                         });
                         egui::ScrollArea::vertical().show(ui, |ui| {
-                            path_segments(ui, segments, component_names, settings);
+                            path_segments(ui, segments, component_names, settings, snap_increment);
                             ui.allocate_space(ui.available_size());
                         });
                     }
@@ -88,7 +89,7 @@ pub(super) fn show(
                 ui.allocate_space((0.0, 5.0).into());
                 ui.horizontal(|ui| {
                     ui.label("Next position");
-                    pos_entry(ui, pos, component_names, settings);
+                    pos_entry(ui, pos, component_names, settings, snap_increment);
                 });
                 cond_panel::show(ui, cond, &format!("next_{id}"))
             }
@@ -103,13 +104,24 @@ fn pos_entry(
     pos: &mut CharPosition,
     components: &Vec<String>,
     settings: &FileSettings,
+    snap_increment: f32,
 ) {
     ui.allocate_space((ui.available_width() - 150.0, 0.0).into());
     ui.menu_button("⚓", |ui| {
         anchor_panel(ui, &mut pos.anchor, components, settings);
     });
-    ui.add_sized((50.0, 18.0), egui::DragValue::new(&mut pos.x).prefix("x "));
-    ui.add_sized((50.0, 18.0), egui::DragValue::new(&mut pos.y).prefix("y "));
+    ui.add_sized(
+        (50.0, 18.0),
+        egui::DragValue::new(&mut pos.x)
+            .prefix("x ")
+            .speed(snap_increment),
+    );
+    ui.add_sized(
+        (50.0, 18.0),
+        egui::DragValue::new(&mut pos.y)
+            .prefix("y ")
+            .speed(snap_increment),
+    );
 }
 
 fn anchor_panel(
@@ -222,6 +234,7 @@ fn path_segments(
     segments: &mut Vec<PathSegment>,
     component_names: &Vec<String>,
     settings: &FileSettings,
+    snap_increment: f32,
 ) {
     for (idx, seg) in segments.iter_mut().enumerate() {
         match seg {
@@ -229,27 +242,45 @@ fn path_segments(
                 ui.horizontal(|ui| {
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("move");
-                    pos_entry(ui, pos, component_names, settings);
+                    pos_entry(ui, pos, component_names, settings, snap_increment);
                 });
             }
             PathSegment::Line(pos) => {
                 ui.horizontal(|ui| {
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("line");
-                    pos_entry(ui, pos, component_names, settings);
+                    pos_entry(ui, pos, component_names, settings, snap_increment);
                 });
             }
             PathSegment::Bezier(positions) => {
                 ui.horizontal(|ui| {
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("bezier");
-                    pos_entry(ui, &mut positions[0], component_names, settings);
+                    pos_entry(
+                        ui,
+                        &mut positions[0],
+                        component_names,
+                        settings,
+                        snap_increment,
+                    );
                 });
                 ui.horizontal(|ui| {
-                    pos_entry(ui, &mut positions[1], component_names, settings);
+                    pos_entry(
+                        ui,
+                        &mut positions[1],
+                        component_names,
+                        settings,
+                        snap_increment,
+                    );
                 });
                 ui.horizontal(|ui| {
-                    pos_entry(ui, &mut positions[2], component_names, settings);
+                    pos_entry(
+                        ui,
+                        &mut positions[2],
+                        component_names,
+                        settings,
+                        snap_increment,
+                    );
                 });
             }
         }

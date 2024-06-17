@@ -33,6 +33,7 @@ pub struct CharEditor {
     try_save: bool,
     try_close: bool,
     to_top: bool,
+    snap_increment: f32,
 }
 
 impl CharEditor {
@@ -69,6 +70,7 @@ impl CharEditor {
             try_save: false,
             try_close: false,
             to_top: false,
+            snap_increment: 1.0,
         })
     }
 
@@ -89,6 +91,7 @@ impl CharEditor {
             try_save: false,
             try_close: false,
             to_top: false,
+            snap_increment: 1.0,
         }
     }
 
@@ -225,9 +228,16 @@ impl CharEditor {
                     }
                     None => None,
                 };
-                details_panel::show(ui, self.id, details_component, &comp_names, settings);
+                details_panel::show(
+                    ui,
+                    self.id,
+                    details_component,
+                    &comp_names,
+                    settings,
+                    self.snap_increment,
+                );
 
-                structure_edit::show(
+                self.snap_increment = structure_edit::show(
                     ui,
                     &mut self
                         .character
