@@ -31,6 +31,7 @@ pub(super) fn show(
             let size = view.size();
             let clip_rect = painter.clip_rect();
             let scale = (clip_rect.size().x / size.0).min(clip_rect.size().y / size.1);
+            let snap_increment = get_grid_size(10.0 / scale, settings.grid_size);
             let xcenter = (clip_rect.size().x - scale * size.0) * 0.5;
             let ycenter = (clip_rect.size().y - scale * size.1) * 0.5;
             let offset = (
@@ -72,9 +73,13 @@ pub(super) fn show(
                     if let Some(pos) = response.hover_pos() {
                         let mut point = usvg::tiny_skia_path::Point::from((pos.x, pos.y));
                         tf_inv.map_point(&mut point);
+                        let (x, y) = (
+                            round_to(snap_increment, point.x),
+                            round_to(snap_increment, point.y),
+                        );
                         comp.pos = CharPosition {
-                            x: point.x,
-                            y: point.y,
+                            x,
+                            y,
                             anchor: CharPositionAnchor::Origin,
                         };
                         if response.clicked() {
@@ -87,16 +92,16 @@ pub(super) fn show(
                                     // normalize paths to use origin position as base position
                                     match &mut seg[0] {
                                         PathSegment::Move(pos) => {
-                                            pos.x = point.x;
-                                            pos.y = point.y;
+                                            pos.x = x;
+                                            pos.y = y;
                                         }
                                         _ => {}
                                     }
                                     comp.pos.x = 0.0;
                                     comp.pos.y = 0.0;
                                     seg.push(PathSegment::Line(CharPosition {
-                                        x: 0.0,
-                                        y: 0.0,
+                                        x,
+                                        y,
                                         anchor: CharPositionAnchor::Origin,
                                     }));
                                     super::EditState::ExtendPath(last_idx)
@@ -316,6 +321,10 @@ pub(super) fn show(
                         let comp = structure.components.get_mut(*idx).unwrap();
                         comp.pos.x += drag_amt_conv.x;
                         comp.pos.y += drag_amt_conv.y;
+                        if response.drag_released() {
+                            comp.pos.x = round_to(snap_increment, comp.pos.x);
+                            comp.pos.y = round_to(snap_increment, comp.pos.y);
+                        }
                     }
                     SelectPosRef::Path { comp, seg, point } => {
                         if let CharComponent::Path {
@@ -333,10 +342,20 @@ pub(super) fn show(
                                 PathSegment::Move(pos) | PathSegment::Line(pos) => {
                                     pos.x += drag_amt_conv.x;
                                     pos.y += drag_amt_conv.y;
+                                    if response.drag_released() {
+                                        pos.x = round_to(snap_increment, pos.x);
+                                        pos.y = round_to(snap_increment, pos.y);
+                                    }
                                 }
                                 PathSegment::Bezier(positions) => {
                                     positions[*point].x += drag_amt_conv.x;
                                     positions[*point].y += drag_amt_conv.y;
+                                    if response.drag_released() {
+                                        positions[*point].x =
+                                            round_to(snap_increment, positions[*point].x);
+                                        positions[*point].y =
+                                            round_to(snap_increment, positions[*point].y);
+                                    }
                                 }
                             }
                         }
@@ -345,6 +364,10 @@ pub(super) fn show(
                         let next = structure.next.get_mut(*idx).unwrap();
                         next.0.x += drag_amt_conv.x;
                         next.0.y += drag_amt_conv.y;
+                        if response.drag_released() {
+                            next.0.x = round_to(snap_increment, next.0.x);
+                            next.0.y = round_to(snap_increment, next.0.y);
+                        }
                     }
                 }
                 if response.drag_released() {
@@ -630,4 +653,19 @@ fn draw_grid(painter: &egui::Painter, transform: &usvg::Transform, settings: &Fi
 
 fn round_to(increment: f32, value: f32) -> f32 {
     (value / increment).round() * increment
+}
+
+fn get_grid_size(target: f32, grid_size: f32) -> f32 {
+    let relative = target / grid_size;
+    let log = relative.log10();
+    let log_frac = log.rem_euclid(1.0);
+    let log_int = log.floor();
+    let multiplier = if log_frac <= 0.30 {
+        1.0
+    } else if log_frac < 0.7 {
+        2.0
+    } else {
+        5.0
+    };
+    10.0_f32.powf(log_int) * multiplier * grid_size
 }
