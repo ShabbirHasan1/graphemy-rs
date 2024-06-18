@@ -24,7 +24,7 @@ impl CharCondition {
             Self::TopLevel => context.container_name.is_none(),
             Self::ContainerName(name) => {
                 if let Some(ref actual) = context.container_name {
-                    name == actual
+                    *name == *actual
                 } else {
                     false
                 }

@@ -1,4 +1,4 @@
-use crate::character::{self, BoundingBoxResolveError};
+use crate::character::{self, BoundingBoxResolveError, CharContext};
 use crate::parsing::ParsedCharacter;
 use crate::settings::FileSettings;
 use resvg::usvg;
@@ -19,8 +19,9 @@ pub enum LayoutError {
 pub fn typeset(
     pchars: &Vec<ParsedCharacter>,
     library: &character::CharLibrary,
+    container_context: &CharContext,
 ) -> Result<Vec<(character::Character, usvg::Transform)>, LayoutError> {
-    let mut context = character::CharContext::default();
+    let mut context = container_context.clone();
     context.container_size = pchars.len() as u32;
 
     let mut tf = usvg::Transform::identity();

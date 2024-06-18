@@ -10,6 +10,8 @@ mod context;
 pub use context::*;
 mod condition;
 pub use condition::*;
+mod stroke_settings;
+pub use stroke_settings::*;
 
 use crate::settings::FileSettings;
 use crate::text_layout::LayoutError;
@@ -66,7 +68,14 @@ impl Character {
                                     }
                                 }
                                 ParsedCharacterSlot::Container { contents } => {
-                                    let new_container = text_layout::typeset(contents, char_lib)?;
+                                    let new_container = text_layout::typeset(
+                                        contents,
+                                        char_lib,
+                                        context.clone().enter_container(
+                                            tag.to_string(),
+                                            contents.len() as u32,
+                                        ),
+                                    )?;
                                     subchars.insert(
                                         tag.to_string(),
                                         SubCharacter::Container(new_container),

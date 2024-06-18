@@ -136,7 +136,9 @@ pub(super) fn show(
                                 PathSegment::Line(to) => {
                                     *to = CharPosition::new((point.x, point.y));
                                     if response.clicked() {
-                                        seg.push(PathSegment::Line(CharPosition::new((0.0, 0.0))));
+                                        seg.push(PathSegment::Line(CharPosition::new((
+                                            point.x, point.y,
+                                        ))));
                                     } else if response.dragged_by(egui::PointerButton::Primary)
                                         || response.dragged_by(egui::PointerButton::Secondary)
                                     {
@@ -162,7 +164,10 @@ pub(super) fn show(
                                         let offset = point - end_pos.into();
                                         let opposite: resvg::tiny_skia::Point =
                                             -offset + end_pos.into();
-                                        positions[1] = CharPosition::new((opposite.x, opposite.y));
+                                        positions[1] = CharPosition::new((
+                                            round_to(snap_increment, opposite.x),
+                                            round_to(snap_increment, opposite.y),
+                                        ));
                                         if response.drag_released_by(egui::PointerButton::Primary) {
                                             let first = offset + end_pos.into();
                                             seg.push(PathSegment::Bezier([
@@ -176,8 +181,14 @@ pub(super) fn show(
                                             *edit_state = super::EditState::Idle;
                                         }
                                     } else {
-                                        positions[1] = CharPosition::new((point.x, point.y));
-                                        positions[2] = CharPosition::new((point.x, point.y));
+                                        positions[1] = CharPosition::new((
+                                            round_to(snap_increment, point.x),
+                                            round_to(snap_increment, point.y),
+                                        ));
+                                        positions[2] = CharPosition::new((
+                                            round_to(snap_increment, point.x),
+                                            round_to(snap_increment, point.y),
+                                        ));
                                         if response.clicked() {
                                             seg.push(PathSegment::Line(CharPosition::new((
                                                 point.x, point.y,

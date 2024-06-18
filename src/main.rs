@@ -35,7 +35,7 @@ fn main() {
                 .parser
                 .parse(&input)
                 .expect("could not parse input string");
-            let typeset = text_layout::typeset(&parsed, &lang_file.characters)
+            let typeset = text_layout::typeset(&parsed, &lang_file.characters, &Default::default())
                 .expect("could not typeset text");
             let rendered = text_layout::render(typeset, args.size as f32, &lang_file.settings)
                 .expect("could not render text");

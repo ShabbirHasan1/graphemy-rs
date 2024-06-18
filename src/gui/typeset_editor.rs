@@ -69,8 +69,8 @@ impl Typesetter {
                             self.err_str = None;
                             let mut context = CharContext::default();
                             context.container_size = pchars.len() as u32;
-                            let chars =
-                                text_layout::typeset(&pchars, library).unwrap_or_else(|e| {
+                            let chars = text_layout::typeset(&pchars, library, &Default::default())
+                                .unwrap_or_else(|e| {
                                     self.err_str = Some(format!("could not typeset: {e}"));
                                     vec![]
                                 });
