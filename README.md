@@ -2,7 +2,25 @@
 
 a tool for **graphem**ic blas**phemy**, i.e. creating writing systems that are hard or impossible to create as fonts.
 
-it's currently in extremely early development, so a lot of things just aren't implemented.
+## planned features
+
+### immediate future
+
+the current state is "barely usable". for the first release, i'm planning to add at least the following:
+
+- syllable structure based parser rules
+- better path editing (add/remove/convert segments)
+- more path segment types (circle arc, close)
+- selections in the character editor
+- user documentation
+
+### long term plans
+
+- script based parsing (rhai?)
+- parser syntax highlighting
+- advanced stroke options
+- gui polish
+- get people to actually use it
 
 ## compilation
 
