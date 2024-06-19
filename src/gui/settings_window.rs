@@ -209,12 +209,17 @@ impl SettingsWindow {
                     if ui.button("+").clicked() {
                         let mut name = "new".to_string();
                         let mut count = 1;
-                        while self.strokes_local.iter().map(|(sn, _)| *sn == name).reduce(|a, b| a | b).unwrap() {
+                        while self
+                            .strokes_local
+                            .iter()
+                            .map(|(sn, _)| *sn == name)
+                            .reduce(|a, b| a | b)
+                            .unwrap()
+                        {
                             name = format!("new {count}");
                             count += 1;
                         }
-                        self.strokes_local
-                            .push((name, StrokeSettings::default()));
+                        self.strokes_local.push((name, StrokeSettings::default()));
                     };
                 });
             ui.allocate_space(ui.available_size());

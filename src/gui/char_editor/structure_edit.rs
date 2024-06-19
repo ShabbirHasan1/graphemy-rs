@@ -301,7 +301,8 @@ pub(super) fn show(
                             false
                         };
                         // set the drag point if we start a drag action
-                        if response.is_pointer_button_down_on() && drag_point.is_none() && can_drag {
+                        if response.is_pointer_button_down_on() && drag_point.is_none() && can_drag
+                        {
                             *drag_point = Some(sp.clone());
                             *sel_component = match reference {
                                 SelectPosRef::Component(comp)

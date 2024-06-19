@@ -33,63 +33,28 @@ impl HelpWindow {
                     .default_width(120.0)
                     .resizable(false)
                     .show_inside(ui, |ui| {
-                        if ui
-                            .add_sized(
-                                (ui.available_width(), 18.0),
-                                egui::SelectableLabel::new(
-                                    self.page == HelpPage::Intro,
-                                    "Introduction",
-                                ),
-                            )
-                            .clicked()
-                        {
-                            self.page = HelpPage::Intro;
+                        macro_rules! page_selector {
+                            ($variant:ident, $label:expr) => {
+                                if ui
+                                    .add_sized(
+                                        (ui.available_width(), 18.0),
+                                        egui::SelectableLabel::new(
+                                            self.page == HelpPage::$variant,
+                                            $label,
+                                        ),
+                                    )
+                                    .clicked()
+                                {
+                                    self.page = HelpPage::$variant;
+                                }
+                            };
                         }
-                        if ui
-                            .add_sized(
-                                (ui.available_width(), 18.0),
-                                egui::SelectableLabel::new(self.page == HelpPage::Parsing, "Parsing"),
-                            )
-                            .clicked()
-                        {
-                            self.page = HelpPage::Parsing;
-                        }
-                        if ui
-                            .add_sized(
-                                (ui.available_width(), 18.0),
-                                egui::SelectableLabel::new(self.page == HelpPage::CharDef, "Characters"),
-                            )
-                            .clicked()
-                        {
-                            self.page = HelpPage::CharDef;
-                        }
-                        if ui
-                            .add_sized(
-                                (ui.available_width(), 18.0),
-                                egui::SelectableLabel::new(self.page == HelpPage::CharEdit, "Character Editor"),
-                            )
-                            .clicked()
-                        {
-                            self.page = HelpPage::CharEdit;
-                        }
-                        if ui
-                            .add_sized(
-                                (ui.available_width(), 18.0),
-                                egui::SelectableLabel::new(self.page == HelpPage::Typeset, "Typesetting"),
-                            )
-                            .clicked()
-                        {
-                            self.page = HelpPage::Typeset;
-                        }
-                        if ui
-                            .add_sized(
-                                (ui.available_width(), 18.0),
-                                egui::SelectableLabel::new(self.page == HelpPage::Settings, "Settings"),
-                            )
-                            .clicked()
-                        {
-                            self.page = HelpPage::Settings;
-                        }
+                        page_selector!(Intro, "Introduction");
+                        page_selector!(Parsing, "Parsing");
+                        page_selector!(CharDef, "Characters");
+                        page_selector!(CharEdit, "Character Editor");
+                        page_selector!(Typeset, "Typesetting");
+                        page_selector!(Settings, "Settings");
                     });
                 egui::scroll_area::ScrollArea::vertical().show(ui, |ui| {
                     match self.page {

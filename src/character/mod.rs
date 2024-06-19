@@ -16,9 +16,10 @@ pub use stroke_settings::*;
 use crate::settings::FileSettings;
 use crate::text_layout::LayoutError;
 use crate::{parsing::*, text_layout};
+
 use resvg::usvg;
 use std::collections::HashMap;
-use std::rc::Rc;
+use svg::Node;
 
 /// A resolved drawable character
 #[derive(Debug, Clone)]
@@ -128,8 +129,9 @@ impl Character {
         &self,
         at: &usvg::Transform,
         settings: &FileSettings,
-    ) -> Result<usvg::Node, PosResolveError> {
-        let node = usvg::Node::new(usvg::NodeKind::Group(usvg::Group::default()));
+    ) -> Result<svg::node::element::Group, PosResolveError> {
+        let mut node = svg::node::element::Group::new();
+
         let resolver = if let Some(resolved) = &self.resolved {
             resolved.clone().into()
         } else {
@@ -145,52 +147,54 @@ impl Character {
                     fill,
                     stroke,
                 } => {
-                    let mut builder = usvg::tiny_skia_path::PathBuilder::new();
+                    let mut path_data = svg::node::element::path::Data::new();
+
                     for seg in segments {
                         match seg {
                             PathSegment::Move(to) => {
                                 let resolved_to = to.resolve(&comp_tf, &resolver)?;
-                                builder.move_to(resolved_to.0, resolved_to.1);
+                                path_data = path_data.move_to((resolved_to.0, resolved_to.1));
                             }
                             PathSegment::Line(to) => {
                                 let resolved_to = to.resolve(&comp_tf, &resolver)?;
-                                builder.line_to(resolved_to.0, resolved_to.1);
+                                path_data = path_data.line_to((resolved_to.0, resolved_to.1));
                             }
                             PathSegment::Bezier(positions) => {
                                 let resolved = positions
                                     .iter()
                                     .map(|p| p.resolve(&comp_tf, &resolver))
                                     .collect::<Result<Vec<_>, _>>()?;
-                                builder.cubic_to(
+                                path_data = path_data.cubic_curve_to((
                                     resolved[0].0,
                                     resolved[0].1,
                                     resolved[1].0,
                                     resolved[1].1,
                                     resolved[2].0,
                                     resolved[2].1,
-                                );
+                                ));
                             }
                         }
                     }
 
-                    let mut final_path = usvg::Path::new(Rc::new(builder.finish().unwrap()));
+                    let mut final_path = svg::node::element::Path::new();
+                    let fgcolor = format!(
+                        "rgb({},{},{})",
+                        settings.fgcolor.0, settings.fgcolor.1, settings.fgcolor.2
+                    );
 
                     if let Some(stroke_name) = stroke {
-                        final_path.stroke = settings
-                            .stroke_settings
-                            .get(stroke_name)
-                            .map(|s| s.with_color(settings.fgcolor));
+                        if let Some(stroke_setting) = settings.stroke_settings.get(stroke_name) {
+                            final_path = stroke_setting.apply_to(final_path, &fgcolor);
+                        }
                     }
                     if *fill {
-                        final_path.fill =
-                            Some(usvg::Fill::from_paint(usvg::Paint::Color(usvg::Color {
-                                red: settings.fgcolor.0,
-                                green: settings.fgcolor.1,
-                                blue: settings.fgcolor.2,
-                            })));
+                        final_path = final_path.set("fill", fgcolor);
+                    } else {
+                        final_path = final_path.set("fill", "none");
                     }
+                    final_path = final_path.set("d", path_data);
 
-                    node.append(usvg::Node::new(usvg::NodeKind::Path(final_path)));
+                    node.append(final_path);
                 }
                 CharComponent::Container(_layout) => {
                     if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {

@@ -46,8 +46,8 @@ pub fn render(
     input: Vec<(character::Character, usvg::Transform)>,
     size: f32,
     settings: &FileSettings,
-) -> Result<usvg::Tree, Vec<character::BoundingBoxResolveError>> {
-    let root = usvg::Node::new(usvg::NodeKind::Group(usvg::Group::default()));
+) -> Result<svg::Document, Vec<character::BoundingBoxResolveError>> {
+    let mut root = svg::Document::new();
 
     let mut bbox = character::BoundingBox::default();
 
@@ -56,7 +56,7 @@ pub fn render(
         bbox = bbox.max(&bb.transform(&tf));
         match char.draw(&tf, settings) {
             Ok(char_node) => {
-                root.append(char_node);
+                root = root.add(char_node);
             }
             Err(e) => {
                 println!("{e}");
@@ -67,23 +67,20 @@ pub fn render(
     let bb_with_margin = bbox.expand(5.0);
     let bb_size = bb_with_margin.size();
     let scale = (size / bb_size.0).min(size / bb_size.1);
+    let width = bb_with_margin.size().0 * scale;
+    let height = bb_with_margin.size().1 * scale;
 
-    Ok(usvg::Tree {
-        size: usvg::Size::from_wh(
-            bb_with_margin.size().0 * scale,
-            bb_with_margin.size().1 * scale,
-        )
-        .unwrap(),
-        view_box: usvg::ViewBox {
-            rect: usvg::NonZeroRect::from_ltrb(
+    root = root
+        .set(
+            "viewBox",
+            (
                 bb_with_margin.left,
                 bb_with_margin.top,
-                bb_with_margin.right,
-                bb_with_margin.bottom,
-            )
-            .unwrap(),
-            aspect: usvg::AspectRatio::default(),
-        },
-        root,
-    })
+                bb_with_margin.right - bb_with_margin.left,
+                bb_with_margin.bottom - bb_with_margin.top,
+            ),
+        )
+        .set("width", width)
+        .set("height", height);
+    Ok(root)
 }

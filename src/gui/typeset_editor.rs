@@ -80,12 +80,31 @@ impl Typesetter {
                                 settings,
                             ) {
                                 Ok(tree) => {
-                                    let resvg_tree = resvg::Tree::from_usvg(&tree);
-                                    let (w, h) =
-                                        (tree.size.width() as u32, tree.size.height() as u32);
+                                    let resvg_tree = usvg::Tree::from_str(
+                                        tree.to_string().as_str(),
+                                        &Default::default(),
+                                    )
+                                    .unwrap();
+                                    let w = tree
+                                        .get_attributes()
+                                        .get("width")
+                                        .unwrap()
+                                        .parse::<f32>()
+                                        .unwrap()
+                                        as u32;
+                                    let h = tree
+                                        .get_attributes()
+                                        .get("height")
+                                        .unwrap()
+                                        .parse::<f32>()
+                                        .unwrap()
+                                        as u32;
                                     let mut pixmap = tiny_skia::Pixmap::new(w, h).unwrap();
-                                    resvg_tree
-                                        .render(usvg::Transform::identity(), &mut pixmap.as_mut());
+                                    resvg::render(
+                                        &resvg_tree,
+                                        usvg::Transform::identity(),
+                                        &mut pixmap.as_mut(),
+                                    );
                                     let image = egui::ColorImage::from_rgba_unmultiplied(
                                         [w as _, h as _],
                                         pixmap.data(),

@@ -1,7 +1,6 @@
-use std::{io::Write, path::PathBuf};
+use std::path::PathBuf;
 
 use clap::Parser;
-use resvg::usvg::TreeWriting;
 
 mod character;
 mod cli;
@@ -43,15 +42,7 @@ fn main() {
                 None => PathBuf::from("out.svg"),
                 Some(p) => p,
             };
-            let mut outfile =
-                std::fs::File::create(out_filename).expect("could not open output file");
-            outfile
-                .write_all(
-                    rendered
-                        .to_string(&resvg::usvg::XmlOptions::default())
-                        .as_bytes(),
-                )
-                .expect("could not write output file");
+            svg::save(out_filename, &rendered).expect("could not write output file");
         }
     }
 }

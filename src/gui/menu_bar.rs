@@ -89,20 +89,32 @@ impl MenuBar {
                 ui.add_enabled_ui(cur_file.is_some(), |ui| {
                     if ui.button("Typeset").clicked() {
                         typesetter.open = true;
-                        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, egui::Id::from("Typeset")));
+                        ctx.move_to_top(egui::LayerId::new(
+                            egui::Order::Middle,
+                            egui::Id::from("Typeset"),
+                        ));
                     }
                     if ui.button("Parsing").clicked() {
                         parser_editor.open = true;
-                        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, egui::Id::from("Parsing")));
+                        ctx.move_to_top(egui::LayerId::new(
+                            egui::Order::Middle,
+                            egui::Id::from("Parsing"),
+                        ));
                     }
                     if ui.button("Settings").clicked() {
                         settings_window.open(&cur_file.as_ref().unwrap().settings);
-                        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, egui::Id::from("Settings")));
+                        ctx.move_to_top(egui::LayerId::new(
+                            egui::Order::Middle,
+                            egui::Id::from("Settings"),
+                        ));
                     }
                 });
                 if ui.button("Help").clicked() {
                     help_window.open();
-                    ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, egui::Id::from("Help")));
+                    ctx.move_to_top(egui::LayerId::new(
+                        egui::Order::Middle,
+                        egui::Id::from("Help"),
+                    ));
                 }
 
                 if schedule_close {

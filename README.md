@@ -12,7 +12,7 @@ the current state is "barely usable". for the first release, i'm planning to add
 - better path editing (add/remove/convert segments)
 - more path segment types (circle arc, close)
 - selections in the character editor
-- user documentation
+- ~~user documentation~~
 
 ### long term plans
 

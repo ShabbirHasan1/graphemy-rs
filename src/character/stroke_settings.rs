@@ -1,4 +1,3 @@
-use resvg::usvg;
 use serde::{Deserialize, Serialize};
 
 /// Stroke settings for path components
@@ -21,32 +20,15 @@ impl Default for StrokeSettings {
 }
 
 impl StrokeSettings {
-    /// Converts the stroke settings to the appropriate USVG type
-    pub fn with_color(&self, color: (u8, u8, u8, u8)) -> usvg::Stroke {
-        let mut stroke: usvg::Stroke = self.into();
-        stroke.paint = usvg::Paint::Color(usvg::Color {
-            red: color.0,
-            green: color.1,
-            blue: color.2,
-        });
-        stroke.opacity =
-            usvg::Opacity::from(usvg::NormalizedF32::new(color.3 as f32 / 255.0).unwrap());
-        stroke
-    }
-}
-
-impl From<&StrokeSettings> for usvg::Stroke {
-    fn from(value: &StrokeSettings) -> Self {
-        usvg::Stroke {
-            paint: usvg::Paint::Color(usvg::Color::black()),
-            dasharray: None,
-            dashoffset: 0.0,
-            miterlimit: usvg::StrokeMiterlimit::default(),
-            opacity: usvg::Opacity::ONE,
-            width: usvg::StrokeWidth::new(value.width).unwrap(),
-            linecap: value.cap.into(),
-            linejoin: value.join.into(),
-        }
+    pub fn apply_to(
+        &self,
+        path: svg::node::element::Path,
+        color: &str,
+    ) -> svg::node::element::Path {
+        path.set("stroke-width", self.width)
+            .set("stroke", color)
+            .set("stroke-linecap", self.cap.to_string())
+            .set("stroke-linejoin", self.join.to_string())
     }
 }
 
@@ -60,19 +42,9 @@ pub enum LineCap {
 impl ToString for LineCap {
     fn to_string(&self) -> String {
         match self {
-            Self::Butt => "Butt".to_string(),
-            Self::Round => "Round".to_string(),
-            Self::Square => "Square".to_string(),
-        }
-    }
-}
-
-impl From<LineCap> for usvg::LineCap {
-    fn from(value: LineCap) -> Self {
-        match value {
-            LineCap::Butt => usvg::LineCap::Butt,
-            LineCap::Round => usvg::LineCap::Round,
-            LineCap::Square => usvg::LineCap::Square,
+            Self::Butt => "butt".to_string(),
+            Self::Round => "round".to_string(),
+            Self::Square => "square".to_string(),
         }
     }
 }
@@ -84,12 +56,12 @@ pub enum LineJoin {
     Bevel,
 }
 
-impl From<LineJoin> for usvg::LineJoin {
-    fn from(value: LineJoin) -> Self {
-        match value {
-            LineJoin::Miter => usvg::LineJoin::Miter,
-            LineJoin::Round => usvg::LineJoin::Round,
-            LineJoin::Bevel => usvg::LineJoin::Bevel,
+impl ToString for LineJoin {
+    fn to_string(&self) -> String {
+        match self {
+            Self::Miter => "miter".to_string(),
+            Self::Round => "round".to_string(),
+            Self::Bevel => "bevel".to_string(),
         }
     }
 }
