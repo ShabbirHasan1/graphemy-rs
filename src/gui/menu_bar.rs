@@ -2,7 +2,7 @@ use std::path;
 
 use crate::save;
 
-use super::{parser_editor, settings_window, typeset_editor};
+use super::{help_window, parser_editor, settings_window, typeset_editor};
 
 pub struct MenuBar {
     open_file_picker: Option<egui_file::FileDialog>,
@@ -17,6 +17,7 @@ impl MenuBar {
         typesetter: &mut typeset_editor::Typesetter,
         parser_editor: &mut parser_editor::ParserEditor,
         settings_window: &mut settings_window::SettingsWindow,
+        help_window: &mut help_window::HelpWindow,
         ctx: &egui::Context,
         _frame: &mut eframe::Frame,
     ) {
@@ -59,7 +60,7 @@ impl MenuBar {
                         ui.close_menu();
                     }
                     if ui.small_button("Exit").clicked() {
-                        _frame.close();
+                        std::process::exit(0);
                     }
                 });
                 if let Some(ref savefile) = &cur_file {
@@ -88,14 +89,21 @@ impl MenuBar {
                 ui.add_enabled_ui(cur_file.is_some(), |ui| {
                     if ui.button("Typeset").clicked() {
                         typesetter.open = true;
+                        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, egui::Id::from("Typeset")));
                     }
                     if ui.button("Parsing").clicked() {
                         parser_editor.open = true;
+                        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, egui::Id::from("Parsing")));
                     }
                     if ui.button("Settings").clicked() {
                         settings_window.open(&cur_file.as_ref().unwrap().settings);
+                        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, egui::Id::from("Settings")));
                     }
                 });
+                if ui.button("Help").clicked() {
+                    help_window.open();
+                    ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, egui::Id::from("Help")));
+                }
 
                 if schedule_close {
                     *cur_file = None;

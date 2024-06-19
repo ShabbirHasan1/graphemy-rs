@@ -207,8 +207,14 @@ impl SettingsWindow {
                         self.strokes_local.remove(idx);
                     }
                     if ui.button("+").clicked() {
+                        let mut name = "new".to_string();
+                        let mut count = 1;
+                        while self.strokes_local.iter().map(|(sn, _)| *sn == name).reduce(|a, b| a | b).unwrap() {
+                            name = format!("new {count}");
+                            count += 1;
+                        }
                         self.strokes_local
-                            .push(("new".to_string(), StrokeSettings::default()));
+                            .push((name, StrokeSettings::default()));
                     };
                 });
             ui.allocate_space(ui.available_size());

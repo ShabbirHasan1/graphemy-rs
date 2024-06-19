@@ -1,7 +1,9 @@
 use eframe::App;
 use std::path;
 
-use super::{char_editor, menu_bar, parser_editor, settings_window, side_bar, typeset_editor};
+use super::{
+    char_editor, help_window, menu_bar, parser_editor, settings_window, side_bar, typeset_editor,
+};
 use crate::save;
 
 pub struct MainWindow {
@@ -14,6 +16,7 @@ pub struct MainWindow {
     typesetter: typeset_editor::Typesetter,
     parser_editor: parser_editor::ParserEditor,
     settings: settings_window::SettingsWindow,
+    help: help_window::HelpWindow,
     editor_counter: i32,
 }
 
@@ -29,6 +32,7 @@ impl Default for MainWindow {
             typesetter: typeset_editor::Typesetter::new(),
             parser_editor: parser_editor::ParserEditor::new(),
             settings: settings_window::SettingsWindow::new(),
+            help: help_window::HelpWindow::new(),
             editor_counter: 0,
         }
     }
@@ -38,8 +42,9 @@ impl App for MainWindow {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         ctx.set_visuals(egui::Visuals {
             window_shadow: egui::epaint::Shadow {
-                extrusion: 8.0,
+                offset: (8.0, 8.0).into(),
                 color: egui::Color32::from_black_alpha(80),
+                ..Default::default()
             },
             window_rounding: egui::Rounding::same(2.0),
             menu_rounding: egui::Rounding::ZERO,
@@ -52,6 +57,7 @@ impl App for MainWindow {
             &mut self.typesetter,
             &mut self.parser_editor,
             &mut self.settings,
+            &mut self.help,
             ctx,
             _frame,
         );
@@ -138,11 +144,12 @@ impl App for MainWindow {
                             }
                         }
                         if ui.button("Exit").clicked() {
-                            _frame.close();
+                            std::process::exit(0);
                         }
                     });
                 });
             }
-        }
+        };
+        self.help.show(ctx);
     }
 }

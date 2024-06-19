@@ -150,8 +150,8 @@ pub(super) fn show(
                                     }
                                 }
                                 PathSegment::Bezier(positions) => {
-                                    if response.drag_released_by(egui::PointerButton::Primary)
-                                        || response.drag_released_by(egui::PointerButton::Secondary)
+                                    if response.drag_stopped_by(egui::PointerButton::Primary)
+                                        || response.drag_stopped_by(egui::PointerButton::Secondary)
                                         || response.dragged_by(egui::PointerButton::Primary)
                                         || response.dragged_by(egui::PointerButton::Secondary)
                                     {
@@ -168,7 +168,7 @@ pub(super) fn show(
                                             round_to(snap_increment, opposite.x),
                                             round_to(snap_increment, opposite.y),
                                         ));
-                                        if response.drag_released_by(egui::PointerButton::Primary) {
+                                        if response.drag_stopped_by(egui::PointerButton::Primary) {
                                             let first = offset + end_pos.into();
                                             seg.push(PathSegment::Bezier([
                                                 CharPosition::new((first.x, first.y)),
@@ -176,7 +176,7 @@ pub(super) fn show(
                                                 CharPosition::new((point.x, point.y)),
                                             ]));
                                         } else if response
-                                            .drag_released_by(egui::PointerButton::Secondary)
+                                            .drag_stopped_by(egui::PointerButton::Secondary)
                                         {
                                             *edit_state = super::EditState::Idle;
                                         }
@@ -266,7 +266,7 @@ pub(super) fn show(
             if response.hovered() {
                 // handle scroll to zoom
                 ui.input(|input| {
-                    let scroll = -input.scroll_delta.y;
+                    let scroll = -input.raw_scroll_delta.y;
                     if scroll != 0.0 {
                         let size = view.size();
                         *view = view.expand_xy(size.0 * scroll * 0.002, size.1 * scroll * 0.002);
@@ -301,7 +301,7 @@ pub(super) fn show(
                             false
                         };
                         // set the drag point if we start a drag action
-                        if response.drag_started_by(egui::PointerButton::Primary) && can_drag {
+                        if response.is_pointer_button_down_on() && drag_point.is_none() && can_drag {
                             *drag_point = Some(sp.clone());
                             *sel_component = match reference {
                                 SelectPosRef::Component(comp)
@@ -332,7 +332,7 @@ pub(super) fn show(
                         let comp = structure.components.get_mut(*idx).unwrap();
                         comp.pos.x += drag_amt_conv.x;
                         comp.pos.y += drag_amt_conv.y;
-                        if response.drag_released() {
+                        if response.drag_stopped() {
                             comp.pos.x = round_to(snap_increment, comp.pos.x);
                             comp.pos.y = round_to(snap_increment, comp.pos.y);
                         }
@@ -353,7 +353,7 @@ pub(super) fn show(
                                 PathSegment::Move(pos) | PathSegment::Line(pos) => {
                                     pos.x += drag_amt_conv.x;
                                     pos.y += drag_amt_conv.y;
-                                    if response.drag_released() {
+                                    if response.drag_stopped() {
                                         pos.x = round_to(snap_increment, pos.x);
                                         pos.y = round_to(snap_increment, pos.y);
                                     }
@@ -361,7 +361,7 @@ pub(super) fn show(
                                 PathSegment::Bezier(positions) => {
                                     positions[*point].x += drag_amt_conv.x;
                                     positions[*point].y += drag_amt_conv.y;
-                                    if response.drag_released() {
+                                    if response.drag_stopped() {
                                         positions[*point].x =
                                             round_to(snap_increment, positions[*point].x);
                                         positions[*point].y =
@@ -375,13 +375,13 @@ pub(super) fn show(
                         let next = structure.next.get_mut(*idx).unwrap();
                         next.0.x += drag_amt_conv.x;
                         next.0.y += drag_amt_conv.y;
-                        if response.drag_released() {
+                        if response.drag_stopped() {
                             next.0.x = round_to(snap_increment, next.0.x);
                             next.0.y = round_to(snap_increment, next.0.y);
                         }
                     }
                 }
-                if response.drag_released() {
+                if !response.is_pointer_button_down_on() {
                     *drag_point = None;
                 }
             }

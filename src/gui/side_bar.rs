@@ -30,6 +30,7 @@ impl SideBar {
             .default_width(200.0)
             .show(ctx, |ui| {
                 ui.label("Character Definitions");
+                ui.separator();
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .max_width(ui.available_width())
