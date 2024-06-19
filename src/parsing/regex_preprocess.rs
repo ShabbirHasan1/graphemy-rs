@@ -275,21 +275,6 @@ impl TryFrom<&str> for PreprocessedRegex {
         if subgroups.iter().any(|grp| grp.has_named_subgroup()) {
             return Err(RegexPreprocessError::TooDeep);
         }
-        println!(
-            "{:?}",
-            content
-                .iter()
-                .map(|c| c.to_string_main())
-                .collect::<Vec<_>>()
-                .join("")
-        );
-        println!(
-            "{:?}",
-            subgroups
-                .iter()
-                .map(|g| g.to_string_sub())
-                .collect::<Vec<_>>()
-        );
         Ok(PreprocessedRegex {
             main_name: name,
             regex_str: content
@@ -346,7 +331,6 @@ impl TryFrom<&str> for CompiledRegex {
     type Error = RegexPreprocessError;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let preproc = PreprocessedRegex::try_from(value)?;
-        println!("{:?}", preproc);
         Self::try_from(preproc)
     }
 }

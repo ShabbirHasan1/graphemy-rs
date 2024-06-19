@@ -35,7 +35,6 @@ pub fn typeset(
             let next = char.next(&context).ok_or_else(|| LayoutError::NoCharNext)?;
             tf = tf.post_translate(next.0, next.1);
             context.incr_pos();
-            println!("{context:?}");
             Ok((char, char_tf))
         })
         .collect()

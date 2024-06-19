@@ -97,7 +97,6 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
         match value.rule_type {
             ParseRuleType::SubString => {
                 let (_, parsed) = explicit_charspec::parse_spec(&value.spec)?;
-                println!("{:?}", parsed);
                 Ok(ParserRuleInst::SubString(parsed))
             }
             ParseRuleType::RegEx => {
