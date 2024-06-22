@@ -8,7 +8,8 @@ a tool for **graphem**ic blas**phemy**, i.e. creating writing systems that are h
 
 the current state is "barely usable". for the first release, i'm planning to add at least the following:
 
-- syllable structure based parser rules
+- ~~syllable structure based parser rules~~
+  - more useful error reporting on ebnf parse errors
 - better path editing (add/remove/convert segments)
 - more path segment types (circle arc, close)
 - selections in the character editor
