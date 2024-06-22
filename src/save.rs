@@ -22,7 +22,7 @@ impl SaveFile {
     pub fn save(&self, filename: &path::PathBuf) -> ron::error::Result<()> {
         let f = File::create(filename)?;
 
-        ron::ser::to_writer_pretty(f, self, ron::ser::PrettyConfig::new())
+        ron::ser::to_writer(f, self)//, ron::ser::PrettyConfig::new())
     }
 
     /// Loads the given file.
