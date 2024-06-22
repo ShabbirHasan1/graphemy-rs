@@ -123,16 +123,50 @@ impl CharEditor {
                             if ui.text_edit_singleline(&mut self.char_name).changed() {
                                 self.modified = true;
                             };
-                            egui::ComboBox::from_id_source(format!("edit_var_select_{}", self.id))
-                                .show_index(
-                                    ui,
-                                    &mut self.sel_variant,
-                                    self.character.variants.len(),
-                                    |idx| {
-                                        self.character.variants.get(idx).unwrap().tag.as_ref()
-                                            as &str
-                                    },
-                                );
+                            let mut swap = None;
+                            let mut delete = None;
+                            ui.menu_button(&self.character.variants.get(self.sel_variant).unwrap().tag, |ui| {
+                                let num_variants = self.character.variants.len();
+                                egui::Grid::new(format!("variant_selector_{}", self.id))
+                                    .num_columns(4)
+                                    .min_col_width(20.0)
+                                    .show(ui, |ui|{
+                                        for (idx, var) in self.character.variants.iter().enumerate() {
+                                            let first = idx == 0;
+                                            let last = idx == num_variants - 1;
+                                            if ui.add_enabled(!first, egui::Button::new("^")).clicked() {
+                                                swap = Some((idx, idx - 1));
+                                            }
+                                            if ui.add_enabled(!last, egui::Button::new("v")).clicked() {
+                                                swap = Some((idx, idx + 1));
+                                            }
+                                            if ui.button("🗑").clicked() {
+                                                delete = Some(idx);
+                                            }
+                                            if ui.selectable_label(idx == self.sel_variant, &var.tag).clicked() {
+                                                self.sel_variant = idx;
+                                            }
+                                            ui.end_row();
+                                        }
+                                    });
+                            });
+                            if let Some((a, b)) = swap {
+                                self.character.variants.swap(a, b);
+                                self.sel_variant = b;
+                            }
+                            if let Some(idx) = delete {
+                                self.character.variants.remove(idx);
+                            }
+                            // egui::ComboBox::from_id_source(format!("edit_var_select_{}", self.id))
+                            //     .show_index(
+                            //         ui,
+                            //         &mut self.sel_variant,
+                            //         self.character.variants.len(),
+                            //         |idx| {
+                            //             self.character.variants.get(idx).unwrap().tag.as_ref()
+                            //                 as &str
+                            //         },
+                            //     );
                             ui.menu_button("⚙", |ui| {
                                 variant_panel::show(
                                     ui,
