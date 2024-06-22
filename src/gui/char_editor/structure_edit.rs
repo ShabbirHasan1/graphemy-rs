@@ -134,10 +134,14 @@ pub(super) fn show(
                             let last_seg = seg.last_mut().unwrap();
                             match last_seg {
                                 PathSegment::Line(to) => {
-                                    *to = CharPosition::new((point.x, point.y));
+                                    *to = CharPosition::new((
+                                        round_to(snap_increment, point.x),
+                                        round_to(snap_increment, point.y),
+                                    ));
                                     if response.clicked() {
                                         seg.push(PathSegment::Line(CharPosition::new((
-                                            point.x, point.y,
+                                            round_to(snap_increment, point.x),
+                                            round_to(snap_increment, point.y),
                                         ))));
                                     } else if response.dragged_by(egui::PointerButton::Primary)
                                         || response.dragged_by(egui::PointerButton::Secondary)
@@ -207,9 +211,9 @@ pub(super) fn show(
 
             let sel_comp_pos = match sel_component {
                 Some(SelComponent::Component(idx)) => {
-                    Some(structure.components.get(*idx).unwrap().pos.borrow())
+                    structure.components.get(*idx).map(|comp| comp.pos.borrow())
                 }
-                Some(SelComponent::Next(idx)) => Some(structure.next.get(*idx).unwrap().0.borrow()),
+                Some(SelComponent::Next(idx)) => structure.next.get(*idx).map(|next| next.0.borrow()),
                 None => None,
             };
             let draw_anchor = match sel_comp_pos {

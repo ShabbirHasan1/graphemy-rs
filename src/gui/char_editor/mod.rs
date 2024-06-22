@@ -140,7 +140,7 @@ impl CharEditor {
                                             if ui.add_enabled(!last, egui::Button::new("v")).clicked() {
                                                 swap = Some((idx, idx + 1));
                                             }
-                                            if ui.button("🗑").clicked() {
+                                            if ui.add_enabled(num_variants > 1, egui::Button::new("🗑")).clicked() {
                                                 delete = Some(idx);
                                             }
                                             if ui.selectable_label(idx == self.sel_variant, &var.tag).clicked() {
@@ -156,17 +156,8 @@ impl CharEditor {
                             }
                             if let Some(idx) = delete {
                                 self.character.variants.remove(idx);
+                                self.sel_variant = 0.min(idx - 1)
                             }
-                            // egui::ComboBox::from_id_source(format!("edit_var_select_{}", self.id))
-                            //     .show_index(
-                            //         ui,
-                            //         &mut self.sel_variant,
-                            //         self.character.variants.len(),
-                            //         |idx| {
-                            //             self.character.variants.get(idx).unwrap().tag.as_ref()
-                            //                 as &str
-                            //         },
-                            //     );
                             ui.menu_button("⚙", |ui| {
                                 variant_panel::show(
                                     ui,
