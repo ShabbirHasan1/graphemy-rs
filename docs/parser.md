@@ -21,9 +21,13 @@ In the specification of a hierarchical character, the name is followed by parent
 
 ## Basic Rules
 
-The most basic rule type are basic rules, also referred to as substring rules. These rules contain a list of explicit substrings which the beginning of the parsed string will be scanned for. In the simplest form, this may just be a space-separated list of all the available character names.
+The simplest rule type are basic rules, also referred to as substring rules. These rules contain a list of explicit substrings which the beginning of the parsed string will be scanned for. In the simplest form, this may just be a space-separated list of all the available character names.
 
 Optionally, each substring may also specify a character (using the character representation explained above) to map to, separated by a colon. This allows mapping characters with diacritics and the like to easier-to-use names, or to hierarchical characters.
+
+## EBNF Rules
+
+EBNF Rules are currently the most powerful parsing rule and are recommended for any cases where basic rules are insufficient. They allow specifying the parser behavior in an easy to read format, with named character classes and nested parsing rules. The detailed syntax is listed on the **EBNF Rules** help page.
 
 ## Regex Rules
 
@@ -35,6 +39,12 @@ The nested groups may be repeated (Regex characters `*`, `+`), which is handled 
 
 # Parser Editor
 
-The parser editor is opened using the *Parsing* button in the main window menu bar. It shows a list of parser rules on the left, the curren parser rule in the center, and a parser testing field at the bottom.
+The parser editor is opened using the *Parsing* button in the main window menu bar. It shows a list of parser rules on the left, the current parser rule in the center, and a parser testing field at the bottom.
 
 ## Rule List
+
+On the right is the rules in the current project's parser configuration. Note that selecting a different rule will discard any changes made to the currently selected rule.
+
+## Testing Area
+
+At the bottom, the parser testing area can be used to test the current parser settings. The result of the parser will be displayed below in the abstract character representation described above. If the input can't be parsed or there is an error reading the parser rules, an error message is displayed instead.

@@ -1,12 +1,14 @@
 use super::*;
 
-use nom::branch::alt;
-use nom::bytes::complete::tag;
-use nom::character::complete::{anychar, char, none_of};
-use nom::combinator::map;
-use nom::multi::many1;
-use nom::sequence::{delimited, pair, tuple};
-use nom::IResult;
+use nom::{
+    branch::alt,
+    bytes::complete::tag,
+    character::complete::{anychar, char, none_of},
+    combinator::map,
+    multi::many1,
+    sequence::{delimited, pair, tuple},
+    IResult,
+};
 
 use regex;
 
@@ -277,8 +279,8 @@ impl TryFrom<&str> for PreprocessedRegex {
         }
         Ok(PreprocessedRegex {
             main_name: name,
-            regex_str: content
-                .iter()
+            regex_str: std::iter::once(&RegexContent::Normal("^".to_string()))
+                .chain(content.iter())
                 .map(|c| c.to_string_main())
                 .collect::<Vec<_>>()
                 .join(""),
@@ -305,6 +307,57 @@ pub struct CompiledRegex {
     pub main: regex::Regex,
     /// The compiled regular expressions for each named group
     pub sub: HashMap<String, regex::Regex>,
+}
+
+impl CompiledRegex {
+    pub fn parse(
+        &self,
+        input: &str,
+        parser: &ParserInst,
+        name: &str,
+    ) -> Option<(ParsedCharacter, usize)> {
+        let cap = self.main.captures(input)?;
+        let len = cap.get(0).unwrap().as_str().len();
+        let content = self
+            .sub
+            .iter()
+            .filter_map(|(tag, sub_regex)| {
+                if let Some(sub) = cap.name(&tag) {
+                    let mut matches = sub_regex
+                        .find_iter(sub.as_str())
+                        .map(|m| m.as_str().to_string())
+                        .collect::<Vec<_>>();
+                    let sub_chars = matches
+                        .iter_mut()
+                        .map(|s| parser.parse(s, name))
+                        .collect::<Result<Vec<_>, _>>()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .flatten()
+                        .collect::<Vec<_>>();
+                    Some((
+                        tag.clone(),
+                        match sub_chars.len() {
+                            0 => ParsedCharacterSlot::Empty,
+                            1 => ParsedCharacterSlot::Single(sub_chars[0].clone()),
+                            _ => ParsedCharacterSlot::Container {
+                                contents: sub_chars,
+                            },
+                        },
+                    ))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        Some((
+            ParsedCharacter {
+                name: self.name.clone(),
+                content,
+            },
+            len,
+        ))
+    }
 }
 
 impl TryFrom<PreprocessedRegex> for CompiledRegex {

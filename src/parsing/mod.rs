@@ -1,13 +1,15 @@
 mod explicit_charspec;
 mod regex_preprocess;
+use ebnf::{EbnfParserError, EbnfSpecification};
 use regex_preprocess::{CompiledRegex, RegexPreprocessError};
+mod ebnf;
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use thiserror::Error;
 
 /// A component with in a parsed character
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ParsedCharacterSlot {
     /// A single sub-character, used for references and containers
     Single(ParsedCharacter),
@@ -17,13 +19,50 @@ pub enum ParsedCharacterSlot {
     Empty,
 }
 
+impl From<Vec<ParsedCharacter>> for ParsedCharacterSlot {
+    fn from(value: Vec<ParsedCharacter>) -> Self {
+        match value.len() {
+            0 => Self::Empty,
+            1 => Self::Single(value[0].clone()),
+            _ => Self::Container { contents: value },
+        }
+    }
+}
+
 /// An abstract parsed character
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ParsedCharacter {
     /// The name of the character
     pub name: String,
     /// Contents of any components of the character
     pub content: HashMap<String, ParsedCharacterSlot>,
+}
+
+impl From<&str> for ParsedCharacter {
+    fn from(value: &str) -> Self {
+        Self {
+            name: value.to_string(),
+            content: HashMap::new(),
+        }
+    }
+}
+
+impl From<String> for ParsedCharacter {
+    fn from(value: String) -> Self {
+        Self {
+            name: value,
+            content: HashMap::new(),
+        }
+    }
+}
+
+impl From<(String, HashMap<String, ParsedCharacterSlot>)> for ParsedCharacter {
+    fn from(value: (String, HashMap<String, ParsedCharacterSlot>)) -> Self {
+        Self {
+            name: value.0,
+            content: value.1,
+        }
+    }
 }
 
 impl ToString for ParsedCharacter {
@@ -80,6 +119,7 @@ pub enum ParseRuleType {
     SubString,
     /// Regular expression rule
     RegEx,
+    Ebnf,
 }
 
 /// A parser rule
@@ -89,6 +129,7 @@ enum ParserRuleInst {
     SubString(Vec<(String, ParsedCharacter)>),
     /// A regular expression rule which parses the text with a regular expression and maps its named groups to subcharacters.
     RegEx(CompiledRegex),
+    Ebnf(EbnfSpecification),
 }
 
 impl TryFrom<&ParserRule> for ParserRuleInst {
@@ -102,6 +143,11 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
             ParseRuleType::RegEx => {
                 let preproc = CompiledRegex::try_from(value.spec.as_str())?;
                 Ok(ParserRuleInst::RegEx(preproc))
+            }
+            ParseRuleType::Ebnf => {
+                let preproc = EbnfSpecification::try_from(value.spec.as_str())?;
+                preproc.check()?;
+                Ok(ParserRuleInst::Ebnf(preproc))
             }
         }
     }
@@ -124,52 +170,8 @@ impl ParserRuleInst {
                 }
                 None
             }
-            Self::RegEx(compiled) => {
-                if let Some(cap) = compiled.main.captures(input) {
-                    let len = cap.get(0).unwrap().as_str().len();
-                    let content = compiled
-                        .sub
-                        .iter()
-                        .filter_map(|(tag, sub_regex)| {
-                            if let Some(sub) = cap.name(&tag) {
-                                let mut matches = sub_regex
-                                    .find_iter(sub.as_str())
-                                    .map(|m| m.as_str().to_string())
-                                    .collect::<Vec<_>>();
-                                let sub_chars = matches
-                                    .iter_mut()
-                                    .map(|s| parser.parse(s, name))
-                                    .collect::<Result<Vec<_>, _>>()
-                                    .unwrap_or_default()
-                                    .into_iter()
-                                    .flatten()
-                                    .collect::<Vec<_>>();
-                                Some((
-                                    tag.clone(),
-                                    match sub_chars.len() {
-                                        0 => ParsedCharacterSlot::Empty,
-                                        1 => ParsedCharacterSlot::Single(sub_chars[0].clone()),
-                                        _ => ParsedCharacterSlot::Container {
-                                            contents: sub_chars,
-                                        },
-                                    },
-                                ))
-                            } else {
-                                None
-                            }
-                        })
-                        .collect();
-                    Some((
-                        ParsedCharacter {
-                            name: compiled.name.clone(),
-                            content,
-                        },
-                        len,
-                    ))
-                } else {
-                    None
-                }
-            }
+            Self::RegEx(compiled) => compiled.parse(input, parser, name),
+            Self::Ebnf(ebnf_spec) => ebnf_spec.parse(input),
         }
     }
 }
@@ -255,6 +257,8 @@ pub enum ParseError {
     /// Asserted when a substring rule could not be parsed by [explicit_charspec].
     #[error("could not parse explicit character structure specification: {0}")]
     CharSpec(String),
+    #[error("could not parse EBNF parser specification: {0}")]
+    Ebnf(#[from] EbnfParserError),
 }
 
 impl From<nom::Err<nom::error::Error<&str>>> for ParseError {

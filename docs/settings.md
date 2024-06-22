@@ -10,4 +10,4 @@ The general tab contains the following settings:
 
 ## Stroke Tab
 
-This tab is used to set up path stroke setting. Each stroke setting is named and contains line cap, line join, and line width settings. Each stroke setting name must be unique.
+This tab is used to set up path stroke settings. Each stroke setting is named and contains line cap, line join, and line width settings. Stroke setting names must be unique.

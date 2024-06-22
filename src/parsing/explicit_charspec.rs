@@ -47,7 +47,7 @@ fn slot_assign(input: &str) -> IResult<&str, (String, ParsedCharacterSlot)> {
 }
 
 /// Parses a compound character of the form `<name>(<slot>, ...)` where `<name>` is an [identifier] and `<slot>` is a [slot_assign]
-fn compound_char(input: &str) -> IResult<&str, ParsedCharacter> {
+pub fn compound_char(input: &str) -> IResult<&str, ParsedCharacter> {
     map(
         pair(
             identifier,

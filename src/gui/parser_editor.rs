@@ -1,4 +1,4 @@
-use crate::parsing;
+use crate::parsing::{self, ParseRuleType};
 
 pub struct ParserEditor {
     pub open: bool,
@@ -47,6 +47,92 @@ impl ParserEditor {
         }
     }
 
+    fn show_side_panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        parser: &mut parsing::CharParser,
+    ) -> Option<usize> {
+        let mut schedule_delete = None;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .max_width(ui.available_width())
+            .max_height(ui.available_height() - 50.0)
+            .show(ui, |ui| {
+                egui::Grid::new("parser_editor_side_grid")
+                    .num_columns(1)
+                    .striped(true)
+                    .show(ui, |ui| {
+                        for (idx, (name, rule)) in parser.rules.iter().enumerate() {
+                            let label = ui.add_sized(
+                                (ui.available_width(), 18.0),
+                                egui::SelectableLabel::new(self.sel_rule == Some(idx), name),
+                            );
+                            if label.clicked() {
+                                self.sel_rule = Some(idx);
+                                self.display_rule =
+                                    Some((name.clone(), rule.spec.clone(), rule.rule_type))
+                            }
+                            label.context_menu(|ui| {
+                                if ui.small_button("Delete").clicked() {
+                                    schedule_delete = Some(idx);
+                                    ui.close_menu();
+                                }
+                            });
+                            ui.end_row();
+                        }
+                    });
+            });
+        let num_rules = parser.rules.len();
+        ui.horizontal(|ui| {
+            if ui.button("b").on_hover_text("add new basic rule").clicked() {
+                parser.rules.push((
+                    format!("rule{}", num_rules),
+                    parsing::ParserRule::new(parsing::ParseRuleType::SubString),
+                ));
+                self.select(num_rules, parser);
+            };
+            if ui.button("r").on_hover_text("add new regex rule").clicked() {
+                parser.rules.push((
+                    format!("rule{}", num_rules),
+                    parsing::ParserRule::new(parsing::ParseRuleType::RegEx),
+                ));
+                self.select(num_rules, parser);
+            };
+            if ui.button("e").on_hover_text("add new EBNF rule").clicked() {
+                parser.rules.push((
+                    format!("rule{}", num_rules),
+                    parsing::ParserRule::new(parsing::ParseRuleType::Ebnf),
+                ));
+                self.select(num_rules, parser);
+            };
+        });
+        ui.horizontal(|ui| {
+            if ui.button("^").on_hover_text("move up").clicked() {
+                if let Some(idx) = self.sel_rule {
+                    if idx > 0 && idx < num_rules {
+                        let temp = parser.rules.get(idx).unwrap().clone();
+                        *parser.rules.get_mut(idx).unwrap() =
+                            parser.rules.get(idx - 1).unwrap().clone();
+                        *parser.rules.get_mut(idx - 1).unwrap() = temp;
+                        self.select(idx - 1, parser);
+                    }
+                }
+            };
+            if ui.button("v").on_hover_text("move down").clicked() {
+                if let Some(idx) = self.sel_rule {
+                    if idx < (num_rules - 1) {
+                        let temp = parser.rules.get(idx).unwrap().clone();
+                        *parser.rules.get_mut(idx).unwrap() =
+                            parser.rules.get(idx + 1).unwrap().clone();
+                        *parser.rules.get_mut(idx + 1).unwrap() = temp;
+                        self.select(idx + 1, parser);
+                    }
+                }
+            };
+        });
+        schedule_delete
+    }
+
     pub fn show(&mut self, ctx: &egui::Context, parser: &mut parsing::CharParser) {
         let mut open = self.open;
         let mut schedule_delete = None;
@@ -60,82 +146,7 @@ impl ParserEditor {
                     .max_width(200.0)
                     .default_width(100.0)
                     .show_inside(ui, |ui| {
-                        egui::ScrollArea::vertical()
-                            .auto_shrink([false, false])
-                            .max_width(ui.available_width())
-                            .max_height(ui.available_height() - 50.0)
-                            .show(ui, |ui| {
-                                egui::Grid::new("parser_editor_side_grid")
-                                    .num_columns(1)
-                                    .striped(true)
-                                    .show(ui, |ui| {
-                                        for (idx, (name, rule)) in parser.rules.iter().enumerate() {
-                                            let label = ui.add_sized(
-                                                (ui.available_width(), 18.0),
-                                                egui::SelectableLabel::new(
-                                                    self.sel_rule == Some(idx),
-                                                    name,
-                                                ),
-                                            );
-                                            if label.clicked() {
-                                                self.sel_rule = Some(idx);
-                                                self.display_rule = Some((
-                                                    name.clone(),
-                                                    rule.spec.clone(),
-                                                    rule.rule_type,
-                                                ))
-                                            }
-                                            label.context_menu(|ui| {
-                                                if ui.small_button("Delete").clicked() {
-                                                    schedule_delete = Some(idx);
-                                                    ui.close_menu();
-                                                }
-                                            });
-                                            ui.end_row();
-                                        }
-                                    });
-                            });
-                        let num_rules = parser.rules.len();
-                        ui.horizontal(|ui| {
-                            if ui.button("b").on_hover_text("add new basic rule").clicked() {
-                                parser.rules.push((
-                                    format!("rule{}", num_rules),
-                                    parsing::ParserRule::new(parsing::ParseRuleType::SubString),
-                                ));
-                                self.select(num_rules, parser);
-                            };
-                            if ui.button("r").on_hover_text("add new regex rule").clicked() {
-                                parser.rules.push((
-                                    format!("rule{}", num_rules),
-                                    parsing::ParserRule::new(parsing::ParseRuleType::RegEx),
-                                ));
-                                self.select(num_rules, parser);
-                            };
-                        });
-                        ui.horizontal(|ui| {
-                            if ui.button("^").on_hover_text("move up").clicked() {
-                                if let Some(idx) = self.sel_rule {
-                                    if idx > 0 && idx < num_rules {
-                                        let temp = parser.rules.get(idx).unwrap().clone();
-                                        *parser.rules.get_mut(idx).unwrap() =
-                                            parser.rules.get(idx - 1).unwrap().clone();
-                                        *parser.rules.get_mut(idx - 1).unwrap() = temp;
-                                        self.select(idx - 1, parser);
-                                    }
-                                }
-                            };
-                            if ui.button("v").on_hover_text("move down").clicked() {
-                                if let Some(idx) = self.sel_rule {
-                                    if idx < (num_rules - 1) {
-                                        let temp = parser.rules.get(idx).unwrap().clone();
-                                        *parser.rules.get_mut(idx).unwrap() =
-                                            parser.rules.get(idx + 1).unwrap().clone();
-                                        *parser.rules.get_mut(idx + 1).unwrap() = temp;
-                                        self.select(idx + 1, parser);
-                                    }
-                                }
-                            };
-                        });
+                        schedule_delete = self.show_side_panel(ui, parser);
                     });
 
                 egui::TopBottomPanel::bottom("parse_edit_test_panel")
@@ -150,7 +161,7 @@ impl ParserEditor {
                                     .map(|c| c.to_string())
                                     .collect::<Vec<_>>()
                                     .join(" "),
-                                Err(e) => format!("{:?}", e).to_string(),
+                                Err(e) => format!("{}", e).to_string(),
                             }
                         }
                         ui.label(&self.test_res);
@@ -158,7 +169,7 @@ impl ParserEditor {
 
                 if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule
                 {
-                    let button = ui
+                    let save_button = ui
                         .horizontal(|ui| {
                             ui.text_edit_singleline(name);
                             ui.button("Save")
@@ -167,15 +178,32 @@ impl ParserEditor {
                     ui.label(match rule_type {
                         parsing::ParseRuleType::SubString => "Substring Rule",
                         parsing::ParseRuleType::RegEx => "RegEx Rule",
+                        parsing::ParseRuleType::Ebnf => "EBNF Rule",
                     });
-                    ui.add_sized(
-                        (ui.available_width() - 5.0, ui.available_height() - 5.0),
-                        egui::TextEdit::multiline(display_str).code_editor(),
-                    );
-                    if button.clicked() {
+                    egui::ScrollArea::vertical()
+                        .max_height(ui.available_height() - 5.0)
+                        .max_width(ui.available_width())
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.add_sized(
+                                ui.available_size(),
+                                egui::TextEdit::multiline(display_str).code_editor(),
+                            )
+                        });
+                    if save_button.clicked() {
                         let (ref mut rule_name, ref mut rule) =
                             parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();
                         *rule_name = name.clone();
+                        match rule.rule_type {
+                            ParseRuleType::Ebnf => {
+                                if let Some(ch) = display_str.chars().last() {
+                                    if ch != '\n' {
+                                        display_str.push('\n')
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
                         rule.spec = display_str.clone();
                     };
                 }

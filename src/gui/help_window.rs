@@ -2,6 +2,7 @@
 enum HelpPage {
     Intro,
     Parsing,
+    Ebnf,
     CharDef,
     CharEdit,
     Typeset,
@@ -51,6 +52,7 @@ impl HelpWindow {
                         }
                         page_selector!(Intro, "Introduction");
                         page_selector!(Parsing, "Parsing");
+                        page_selector!(Ebnf, "EBNF Rules");
                         page_selector!(CharDef, "Characters");
                         page_selector!(CharEdit, "Character Editor");
                         page_selector!(Typeset, "Typesetting");
@@ -72,6 +74,14 @@ impl HelpWindow {
                                 ui,
                                 &mut self.cache,
                                 "docs/parser.md"
+                            );
+                        }
+                        HelpPage::Ebnf => {
+                            egui_commonmark::commonmark_str!(
+                                "ebnf page",
+                                ui,
+                                &mut self.cache,
+                                "docs/ebnf.md"
                             );
                         }
                         HelpPage::CharDef => {
