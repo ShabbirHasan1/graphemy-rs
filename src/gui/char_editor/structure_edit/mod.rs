@@ -1,332 +1,326 @@
-use std::borrow::Borrow;
-
 use crate::character::*;
 use crate::settings::FileSettings;
 use resvg::usvg;
 
-use super::{EditState, SelComponent};
+use super::{
+    comp_panel::{CompPanelCommand, CreateCommand},
+    SelComponent,
+};
 
 mod grid;
 use grid::*;
 mod preview;
 use preview::*;
-pub mod selection;
+mod selection;
 use selection::*;
+mod path_draw;
+use path_draw::*;
 
-pub(super) fn show(
-    ui: &mut egui::Ui,
-    structure: &mut CharStructure,
-    view: &mut BoundingBox,
-    edit_state: &mut super::EditState,
-    sel_component: &mut Option<super::SelComponent>,
-    drag_action: &mut Option<DragAction>,
-    settings: &FileSettings,
-) -> f32 {
-    let (response, painter) = ui.allocate_painter(
-        egui::Vec2::new(ui.available_width() - 5.0, ui.available_height() - 5.0),
-        egui::Sense::click_and_drag(),
-    );
-    painter.rect_filled(
-        painter.clip_rect(),
-        egui::epaint::Rounding::ZERO,
-        egui::Color32::BLACK,
-    );
+enum EditState {
+    Idle,
+    AreaSelect(egui::Pos2),
+    Drag(DragAction),
+    PlaceComponent(CharComponentSpec),
+    PlaceNext(CharPosition),
+    DrawPath(PathDraw),
+}
 
-    let num_components = structure.components.len();
+pub(super) struct StructureEditor {
+    edit_state: EditState,
+    view: BoundingBox,
+    selection: Selection,
+    snap_increment: f32,
+}
 
-    match structure.resolve_bb(None) {
-        Ok(resolved) => {
-            let as_partially_resolved = PartiallyResolvedChar::from(resolved);
-            let size = view.size();
-            let clip_rect = painter.clip_rect();
-            let scale = (clip_rect.size().x / size.0).min(clip_rect.size().y / size.1);
-            let snap_increment = get_grid_size(10.0 / scale, settings.grid_size);
-            let xcenter = (clip_rect.size().x - scale * size.0) * 0.5;
-            let ycenter = (clip_rect.size().y - scale * size.1) * 0.5;
-            let offset = (
-                clip_rect.min.x - scale * view.left,
-                clip_rect.min.y - scale * view.top,
-            );
+impl StructureEditor {
+    pub fn new(bb: BoundingBox) -> Self {
+        Self {
+            edit_state: EditState::Idle,
+            view: bb,
+            selection: Selection::empty(),
+            snap_increment: 1.0,
+        }
+    }
 
-            let transform = usvg::Transform::from_translate(offset.0, offset.1)
-                .post_translate(xcenter, ycenter)
-                .pre_scale(scale, scale);
-            let tf_inv = transform.invert().unwrap();
+    pub fn snap_increment(&self) -> f32 {
+        self.snap_increment
+    }
 
-            draw_grid(&painter, &transform, settings);
+    pub(super) fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        command: Option<CompPanelCommand>,
+        structure: &mut CharStructure,
+        sel_component: &mut Option<super::SelComponent>,
+        settings: &FileSettings,
+    ) {
+        let (response, painter) = ui.allocate_painter(
+            egui::Vec2::new(ui.available_width() - 5.0, ui.available_height() - 5.0),
+            egui::Sense::click_and_drag(),
+        );
+        painter.rect_filled(
+            painter.clip_rect(),
+            egui::epaint::Rounding::ZERO,
+            egui::Color32::BLACK,
+        );
 
-            let mut bbox_min = usvg::tiny_skia_path::Point::from((
-                as_partially_resolved.bb.as_ref().unwrap().left,
-                as_partially_resolved.bb.as_ref().unwrap().top,
-            ));
-            let mut bbox_max = usvg::tiny_skia_path::Point::from((
-                as_partially_resolved.bb.as_ref().unwrap().right,
-                as_partially_resolved.bb.as_ref().unwrap().bottom,
-            ));
-            transform.map_point(&mut bbox_min);
-            transform.map_point(&mut bbox_max);
-            painter.rect_stroke(
-                egui::Rect {
-                    min: (bbox_min.x, bbox_min.y).into(),
-                    max: (bbox_max.x, bbox_max.y).into(),
-                },
-                egui::Rounding::ZERO,
-                egui::Stroke::new(1.0, egui::Color32::GRAY),
-            );
+        let num_comp = structure.components.len();
 
-            let snapped_hover_pos = response.hover_pos().map(|pos| {
-                let mut point = usvg::tiny_skia_path::Point::from((pos.x, pos.y));
-                tf_inv.map_point(&mut point);
-                (
-                    round_to(snap_increment, point.x),
-                    round_to(snap_increment, point.y),
-                )
-            });
-
-            match edit_state {
-                super::EditState::Idle => {}
-                super::EditState::PlaceComponent => {
-                    let last_idx = structure.components.len() - 1;
-                    let comp = structure.components.get_mut(last_idx).unwrap();
-                    if let Some((x, y)) = snapped_hover_pos {
-                        comp.pos = CharPosition {
-                            x,
-                            y,
-                            anchor: CharPositionAnchor::Origin,
-                        };
-                        if response.clicked() {
-                            *edit_state = match &mut comp.comp {
-                                CharComponent::Path {
-                                    segments: ref mut seg,
-                                    fill: _,
-                                    stroke: _,
-                                } => {
-                                    // normalize paths to use origin position as base position
-                                    match &mut seg[0] {
-                                        PathSegment::Move(pos) => {
-                                            pos.x = x;
-                                            pos.y = y;
-                                        }
-                                        _ => {}
-                                    }
-                                    comp.pos.x = 0.0;
-                                    comp.pos.y = 0.0;
-                                    seg.push(PathSegment::Line(CharPosition {
-                                        x,
-                                        y,
-                                        anchor: CharPositionAnchor::Origin,
-                                    }));
-                                    super::EditState::ExtendPath(last_idx)
-                                }
-                                _ => super::EditState::Idle,
-                            }
-                        }
-                    }
-                }
-                super::EditState::ExtendPath(idx) => {
-                    let comp = structure.components.get_mut(*idx).unwrap();
-                    if let Some((x, y)) = snapped_hover_pos {
-                        if let CharComponent::Path {
-                            segments: ref mut seg,
-                            fill: _,
-                            stroke: _,
-                        } = &mut comp.comp
-                        {
-                            let prev_pos = match seg.get(seg.len() - 2) {
-                                None => (0.0, 0.0),
-                                Some(seg) => seg
-                                    .last_pos()
-                                    .resolve(&usvg::Transform::identity(), &as_partially_resolved)
-                                    .unwrap(),
-                            };
-                            let last_seg = seg.last_mut().unwrap();
-                            match last_seg {
-                                PathSegment::Line(to) => {
-                                    *to = CharPosition::new((x, y));
-                                    if response.clicked() {
-                                        seg.push(PathSegment::Line(CharPosition::new((x, y))));
-                                    } else if response.dragged_by(egui::PointerButton::Primary)
-                                        || response.dragged_by(egui::PointerButton::Secondary)
-                                    {
-                                        if response.drag_delta().length() > 0.0 {
-                                            last_seg.to_bezier(prev_pos);
-                                        }
-                                    } else if response.secondary_clicked() {
-                                        *edit_state = super::EditState::Idle;
-                                    }
-                                }
-                                PathSegment::Bezier(positions) => {
-                                    if response.drag_stopped_by(egui::PointerButton::Primary)
-                                        || response.drag_stopped_by(egui::PointerButton::Secondary)
-                                        || response.dragged_by(egui::PointerButton::Primary)
-                                        || response.dragged_by(egui::PointerButton::Secondary)
-                                    {
-                                        let end_pos = positions[2]
-                                            .resolve(
-                                                &usvg::Transform::identity(),
-                                                &as_partially_resolved,
-                                            )
-                                            .unwrap();
-                                        let offset = egui::pos2(x, y) - egui::Pos2::from(end_pos);
-                                        let opposite = egui::pos2(-offset.x, -offset.y) + end_pos.into();
-                                        positions[1] = CharPosition::new((opposite.x, opposite.y));
-                                        if response.drag_stopped_by(egui::PointerButton::Primary) {
-                                            let first = offset + end_pos.into();
-                                            seg.push(PathSegment::Bezier([
-                                                CharPosition::new((first.x, first.y)),
-                                                CharPosition::new((x, y)),
-                                                CharPosition::new((x, y)),
-                                            ]));
-                                        } else if response
-                                            .drag_stopped_by(egui::PointerButton::Secondary)
-                                        {
-                                            *edit_state = super::EditState::Idle;
-                                        }
-                                    } else {
-                                        positions[1] = CharPosition::new((x,y));
-                                        positions[2] = CharPosition::new((x,y));
-                                        if response.clicked() {
-                                            seg.push(PathSegment::Line(CharPosition::new((x, y))));
-                                        } else if response.secondary_clicked() {
-                                            *edit_state = super::EditState::Idle;
-                                        };
-                                    }
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                }
-            };
-
-            let sel_comp_pos = match sel_component {
-                Some(SelComponent::Component(idx)) => {
-                    structure.components.get(*idx).map(|comp| comp.pos.borrow())
-                }
-                Some(SelComponent::Next(idx)) => {
-                    structure.next.get(*idx).map(|next| next.0.borrow())
-                }
-                None => None,
-            };
-            let draw_anchor = match sel_comp_pos {
-                Some(char_pos_obj @ CharPosition { x: _, y: _, anchor }) => {
-                    match anchor {
-                        // don't draw anchor reference for origin anchored things
-                        CharPositionAnchor::Origin => None,
-                        anch => {
-                            let char_pos_anchor = CharPosition {
-                                x: 0.0,
-                                y: 0.0,
-                                anchor: anch.clone(),
-                            };
-                            let anchor_pos = char_pos_anchor
-                                .resolve(&usvg::Transform::identity(), &as_partially_resolved);
-                            let obj_pos = char_pos_obj
-                                .resolve(&usvg::Transform::identity(), &as_partially_resolved);
-                            match (anchor_pos, obj_pos) {
-                                (Ok(apos), Ok(opos)) => Some((apos, opos)),
-                                _ => None,
-                            }
-                        }
-                    }
-                }
-                None => None,
-            };
-            if let Some((anchor_pos, obj_pos)) = draw_anchor {
-                let mut anchor_point =
-                    usvg::tiny_skia_path::Point::from_xy(anchor_pos.0, anchor_pos.1);
-                transform.map_point(&mut anchor_point);
-                painter.circle_filled(
-                    (anchor_point.x, anchor_point.y).into(),
-                    2.0,
-                    egui::Color32::WHITE,
+        let resolved = match structure.resolve_bb(None) {
+            Ok(resolved) => resolved,
+            Err(err) => {
+                let error_str = err
+                    .iter()
+                    .map(|e| format!("{e}"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                painter.text(
+                    painter.clip_rect().min,
+                    egui::Align2::LEFT_TOP,
+                    format!("Error resolving character:\n{error_str}"),
+                    egui::FontId::default(),
+                    egui::Color32::RED,
                 );
-                let mut obj_point = usvg::tiny_skia_path::Point::from_xy(obj_pos.0, obj_pos.1);
-                transform.map_point(&mut obj_point);
-                painter.line_segment(
-                    [
-                        (anchor_point.x, anchor_point.y).into(),
-                        (obj_point.x, obj_point.y).into(),
-                    ],
+                return;
+            }
+        };
+        let as_partially_resolved = PartiallyResolvedChar::from(resolved);
+        let size = self.view.size();
+        let clip_rect = painter.clip_rect();
+        let scale = (clip_rect.size().x / size.0).min(clip_rect.size().y / size.1);
+        self.snap_increment = get_grid_size(10.0 / scale, settings.grid_size);
+        let xcenter = (clip_rect.size().x - scale * size.0) * 0.5;
+        let ycenter = (clip_rect.size().y - scale * size.1) * 0.5;
+        let offset = (
+            clip_rect.min.x - scale * self.view.left,
+            clip_rect.min.y - scale * self.view.top,
+        );
+
+        let transform = usvg::Transform::from_translate(offset.0, offset.1)
+            .post_translate(xcenter, ycenter)
+            .pre_scale(scale, scale);
+        let tf_inv = transform.invert().unwrap();
+
+        draw_grid(&painter, &transform, settings);
+
+        let mut bbox_min = usvg::tiny_skia_path::Point::from((
+            as_partially_resolved.bb.as_ref().unwrap().left,
+            as_partially_resolved.bb.as_ref().unwrap().top,
+        ));
+        let mut bbox_max = usvg::tiny_skia_path::Point::from((
+            as_partially_resolved.bb.as_ref().unwrap().right,
+            as_partially_resolved.bb.as_ref().unwrap().bottom,
+        ));
+        transform.map_point(&mut bbox_min);
+        transform.map_point(&mut bbox_max);
+        painter.rect_stroke(
+            egui::Rect {
+                min: (bbox_min.x, bbox_min.y).into(),
+                max: (bbox_max.x, bbox_max.y).into(),
+            },
+            egui::Rounding::ZERO,
+            egui::Stroke::new(1.0, egui::Color32::GRAY),
+        );
+
+        let snapped_hover_pos = response.hover_pos().map(|pos| {
+            let mut point = usvg::tiny_skia_path::Point::from((pos.x, pos.y));
+            tf_inv.map_point(&mut point);
+            (
+                round_to(self.snap_increment, point.x),
+                round_to(self.snap_increment, point.y),
+            )
+        });
+
+        let mut preview =
+            preview::CharPreview::from_char(structure, &transform, &as_partially_resolved);
+        preview.draw(&painter);
+
+        self.selection.update(&preview);
+        self.selection.draw(&painter, egui::Color32::WHITE);
+        let mut selectable_positions = Selection::from(&preview);
+
+        match &mut self.edit_state {
+            EditState::Idle => {
+                match command {
+                    Some(CompPanelCommand::Create(create_type)) => match create_type {
+                        CreateCommand::Reference => {
+                            self.edit_state = EditState::PlaceComponent(
+                                CharComponentSpec::new_ref(format!("ref{num_comp}")),
+                            );
+                        }
+                        CreateCommand::Container => {
+                            self.edit_state =
+                                EditState::PlaceComponent(CharComponentSpec::new_container(
+                                    format!("con{num_comp}"),
+                                    CharContainerLayout::Auto,
+                                ));
+                        }
+                        CreateCommand::Next => {
+                            self.edit_state = EditState::PlaceNext(CharPosition::new((0.0, 0.0)));
+                        }
+                        CreateCommand::Path => {
+                            self.edit_state = EditState::DrawPath(PathDraw::new())
+                        }
+                    },
+                    Some(CompPanelCommand::Select(sel_comp, merge)) => {
+                        let new_sel = match sel_comp {
+                            SelComponent::Component(idx) => {
+                                Selection::from_comp(&preview.components[idx], idx)
+                            }
+                            SelComponent::Next(idx) => {
+                                Selection::from_comp(&preview.components[idx + num_comp], idx + num_comp)
+                            }
+                        };
+                        if merge {
+                            self.selection.merge(new_sel);
+                        } else {
+                            self.selection = new_sel;
+                        }
+                    }
+                    _ => {}
+                }
+
+                if response.hovered()
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+                {
+                    self.selection.clear()
+                }
+
+                let screen_pos = response.hover_pos().unwrap_or_default();
+                let logical_pos = snapped_hover_pos.unwrap_or_default();
+                selectable_positions.filter_near((screen_pos.x, screen_pos.y), 5.0);
+                let add_when_selected = selectable_positions.clone();
+                selectable_positions.filter_bezier(
+                    ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::COMMAND)),
+                );
+                selectable_positions.keep_nearest((screen_pos.x, screen_pos.y));
+                selectable_positions.draw(&painter, egui::Color32::LIGHT_BLUE);
+
+                if selectable_positions.size() == 0 && response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down()) {
+                    self.edit_state = EditState::AreaSelect(screen_pos.into())
+                } else if selectable_positions.size() > 0 && response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down()) {
+                    *sel_component = selectable_positions.comp_id(num_comp);
+                    if ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::SHIFT)) {
+                        self.selection.merge(add_when_selected)
+                    } else {
+                        // set the drag point if we start a drag action
+                        if self
+                            .selection
+                            .contains(selectable_positions.points.first().unwrap())
+                        {
+                            self.edit_state = EditState::Drag(DragAction {
+                                prev_pos: logical_pos,
+                                selection: self.selection.clone(),
+                            });
+                        } else {
+                            self.selection = selectable_positions.clone();
+                            self.edit_state = EditState::Drag(DragAction {
+                                prev_pos: logical_pos,
+                                selection: selectable_positions,
+                            });
+                        }
+                    }
+                }
+            }
+            EditState::AreaSelect(startpos) => {
+                let endpos = response.hover_pos().unwrap_or_default();
+                let min = (startpos.x.min(endpos.x), startpos.y.min(endpos.y));
+                let max = (startpos.x.max(endpos.x), startpos.y.max(endpos.y));
+                painter.rect_stroke(
+                    egui::Rect::from_min_max((min.0, min.1).into(), (max.0, max.1).into()),
+                    egui::Rounding::ZERO,
                     egui::Stroke::new(1.0, egui::Color32::GRAY),
                 );
-            }
-            let mut preview = preview::CharPreview::from_char(structure, &transform, &as_partially_resolved);
-            preview.draw(&painter);
-
-            let mut selectable_positions = Selection::from(&preview);
-
-            // handle middle mouse to pan
-            if response.dragged_by(egui::PointerButton::Middle) {
-                view.translate((response.drag_delta() / -scale).into());
-            }
-            if response.hovered() {
-                // handle scroll to zoom
-                ui.input(|input| {
-                    let scroll = -input.raw_scroll_delta.y;
-                    if scroll != 0.0 {
-                        let size = view.size();
-                        *view = view.expand_xy(size.0 * scroll * 0.002, size.1 * scroll * 0.002);
+                if !response.is_pointer_button_down_on() {
+                    selectable_positions.filter_within(min.0, min.1, max.0, max.1);
+                    if ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::SHIFT)) {
+                        self.selection.merge(selectable_positions)
+                    } else {
+                        self.selection = selectable_positions
                     }
-                });
-                // highlight closest hovered selectable positions
-                if drag_action.is_none() {
-                    let screen_pos = response.hover_pos().unwrap_or_default();
-                    let logical_pos = snapped_hover_pos.unwrap_or_default();
-                    selectable_positions.filter_near((screen_pos.x, screen_pos.y), 5.0);
-                    selectable_positions.filter_bezier(ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::SHIFT)));
-                    selectable_positions.keep_nearest((screen_pos.x, screen_pos.y));
-                    selectable_positions.draw(&painter, egui::Color32::LIGHT_BLUE);
-                    if selectable_positions.size() > 0 {
-                        let can_drag = if let EditState::Idle = edit_state {
-                            true
-                        } else {
-                            false
-                        };
-                        // set the drag point if we start a drag action
-                        if response.is_pointer_button_down_on() && can_drag
-                        {
-                            *drag_action = Some(DragAction { initial_pos: logical_pos, prev_pos: logical_pos, selection: selectable_positions.clone() });
-                            *sel_component = selectable_positions.comp_id(num_components);
-                        }
-                    }
+                    self.edit_state = EditState::Idle
                 }
             }
-            if let Some(DragAction { initial_pos: _, prev_pos, selection }) = drag_action {
+            EditState::Drag(DragAction {
+                ref mut prev_pos,
+                ref mut selection,
+            }) => {
                 selection.update(&preview);
                 selection.draw(&painter, egui::Color32::WHITE);
                 if let Some(new_pos) = snapped_hover_pos {
                     let drag_amt = egui::Pos2::from(new_pos) - egui::Pos2::from(*prev_pos);
                     let bezier_mode = if selection.size() > 1 {
                         BezierMoveMode::Basic
-                    } else if ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::SHIFT)) {
+                    } else if ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::COMMAND))
+                    {
                         BezierMoveMode::MoveOpposite
                     } else {
                         BezierMoveMode::MoveControl
                     };
-                    selection.move_by(&mut preview,(drag_amt.x, drag_amt.y), &bezier_mode);
+                    selection.move_by(&mut preview, (drag_amt.x, drag_amt.y), &bezier_mode);
                     *prev_pos = new_pos;
                 }
                 if !response.is_pointer_button_down_on() {
-                    *drag_action = None;
+                    self.edit_state = EditState::Idle;
                 }
             }
-            snap_increment
+            EditState::PlaceComponent(comp) => {
+                let mut preview = CharPreview::from_comp(comp, &transform, &as_partially_resolved);
+                preview.draw(&painter);
+                let mut comp_selection = Selection::from_char(&preview);
+                if let Some(new_pos) = snapped_hover_pos {
+                    comp_selection.move_to(&mut preview, new_pos);
+                }
+                if response.clicked() {
+                    structure.components.push(comp.clone());
+                    self.edit_state = EditState::Idle
+                }
+            }
+            EditState::PlaceNext(pos) => {
+                let mut preview = CharPreview::from_next(pos, &transform, &as_partially_resolved);
+                preview.draw(&painter);
+                let mut comp_selection = Selection::from_char(&preview);
+                if let Some(new_pos) = snapped_hover_pos {
+                    comp_selection.move_to(&mut preview, new_pos);
+                }
+                if response.clicked() {
+                    structure.next.push((pos.clone(), Vec::new()));
+                    self.edit_state = EditState::Idle
+                }
+            }
+            EditState::DrawPath(path_draw) => {
+                path_draw.show(
+                    &painter,
+                    &transform,
+                    &as_partially_resolved,
+                    &response,
+                    snapped_hover_pos.unwrap_or_default(),
+                );
+                if path_draw.is_done() {
+                    let new_path = CharComponentSpec::new_path(
+                        format!("path{num_comp}"),
+                        path_draw.finalize(),
+                    );
+                    structure.components.push(new_path);
+                    self.edit_state = EditState::Idle
+                }
+            }
+        };
+        // handle middle mouse to pan
+        if response.dragged_by(egui::PointerButton::Middle) {
+            self.view.translate((response.drag_delta() / -scale).into());
         }
-        Err(err) => {
-            let error_str = err
-                .iter()
-                .map(|e| format!("{e}"))
-                .collect::<Vec<_>>()
-                .join("\n");
-            painter.text(
-                painter.clip_rect().min,
-                egui::Align2::LEFT_TOP,
-                format!("Error resolving character:\n{error_str}"),
-                egui::FontId::default(),
-                egui::Color32::RED,
-            );
-            1.0
+        if response.hovered() {
+            // handle scroll to zoom
+            ui.input(|input| {
+                let scroll = -input.raw_scroll_delta.y;
+                if scroll != 0.0 {
+                    let size = self.view.size();
+                    self.view = self
+                        .view
+                        .expand_xy(size.0 * scroll * 0.002, size.1 * scroll * 0.002);
+                }
+            });
         }
     }
 }
@@ -339,7 +333,6 @@ enum BezierMoveMode {
 
 #[derive(Debug)]
 pub struct DragAction {
-    initial_pos: (f32, f32),
     prev_pos: (f32, f32),
     selection: Selection,
 }

@@ -4,14 +4,10 @@ mod details_panel;
 mod structure_edit;
 mod variant_panel;
 
+use structure_edit::StructureEditor;
+
 use crate::character::*;
 use crate::settings::FileSettings;
-
-enum EditState {
-    Idle,
-    PlaceComponent,
-    ExtendPath(usize),
-}
 
 #[derive(PartialEq)]
 enum SelComponent {
@@ -26,14 +22,11 @@ pub struct CharEditor {
     prev_name: Option<String>,
     sel_variant: usize,
     sel_component: Option<SelComponent>,
-    view: BoundingBox,
-    edit_state: EditState,
-    drag_action: Option<structure_edit::DragAction>,
+    structure_edit: StructureEditor,
     modified: bool,
     try_save: bool,
     try_close: bool,
     to_top: bool,
-    snap_increment: f32,
 }
 
 impl CharEditor {
@@ -63,19 +56,18 @@ impl CharEditor {
             prev_name: Some(name.clone()),
             sel_variant: 0,
             sel_component: None,
-            view: initial_bb,
-            edit_state: EditState::Idle,
-            drag_action: None,
+            structure_edit: StructureEditor::new(initial_bb),
             modified: false,
             try_save: false,
             try_close: false,
             to_top: false,
-            snap_increment: 1.0,
         })
     }
 
     pub fn new(id: i32, settings: &FileSettings) -> Self {
         let char_def = CharDefinition::new(settings);
+        let initial_bb = BoundingBox::from_settings(&settings.main_direction, settings.char_size)
+            .expand(settings.grid_size);
         CharEditor {
             id,
             char_name: "New Character".to_string(),
@@ -83,15 +75,11 @@ impl CharEditor {
             prev_name: None,
             sel_variant: 0,
             sel_component: None,
-            view: BoundingBox::from_settings(&settings.main_direction, settings.char_size)
-                .expand(settings.grid_size),
-            edit_state: EditState::Idle,
-            drag_action: None,
+            structure_edit: StructureEditor::new(initial_bb),
             modified: false,
             try_save: false,
             try_close: false,
             to_top: false,
-            snap_increment: 1.0,
         }
     }
 
@@ -203,7 +191,7 @@ impl CharEditor {
                     },
                 );
 
-                comp_panel::show(
+                let comp_panel_cmd = comp_panel::show(
                     ui,
                     &mut self
                         .character
@@ -213,7 +201,6 @@ impl CharEditor {
                         .structure,
                     self.id,
                     &mut self.sel_component,
-                    &mut self.edit_state,
                 );
 
                 egui::TopBottomPanel::bottom(format!("editor_bottom_{}", self.id))
@@ -282,21 +269,19 @@ impl CharEditor {
                     details_component,
                     &comp_names,
                     settings,
-                    self.snap_increment,
+                    self.structure_edit.snap_increment(),
                 );
 
-                self.snap_increment = structure_edit::show(
+                self.structure_edit.show(
                     ui,
+                    comp_panel_cmd,
                     &mut self
                         .character
                         .variants
                         .get_mut(self.sel_variant)
                         .unwrap()
                         .structure,
-                    &mut self.view,
-                    &mut self.edit_state,
                     &mut self.sel_component,
-                    &mut self.drag_action,
                     &settings,
                 );
             });

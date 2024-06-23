@@ -14,6 +14,10 @@ impl From<&CharPreview<'_>> for Selection {
 }
 
 impl Selection {
+    pub fn empty() -> Self {
+        Self { points: Vec::new() }
+    }
+
     pub fn from_char(char_preview: &CharPreview) -> Self {
         let points = char_preview
             .components
@@ -90,7 +94,7 @@ impl Selection {
         self.points.clear()
     }
 
-    pub fn contains(&mut self, pos: SelectPos) -> bool {
+    pub fn contains(&mut self, pos: &SelectPos) -> bool {
         self.points.contains(&pos)
     }
 
@@ -100,10 +104,22 @@ impl Selection {
     }
 
     pub fn sort_nearest(&mut self, target_pos: (f32, f32)) {
-        self.points.sort_by(|SelectPos { pos: a, reference: _ }, SelectPos { pos: b, reference: _ }| {
-            egui::pos2(a.0, a.1).distance(target_pos.into()).partial_cmp(&egui::pos2(b.0, b.1).distance(target_pos.into())).unwrap_or(std::cmp::Ordering::Greater)
-        })
-    } 
+        self.points.sort_by(
+            |SelectPos {
+                 pos: a,
+                 reference: _,
+             },
+             SelectPos {
+                 pos: b,
+                 reference: _,
+             }| {
+                egui::pos2(a.0, a.1)
+                    .distance(target_pos.into())
+                    .partial_cmp(&egui::pos2(b.0, b.1).distance(target_pos.into()))
+                    .unwrap_or(std::cmp::Ordering::Greater)
+            },
+        )
+    }
 
     pub fn filter_near(&mut self, target_pos: (f32, f32), distance: f32) {
         self.points.retain(|SelectPos { pos, reference: _ }| {
@@ -123,14 +139,18 @@ impl Selection {
         let mut has_other = false;
         for pt in &self.points {
             match pt.reference {
-                SelectPosRef::Bezier { comp: _, seg: _, point } => {
+                SelectPosRef::Bezier {
+                    comp: _,
+                    seg: _,
+                    point,
+                } => {
                     if point == 2 {
                         has_node = true;
                     } else {
                         has_control = true;
                     }
                 }
-                _ => {has_other = true}
+                _ => has_other = true,
             }
         }
         let has_both = (has_node || has_other) && has_control;
@@ -142,9 +162,7 @@ impl Selection {
                     comp: _,
                     seg: _,
                     point,
-                } => {
-                    (keep_control && *point < 2) || (keep_node && *point == 2)
-                }
+                } => (keep_control && *point < 2) || (keep_node && *point == 2),
                 _ => keep_node,
             })
     }
@@ -154,27 +172,58 @@ impl Selection {
             painter.circle_stroke(pos.pos.into(), 6.0, egui::Stroke::new(2.0, color));
         }
     }
-    
+
     pub fn comp_id(&self, num_components: usize) -> Option<SelComponent> {
         let comp = self.points.first()?;
         match comp.reference {
-            SelectPosRef::Component(idx) | SelectPosRef::Path { comp: idx, seg: _ } | SelectPosRef::Bezier { comp: idx, seg: _, point: _ } => 
-                Some(SelComponent::Component(idx)),
-            SelectPosRef::Next(idx) => Some(SelComponent::Next(idx - num_components))
+            SelectPosRef::Component(idx)
+            | SelectPosRef::Path { comp: idx, seg: _ }
+            | SelectPosRef::Bezier {
+                comp: idx,
+                seg: _,
+                point: _,
+            } => Some(SelComponent::Component(idx)),
+            SelectPosRef::Next(idx) => Some(SelComponent::Next(idx - num_components)),
         }
     }
 
-    pub fn move_by(&mut self, preview: &mut CharPreview, amount: (f32, f32), bezier_move: &BezierMoveMode) {
+    pub fn move_by(
+        &mut self,
+        preview: &mut CharPreview,
+        amount: (f32, f32),
+        bezier_move: &BezierMoveMode,
+    ) {
         for pos in &self.points {
             preview.move_pos(&pos, amount, bezier_move)
         }
     }
+
+    pub fn move_to(&mut self, preview: &mut CharPreview, new_pos: (f32, f32)) {
+        for pos in &self.points {
+            preview.move_pos_to(&pos, new_pos)
+        }
+    }
+
+    pub fn merge(&mut self, other: Selection) {
+        let mut filtered = other
+            .points
+            .into_iter()
+            .filter(|pt| !self.contains(pt))
+            .collect();
+        self.points.append(&mut filtered);
+    }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct SelectPos {
     pub(super) pos: (f32, f32),
     pub(super) reference: SelectPosRef,
+}
+
+impl PartialEq for SelectPos {
+    fn eq(&self, other: &Self) -> bool {
+        self.reference.eq(&other.reference)
+    }
 }
 
 impl SelectPos {

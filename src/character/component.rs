@@ -48,6 +48,14 @@ impl PathSegment {
         }
     }
 
+    /// Returns a mutable reference to the last position of the segment, i.e. the position of the drawing cursor after drawing the segment
+    pub fn last_pos_mut(&mut self) -> &mut CharPosition {
+        match self {
+            PathSegment::Line(pos) | PathSegment::Move(pos) => pos,
+            PathSegment::Bezier([_, _, pos]) => pos,
+        }
+    }
+
     /// Converts the segment to a bezier segment
     pub fn to_bezier(&mut self, prev_pos: (f32, f32)) {
         match self {
@@ -102,12 +110,12 @@ impl CharComponentSpec {
         }
     }
 
-    /// Creates a new empty path starting at the origin
-    pub fn new_path(tag: String) -> Self {
+    /// Creates a new path from a vector of segments
+    pub fn new_path(tag: String, segs: Vec<PathSegment>) -> Self {
         Self::new(
             tag,
             CharComponent::Path {
-                segments: vec![PathSegment::Move(CharPosition::new((0.0, 0.0)))],
+                segments: segs,
                 fill: false,
                 stroke: Some("default".to_string()),
             },

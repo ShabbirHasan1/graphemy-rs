@@ -27,6 +27,48 @@ impl<'a> CharPreview<'a> {
         Self { components }
     }
 
+    pub fn from_comp(
+        component: &'a mut CharComponentSpec,
+        transform: &usvg::Transform,
+        partially_resolved: &PartiallyResolvedChar,
+    ) -> Self {
+        Self {
+            components: vec![ComponentPreview::from_comp(
+                component,
+                transform,
+                partially_resolved,
+            )],
+        }
+    }
+
+    pub fn from_path(
+        path: &'a mut Vec<PathSegment>,
+        transform: &usvg::Transform,
+        partially_resolved: &PartiallyResolvedChar,
+    ) -> Self {
+        Self {
+            components: vec![ComponentPreview::Path(
+                path.iter_mut()
+                    .map(|seg| PathSegPreview::from_seg(seg, transform, partially_resolved))
+                    .collect(),
+            )],
+        }
+    }
+
+    pub fn from_next(
+        pos: &'a mut CharPosition,
+        transform: &usvg::Transform,
+        partially_resolved: &PartiallyResolvedChar,
+    ) -> Self {
+        Self {
+            components: vec![ComponentPreview::from_next(
+                pos,
+                transform,
+                partially_resolved,
+            )],
+        }
+    }
+
     pub fn draw(&self, painter: &egui::Painter) {
         for comp in &self.components {
             comp.draw(painter);
@@ -164,6 +206,65 @@ impl<'a> CharPreview<'a> {
                             _ => {}
                         }
                     }
+                }
+            }
+        }
+    }
+
+    pub fn move_pos_to(&mut self, pos: &SelectPos, new_pos: (f32, f32)) {
+        match pos.reference {
+            SelectPosRef::Component(idx) => match self.components.get_mut(idx) {
+                Some(ComponentPreview::Container {
+                    resolved_pos: _,
+                    source,
+                })
+                | Some(ComponentPreview::Reference {
+                    resolved_pos: _,
+                    source,
+                }) => {
+                    source.pos.x = new_pos.0;
+                    source.pos.y = new_pos.1;
+                }
+                _ => {}
+            },
+            SelectPosRef::Path { comp, seg } => {
+                if let Some(ComponentPreview::Path(segs)) = self.components.get_mut(comp) {
+                    match segs.get_mut(seg) {
+                        Some(PathSegPreview::Line {
+                            resolved_pos: _,
+                            source,
+                        })
+                        | Some(PathSegPreview::Move {
+                            resolved_pos: _,
+                            source,
+                        }) => {
+                            source.x = new_pos.0;
+                            source.y = new_pos.1;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            SelectPosRef::Bezier { comp, seg, point } => {
+                if let Some(ComponentPreview::Path(segs)) = self.components.get_mut(comp) {
+                    if let Some(PathSegPreview::Bezier {
+                        resolved_pos: _,
+                        source,
+                    }) = segs.get_mut(seg)
+                    {
+                        source[point].x = new_pos.0;
+                        source[point].y = new_pos.1;
+                    }
+                }
+            }
+            SelectPosRef::Next(idx) => {
+                if let Some(ComponentPreview::Next {
+                    resolved_pos: _,
+                    source,
+                }) = self.components.get_mut(idx)
+                {
+                    source.x = new_pos.0;
+                    source.y = new_pos.1;
                 }
             }
         }
@@ -343,11 +444,7 @@ impl<'a> PathSegPreview<'a> {
                 source: _,
             } => {
                 for pos in resolved_pos[0..2].iter() {
-                    painter.circle_filled(
-                        pos.into(),
-                        4.0,
-                        egui::Color32::GRAY,
-                    );
+                    painter.circle_filled(pos.into(), 4.0, egui::Color32::GRAY);
                 }
                 painter.circle_stroke(
                     resolved_pos[2].into(),

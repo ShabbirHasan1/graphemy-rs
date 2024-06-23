@@ -1,13 +1,25 @@
 use super::SelComponent;
 use crate::character::*;
 
+pub(super) enum CompPanelCommand {
+    Select(SelComponent, bool),
+    Create(CreateCommand),
+}
+
+pub(super) enum CreateCommand {
+    Reference,
+    Container,
+    Path,
+    Next,
+}
+
 pub(super) fn show(
     ui: &mut egui::Ui,
     active_structure: &mut CharStructure,
     id: i32,
     sel_component: &mut Option<SelComponent>,
-    edit_state: &mut super::EditState,
-) {
+) -> Option<CompPanelCommand> {
+    let mut ret = None;
     egui::SidePanel::right(format!("editor_side_panel_{}", id))
         .resizable(true)
         .min_width(100.0)
@@ -35,6 +47,12 @@ pub(super) fn show(
                                 );
                                 if label.clicked() {
                                     *sel_component = Some(SelComponent::Component(idx));
+                                    ret = Some(CompPanelCommand::Select(
+                                        SelComponent::Component(idx),
+                                        ui.input(|i| {
+                                            i.modifiers.matches_logically(egui::Modifiers::SHIFT)
+                                        }),
+                                    ));
                                 }
                                 label.context_menu(|ui| {
                                     if ui.button("Delete").clicked() {
@@ -55,6 +73,12 @@ pub(super) fn show(
                                 );
                                 if label.clicked() {
                                     *sel_component = Some(SelComponent::Next(idx));
+                                    ret = Some(CompPanelCommand::Select(
+                                        SelComponent::Next(idx),
+                                        ui.input(|i| {
+                                            i.modifiers.matches_logically(egui::Modifiers::SHIFT)
+                                        }),
+                                    ));
                                 }
                                 label.context_menu(|ui| {
                                     if ui
@@ -93,47 +117,23 @@ pub(super) fn show(
                 None => {}
             };
             ui.horizontal(|ui| {
-                let num_comp = active_structure.components.len();
                 if ui.button("p").on_hover_text("add new path").clicked() {
-                    active_structure
-                        .components
-                        .push(CharComponentSpec::new_path(format!("path{}", num_comp + 1)));
-                    *edit_state = super::EditState::PlaceComponent;
-                    *sel_component = Some(SelComponent::Component(
-                        active_structure.components.len() - 1,
-                    ));
+                    ret = Some(CompPanelCommand::Create(CreateCommand::Path));
                 };
                 if ui.button("c").on_hover_text("add new container").clicked() {
-                    active_structure
-                        .components
-                        .push(CharComponentSpec::new_container(
-                            format!("con{}", num_comp + 1),
-                            CharContainerLayout::Auto,
-                        ));
-                    *edit_state = super::EditState::PlaceComponent;
-                    *sel_component = Some(SelComponent::Component(
-                        active_structure.components.len() - 1,
-                    ));
+                    ret = Some(CompPanelCommand::Create(CreateCommand::Container));
                 };
                 if ui.button("r").on_hover_text("add new reference").clicked() {
-                    active_structure
-                        .components
-                        .push(CharComponentSpec::new_ref(format!("ref{}", num_comp + 1)));
-                    *edit_state = super::EditState::PlaceComponent;
-                    *sel_component = Some(SelComponent::Component(
-                        active_structure.components.len() - 1,
-                    ));
+                    ret = Some(CompPanelCommand::Create(CreateCommand::Reference));
                 };
                 if ui
                     .button("n")
                     .on_hover_text("add new next position")
                     .clicked()
                 {
-                    active_structure
-                        .next
-                        .push((CharPosition::new((0.0, 0.0)), Vec::new()));
-                    *sel_component = Some(SelComponent::Next(active_structure.next.len() - 1));
+                    ret = Some(CompPanelCommand::Create(CreateCommand::Next));
                 };
             });
         });
+    ret
 }
