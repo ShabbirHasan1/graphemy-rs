@@ -28,7 +28,7 @@ pub struct CharEditor {
     sel_component: Option<SelComponent>,
     view: BoundingBox,
     edit_state: EditState,
-    drag_point: Option<structure_edit::SelectPos>,
+    drag_action: Option<structure_edit::DragAction>,
     modified: bool,
     try_save: bool,
     try_close: bool,
@@ -65,7 +65,7 @@ impl CharEditor {
             sel_component: None,
             view: initial_bb,
             edit_state: EditState::Idle,
-            drag_point: None,
+            drag_action: None,
             modified: false,
             try_save: false,
             try_close: false,
@@ -86,7 +86,7 @@ impl CharEditor {
             view: BoundingBox::from_settings(&settings.main_direction, settings.char_size)
                 .expand(settings.grid_size),
             edit_state: EditState::Idle,
-            drag_point: None,
+            drag_action: None,
             modified: false,
             try_save: false,
             try_close: false,
@@ -125,31 +125,54 @@ impl CharEditor {
                             };
                             let mut swap = None;
                             let mut delete = None;
-                            ui.menu_button(&self.character.variants.get(self.sel_variant).unwrap().tag, |ui| {
-                                let num_variants = self.character.variants.len();
-                                egui::Grid::new(format!("variant_selector_{}", self.id))
-                                    .num_columns(4)
-                                    .min_col_width(20.0)
-                                    .show(ui, |ui|{
-                                        for (idx, var) in self.character.variants.iter().enumerate() {
-                                            let first = idx == 0;
-                                            let last = idx == num_variants - 1;
-                                            if ui.add_enabled(!first, egui::Button::new("^")).clicked() {
-                                                swap = Some((idx, idx - 1));
+                            ui.menu_button(
+                                &self.character.variants.get(self.sel_variant).unwrap().tag,
+                                |ui| {
+                                    let num_variants = self.character.variants.len();
+                                    egui::Grid::new(format!("variant_selector_{}", self.id))
+                                        .num_columns(4)
+                                        .min_col_width(20.0)
+                                        .show(ui, |ui| {
+                                            for (idx, var) in
+                                                self.character.variants.iter().enumerate()
+                                            {
+                                                let first = idx == 0;
+                                                let last = idx == num_variants - 1;
+                                                if ui
+                                                    .add_enabled(!first, egui::Button::new("^"))
+                                                    .clicked()
+                                                {
+                                                    swap = Some((idx, idx - 1));
+                                                }
+                                                if ui
+                                                    .add_enabled(!last, egui::Button::new("v"))
+                                                    .clicked()
+                                                {
+                                                    swap = Some((idx, idx + 1));
+                                                }
+                                                if ui
+                                                    .add_enabled(
+                                                        num_variants > 1,
+                                                        egui::Button::new("🗑"),
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    delete = Some(idx);
+                                                }
+                                                if ui
+                                                    .selectable_label(
+                                                        idx == self.sel_variant,
+                                                        &var.tag,
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    self.sel_variant = idx;
+                                                }
+                                                ui.end_row();
                                             }
-                                            if ui.add_enabled(!last, egui::Button::new("v")).clicked() {
-                                                swap = Some((idx, idx + 1));
-                                            }
-                                            if ui.add_enabled(num_variants > 1, egui::Button::new("🗑")).clicked() {
-                                                delete = Some(idx);
-                                            }
-                                            if ui.selectable_label(idx == self.sel_variant, &var.tag).clicked() {
-                                                self.sel_variant = idx;
-                                            }
-                                            ui.end_row();
-                                        }
-                                    });
-                            });
+                                        });
+                                },
+                            );
                             if let Some((a, b)) = swap {
                                 self.character.variants.swap(a, b);
                                 self.sel_variant = b;
@@ -273,7 +296,7 @@ impl CharEditor {
                     &mut self.view,
                     &mut self.edit_state,
                     &mut self.sel_component,
-                    &mut self.drag_point,
+                    &mut self.drag_action,
                     &settings,
                 );
             });

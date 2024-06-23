@@ -32,7 +32,7 @@ Components and nodes of paths can be dragged around within the preview.
 
 When adding a new component, a preview is shown and clicking will place it. Placing new paths follows a similar concept, with left clicks used to place new nodes and right clicks ending the path. Dragging the mouse when placing a node converts the new segment (and the next one) to a bezier segment.
 
-When placing and moving components and path nodes, all positions are snapped to a subdivision of the character grid which is automatically adjusted based on the current zoom level. There currently is no option to disable snapping, but more precise positions can be achieved by manually entering values in the component details panel.
+When placing and moving components and path nodes, all positions are snapped to a subdivision of the character grid which is automatically adjusted based on the current zoom level. There currently is no option to disable snapping, but more precise positions can be achieved by manually entering values in the component details panel or simply zooming to use a finer grid.
 
 The character bounding box is also shown in the preview.
 
