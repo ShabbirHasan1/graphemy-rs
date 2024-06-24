@@ -133,9 +133,9 @@ impl StructureEditor {
 
         let mut preview =
             preview::CharPreview::from_char(structure, &transform, &as_partially_resolved);
-        preview.draw(&painter);
-
         self.selection.update(&preview);
+        self.selection.draw_anchors(&painter, &preview);
+        preview.draw(&painter);
         self.selection.draw(&painter, egui::Color32::WHITE);
         let mut selectable_positions = Selection::from(&preview);
 
@@ -167,9 +167,10 @@ impl StructureEditor {
                             SelComponent::Component(idx) => {
                                 Selection::from_comp(&preview.components[idx], idx)
                             }
-                            SelComponent::Next(idx) => {
-                                Selection::from_comp(&preview.components[idx + num_comp], idx + num_comp)
-                            }
+                            SelComponent::Next(idx) => Selection::from_comp(
+                                &preview.components[idx + num_comp],
+                                idx + num_comp,
+                            ),
                         };
                         if merge {
                             self.selection.merge(new_sel);
@@ -196,9 +197,15 @@ impl StructureEditor {
                 selectable_positions.keep_nearest((screen_pos.x, screen_pos.y));
                 selectable_positions.draw(&painter, egui::Color32::LIGHT_BLUE);
 
-                if selectable_positions.size() == 0 && response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down()) {
+                if selectable_positions.size() == 0
+                    && response.is_pointer_button_down_on()
+                    && ui.input(|i| i.pointer.primary_down())
+                {
                     self.edit_state = EditState::AreaSelect(screen_pos.into())
-                } else if selectable_positions.size() > 0 && response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down()) {
+                } else if selectable_positions.size() > 0
+                    && response.is_pointer_button_down_on()
+                    && ui.input(|i| i.pointer.primary_down())
+                {
                     *sel_component = selectable_positions.comp_id(num_comp);
                     if ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::SHIFT)) {
                         self.selection.merge(add_when_selected)

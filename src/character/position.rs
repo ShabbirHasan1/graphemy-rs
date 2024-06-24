@@ -76,6 +76,15 @@ pub enum CharPositionAnchor {
     },
 }
 
+impl CharPositionAnchor {
+    pub fn is_origin(&self) -> bool {
+        match self {
+            Self::Origin => true,
+            _ => false,
+        }
+    }
+}
+
 /// A character position consisting of an anchor and an offset from that anchor
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharPosition {
@@ -122,10 +131,12 @@ impl CharPosition {
         &self,
         transform: &usvg::Transform,
         resolver_state: &PartiallyResolvedChar,
+        anchor: bool,
     ) -> Result<(f32, f32), PosResolveError> {
+        let (x, y) = if anchor { (0.0, 0.0) } else { (self.x, self.y) };
         match &self.anchor {
             CharPositionAnchor::Origin => {
-                let mut point = usvg::tiny_skia_path::Point::from_xy(self.x, self.y);
+                let mut point = usvg::tiny_skia_path::Point::from_xy(x, y);
                 transform.map_point(&mut point);
                 Ok((point.x, point.y))
             }
@@ -134,12 +145,12 @@ impl CharPosition {
                     let local_tf = transform.pre_concat(sib_tf.clone());
                     match anchor.as_ref() {
                         CharPositionAnchor::Origin => {
-                            let mut point = usvg::tiny_skia_path::Point::from_xy(self.x, self.y);
+                            let mut point = usvg::tiny_skia_path::Point::from_xy(x, y);
                             local_tf.map_point(&mut point);
                             Ok((point.x, point.y))
                         }
                         CharPositionAnchor::BoundingBox(anchor) => {
-                            let anchored_pos = anchor.pos(sib_bb, self.x, self.y);
+                            let anchored_pos = anchor.pos(sib_bb, x, y);
                             let mut point = usvg::tiny_skia_path::Point::from_xy(
                                 anchored_pos.0,
                                 anchored_pos.1,
@@ -157,8 +168,7 @@ impl CharPosition {
             }
             CharPositionAnchor::BoundingBox(anchor) => {
                 if let Some(par_bb) = resolver_state.bb.as_ref() {
-                    // println!("{:?}, {:?}", par_bb, anchor.pos(&par_bb, *x, *y));
-                    let anchored_pos = anchor.pos(par_bb, self.x, self.y);
+                    let anchored_pos = anchor.pos(par_bb, x, y);
                     let mut point =
                         usvg::tiny_skia_path::Point::from_xy(anchored_pos.0, anchored_pos.1);
                     transform.map_point(&mut point);

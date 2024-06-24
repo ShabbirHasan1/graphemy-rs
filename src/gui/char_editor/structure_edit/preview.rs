@@ -5,6 +5,7 @@ use super::{
     PartiallyResolvedChar, PathSegment, SelectPos, SelectPosRef,
 };
 
+#[derive(Debug)]
 pub(super) struct CharPreview<'a> {
     pub components: Vec<ComponentPreview<'a>>,
 }
@@ -75,16 +76,29 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    pub fn draw_anchor(&self, painter: &egui::Painter, reference: &SelectPosRef) {
+        match reference {
+            SelectPosRef::Component(idx) | SelectPosRef::Next(idx) => {
+                self.components.get(*idx).map(|c| c.draw_anchor(painter));
+            }
+            SelectPosRef::Path { comp, seg } => {
+                if let Some(ComponentPreview::Path(segs)) = self.components.get(*comp) {
+                    segs.get(*seg).map(|s| s.draw_anchor(painter, 0));
+                }
+            }
+            SelectPosRef::Bezier { comp, seg, point } => {
+                if let Some(ComponentPreview::Path(segs)) = self.components.get(*comp) {
+                    segs.get(*seg).map(|s| s.draw_anchor(painter, *point));
+                }
+            }
+        }
+    }
+
     pub fn get_comp_pos(&self, idx: usize) -> Option<(f32, f32)> {
         match self.components.get(idx) {
-            Some(ComponentPreview::Container {
-                resolved_pos,
-                source: _,
-            })
-            | Some(ComponentPreview::Reference {
-                resolved_pos,
-                source: _,
-            }) => Some(*resolved_pos),
+            Some(ComponentPreview::Container(ppos)) | Some(ComponentPreview::Reference(ppos)) => {
+                Some(ppos.resolved_pos)
+            }
             _ => None,
         }
     }
@@ -100,10 +114,7 @@ impl<'a> CharPreview<'a> {
 
     pub fn get_next_pos(&self, idx: usize) -> Option<(f32, f32)> {
         match self.components.get(idx) {
-            Some(ComponentPreview::Next {
-                resolved_pos,
-                source: _,
-            }) => Some(*resolved_pos),
+            Some(ComponentPreview::Next(ppos)) => Some(ppos.resolved_pos),
             _ => None,
         }
     }
@@ -116,41 +127,24 @@ impl<'a> CharPreview<'a> {
     ) {
         match pos.reference {
             SelectPosRef::Component(idx) => match self.components.get_mut(idx) {
-                Some(ComponentPreview::Container {
-                    resolved_pos: _,
-                    source,
-                })
-                | Some(ComponentPreview::Reference {
-                    resolved_pos: _,
-                    source,
-                }) => {
-                    source.pos.x += increment.0;
-                    source.pos.y += increment.1;
+                Some(ComponentPreview::Container(ppos))
+                | Some(ComponentPreview::Reference(ppos)) => {
+                    ppos.source.x += increment.0;
+                    ppos.source.y += increment.1;
                 }
                 _ => {}
             },
             SelectPosRef::Next(idx) => {
-                if let Some(ComponentPreview::Next {
-                    resolved_pos: _,
-                    source,
-                }) = self.components.get_mut(idx)
-                {
-                    source.x += increment.0;
-                    source.y += increment.1;
+                if let Some(ComponentPreview::Next(ppos)) = self.components.get_mut(idx) {
+                    ppos.source.x += increment.0;
+                    ppos.source.y += increment.1;
                 }
             }
             SelectPosRef::Path { comp, seg } => match self.components.get_mut(comp) {
                 Some(ComponentPreview::Path(segs)) => match segs.get_mut(seg) {
-                    Some(PathSegPreview::Line {
-                        resolved_pos: _,
-                        source,
-                    })
-                    | Some(PathSegPreview::Move {
-                        resolved_pos: _,
-                        source,
-                    }) => {
-                        source.x += increment.0;
-                        source.y += increment.1;
+                    Some(PathSegPreview::Line(ppos)) | Some(PathSegPreview::Move(ppos)) => {
+                        ppos.source.x += increment.0;
+                        ppos.source.y += increment.1;
                     }
                     _ => {}
                 },
@@ -158,49 +152,49 @@ impl<'a> CharPreview<'a> {
             },
             SelectPosRef::Bezier { comp, seg, point } => {
                 if let Some(ComponentPreview::Path(segs)) = self.components.get_mut(comp) {
-                    if let Some(PathSegPreview::Bezier {
-                        resolved_pos: _,
-                        source,
-                    }) = segs.get_mut(seg)
-                    {
-                        source[point].x += increment.0;
-                        source[point].y += increment.1;
+                    if let Some(PathSegPreview::Bezier(ppos)) = segs.get_mut(seg) {
+                        ppos[point].source.x += increment.0;
+                        ppos[point].source.y += increment.1;
                         match bezier_move {
                             BezierMoveMode::MoveControl if point == 2 => {
-                                source[1].x += increment.0;
-                                source[1].y += increment.1;
-                                if let Some(PathSegPreview::Bezier {
-                                    resolved_pos: _,
-                                    source: next,
-                                }) = segs.get_mut(seg + 1)
+                                ppos[1].source.x += increment.0;
+                                ppos[1].source.y += increment.1;
+                                if let Some(PathSegPreview::Bezier(ppos_next)) =
+                                    segs.get_mut(seg + 1)
                                 {
-                                    next[0].x += increment.0;
-                                    next[0].y += increment.1;
+                                    ppos_next[0].source.x += increment.0;
+                                    ppos_next[0].source.y += increment.1;
                                 }
                             }
                             BezierMoveMode::MoveOpposite if point == 1 => {
-                                let vector = (source[1].x - source[2].x, source[1].y - source[2].y);
-                                let intended_pos = (source[2].x - vector.0, source[2].y - vector.1);
-                                if let Some(PathSegPreview::Bezier {
-                                    resolved_pos: _,
-                                    source: next,
-                                }) = segs.get_mut(seg + 1)
+                                let vector = (
+                                    ppos[1].source.x - ppos[2].source.x,
+                                    ppos[1].source.y - ppos[2].source.y,
+                                );
+                                let intended_pos =
+                                    (ppos[2].source.x - vector.0, ppos[2].source.y - vector.1);
+                                if let Some(PathSegPreview::Bezier(ppos_next)) =
+                                    segs.get_mut(seg + 1)
                                 {
-                                    next[0].x = intended_pos.0;
-                                    next[0].y = intended_pos.1;
+                                    ppos_next[0].source.x = intended_pos.0;
+                                    ppos_next[0].source.y = intended_pos.1;
                                 }
                             }
                             BezierMoveMode::MoveOpposite if point == 0 => {
-                                let cur_pos = (source[0].x, source[0].y);
-                                if let Some(PathSegPreview::Bezier {
-                                    resolved_pos: _,
-                                    source: prev,
-                                }) = segs.get_mut(seg - 1)
+                                let cur_pos = (ppos[0].source.x, ppos[0].source.y);
+                                if let Some(PathSegPreview::Bezier(ppos_prev)) =
+                                    segs.get_mut(seg - 1)
                                 {
-                                    let vector = (cur_pos.0 - prev[2].x, cur_pos.1 - prev[2].y);
-                                    let intended_pos = (prev[2].x - vector.0, prev[2].y - vector.1);
-                                    prev[1].x = intended_pos.0;
-                                    prev[1].y = intended_pos.1;
+                                    let vector = (
+                                        cur_pos.0 - ppos_prev[2].source.x,
+                                        cur_pos.1 - ppos_prev[2].source.y,
+                                    );
+                                    let intended_pos = (
+                                        ppos_prev[2].source.x - vector.0,
+                                        ppos_prev[2].source.y - vector.1,
+                                    );
+                                    ppos_prev[1].source.x = intended_pos.0;
+                                    ppos_prev[1].source.y = intended_pos.1;
                                 }
                             }
                             _ => {}
@@ -214,32 +208,19 @@ impl<'a> CharPreview<'a> {
     pub fn move_pos_to(&mut self, pos: &SelectPos, new_pos: (f32, f32)) {
         match pos.reference {
             SelectPosRef::Component(idx) => match self.components.get_mut(idx) {
-                Some(ComponentPreview::Container {
-                    resolved_pos: _,
-                    source,
-                })
-                | Some(ComponentPreview::Reference {
-                    resolved_pos: _,
-                    source,
-                }) => {
-                    source.pos.x = new_pos.0;
-                    source.pos.y = new_pos.1;
+                Some(ComponentPreview::Container(ppos))
+                | Some(ComponentPreview::Reference(ppos)) => {
+                    ppos.source.x = new_pos.0;
+                    ppos.source.y = new_pos.1;
                 }
                 _ => {}
             },
             SelectPosRef::Path { comp, seg } => {
                 if let Some(ComponentPreview::Path(segs)) = self.components.get_mut(comp) {
                     match segs.get_mut(seg) {
-                        Some(PathSegPreview::Line {
-                            resolved_pos: _,
-                            source,
-                        })
-                        | Some(PathSegPreview::Move {
-                            resolved_pos: _,
-                            source,
-                        }) => {
-                            source.x = new_pos.0;
-                            source.y = new_pos.1;
+                        Some(PathSegPreview::Line(ppos)) | Some(PathSegPreview::Move(ppos)) => {
+                            ppos.source.x = new_pos.0;
+                            ppos.source.y = new_pos.1;
                         }
                         _ => {}
                     }
@@ -247,44 +228,35 @@ impl<'a> CharPreview<'a> {
             }
             SelectPosRef::Bezier { comp, seg, point } => {
                 if let Some(ComponentPreview::Path(segs)) = self.components.get_mut(comp) {
-                    if let Some(PathSegPreview::Bezier {
-                        resolved_pos: _,
-                        source,
-                    }) = segs.get_mut(seg)
-                    {
-                        source[point].x = new_pos.0;
-                        source[point].y = new_pos.1;
+                    if let Some(PathSegPreview::Bezier(ppos)) = segs.get_mut(seg) {
+                        ppos[point].source.x = new_pos.0;
+                        ppos[point].source.y = new_pos.1;
                     }
                 }
             }
             SelectPosRef::Next(idx) => {
-                if let Some(ComponentPreview::Next {
-                    resolved_pos: _,
-                    source,
-                }) = self.components.get_mut(idx)
-                {
-                    source.x = new_pos.0;
-                    source.y = new_pos.1;
+                if let Some(ComponentPreview::Next(ppos)) = self.components.get_mut(idx) {
+                    ppos.source.x = new_pos.0;
+                    ppos.source.y = new_pos.1;
                 }
             }
         }
     }
 }
 
+#[derive(Debug)]
+pub struct PreviewPosition<'a> {
+    pub resolved_pos: (f32, f32),
+    source: &'a mut CharPosition,
+    anchor: Option<(f32, f32)>,
+}
+
+#[derive(Debug)]
 pub(super) enum ComponentPreview<'a> {
-    Reference {
-        resolved_pos: (f32, f32),
-        source: &'a mut CharComponentSpec,
-    },
-    Container {
-        resolved_pos: (f32, f32),
-        source: &'a mut CharComponentSpec,
-    },
+    Reference(PreviewPosition<'a>),
+    Container(PreviewPosition<'a>),
     Path(Vec<PathSegPreview<'a>>),
-    Next {
-        resolved_pos: (f32, f32),
-        source: &'a mut CharPosition,
-    },
+    Next(PreviewPosition<'a>),
 }
 
 impl<'a> ComponentPreview<'a> {
@@ -293,16 +265,30 @@ impl<'a> ComponentPreview<'a> {
         transform: &usvg::Transform,
         partially_resolved: &PartiallyResolvedChar,
     ) -> Self {
-        let resolved_pos = comp.pos.resolve(&transform, &partially_resolved).unwrap();
+        let resolved_pos = comp
+            .pos
+            .resolve(&transform, &partially_resolved, false)
+            .unwrap();
+        let anchor = if !comp.pos.anchor.is_origin() {
+            Some(
+                comp.pos
+                    .resolve(&transform, &partially_resolved, true)
+                    .unwrap(),
+            )
+        } else {
+            None
+        };
         match comp.comp {
-            CharComponent::Reference => Self::Reference {
+            CharComponent::Reference => Self::Reference(PreviewPosition {
                 resolved_pos,
-                source: comp,
-            },
-            CharComponent::Container(_) => Self::Container {
+                source: &mut comp.pos,
+                anchor,
+            }),
+            CharComponent::Container(_) => Self::Container(PreviewPosition {
                 resolved_pos,
-                source: comp,
-            },
+                source: &mut comp.pos,
+                anchor,
+            }),
             CharComponent::Path {
                 ref mut segments,
                 fill: _,
@@ -321,26 +307,28 @@ impl<'a> ComponentPreview<'a> {
         transform: &usvg::Transform,
         partially_resolved: &PartiallyResolvedChar,
     ) -> Self {
-        let resolved_pos = next.resolve(&transform, &partially_resolved).unwrap();
-        Self::Next {
+        let resolved_pos = next
+            .resolve(&transform, &partially_resolved, false)
+            .unwrap();
+        let anchor = if !next.anchor.is_origin() {
+            Some(next.resolve(&transform, &partially_resolved, true).unwrap())
+        } else {
+            None
+        };
+        Self::Next(PreviewPosition {
             resolved_pos,
             source: next,
-        }
+            anchor,
+        })
     }
 
     fn draw(&self, painter: &egui::Painter) {
         match self {
-            Self::Reference {
-                resolved_pos,
-                source: _,
-            } => {
-                painter.circle_filled(resolved_pos.into(), 5.0, egui::Color32::GREEN);
+            Self::Reference(ppos) => {
+                painter.circle_filled(ppos.resolved_pos.into(), 5.0, egui::Color32::GREEN);
             }
-            Self::Container {
-                resolved_pos,
-                source: _,
-            } => {
-                painter.circle_filled(resolved_pos.into(), 5.0, egui::Color32::RED);
+            Self::Container(ppos) => {
+                painter.circle_filled(ppos.resolved_pos.into(), 5.0, egui::Color32::RED);
             }
             Self::Path(segs) => {
                 let mut cur_pos = (0.0, 0.0);
@@ -348,29 +336,33 @@ impl<'a> ComponentPreview<'a> {
                     cur_pos = seg.draw(painter, cur_pos);
                 }
             }
-            Self::Next {
-                resolved_pos,
-                source: _,
-            } => {
-                painter.circle_filled(resolved_pos.into(), 5.0, egui::Color32::BLUE);
+            Self::Next(ppos) => {
+                painter.circle_filled(ppos.resolved_pos.into(), 5.0, egui::Color32::BLUE);
             }
+        }
+    }
+
+    pub fn draw_anchor(&self, painter: &egui::Painter) {
+        match self {
+            Self::Reference(ppos) | Self::Container(ppos) | Self::Next(ppos) => {
+                if let Some(anchor) = ppos.anchor {
+                    painter.line_segment(
+                        [anchor.into(), ppos.resolved_pos.into()],
+                        egui::Stroke::new(1.0, egui::Color32::GRAY),
+                    );
+                    painter.circle_filled(anchor.into(), 3.0, egui::Color32::WHITE);
+                }
+            }
+            _ => {}
         }
     }
 }
 
+#[derive(Debug)]
 pub(super) enum PathSegPreview<'a> {
-    Move {
-        resolved_pos: (f32, f32),
-        source: &'a mut CharPosition,
-    },
-    Line {
-        resolved_pos: (f32, f32),
-        source: &'a mut CharPosition,
-    },
-    Bezier {
-        resolved_pos: [(f32, f32); 3],
-        source: &'a mut [CharPosition; 3],
-    },
+    Move(PreviewPosition<'a>),
+    Line(PreviewPosition<'a>),
+    Bezier([PreviewPosition<'a>; 3]),
 }
 
 impl<'a> PathSegPreview<'a> {
@@ -381,120 +373,145 @@ impl<'a> PathSegPreview<'a> {
     ) -> Self {
         match seg {
             PathSegment::Move(pos) => {
-                let resolved_pos = pos.resolve(&transform, partially_resolved).unwrap();
-                Self::Move {
+                let resolved_pos = pos.resolve(&transform, partially_resolved, false).unwrap();
+                let anchor = if !pos.anchor.is_origin() {
+                    Some(pos.resolve(&transform, &partially_resolved, true).unwrap())
+                } else {
+                    None
+                };
+                Self::Move(PreviewPosition {
                     resolved_pos,
                     source: pos,
-                }
+                    anchor,
+                })
             }
             PathSegment::Line(pos) => {
-                let resolved_pos = pos.resolve(&transform, partially_resolved).unwrap();
-                Self::Line {
+                let resolved_pos = pos.resolve(&transform, partially_resolved, false).unwrap();
+                let anchor = if !pos.anchor.is_origin() {
+                    Some(pos.resolve(&transform, &partially_resolved, true).unwrap())
+                } else {
+                    None
+                };
+                Self::Line(PreviewPosition {
                     resolved_pos,
                     source: pos,
-                }
+                    anchor,
+                })
             }
             PathSegment::Bezier(pos) => {
-                let mut resolved_iter = pos
-                    .iter()
-                    .map(|p| p.resolve(&transform, partially_resolved).unwrap());
-                let resolved_pos = [
-                    resolved_iter.next().unwrap(),
-                    resolved_iter.next().unwrap(),
-                    resolved_iter.next().unwrap(),
-                ];
-                Self::Bezier {
-                    resolved_pos,
-                    source: pos,
-                }
+                let mut res_iter = pos.iter_mut().map(|p| {
+                    let resolved_pos = p.resolve(&transform, partially_resolved, false).unwrap();
+                    let anchor = if !p.anchor.is_origin() {
+                        Some(p.resolve(&transform, &partially_resolved, true).unwrap())
+                    } else {
+                        None
+                    };
+                    PreviewPosition {
+                        resolved_pos,
+                        source: p,
+                        anchor,
+                    }
+                });
+                Self::Bezier([
+                    res_iter.next().unwrap(),
+                    res_iter.next().unwrap(),
+                    res_iter.next().unwrap(),
+                ])
             }
         }
     }
 
     fn draw(&self, painter: &egui::Painter, prev_pos: (f32, f32)) -> (f32, f32) {
         match self {
-            Self::Move {
-                resolved_pos,
-                source: _,
-            } => {
+            Self::Move(ppos) => {
                 painter.circle_stroke(
-                    resolved_pos.into(),
+                    ppos.resolved_pos.into(),
                     5.0,
                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                 );
-                *resolved_pos
+                ppos.resolved_pos
             }
-            Self::Line {
-                resolved_pos,
-                source: _,
-            } => {
+            Self::Line(ppos) => {
                 painter.circle_stroke(
-                    resolved_pos.into(),
+                    ppos.resolved_pos.into(),
                     5.0,
                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                 );
                 painter.line_segment(
-                    [prev_pos.into(), resolved_pos.into()],
+                    [prev_pos.into(), ppos.resolved_pos.into()],
                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                 );
-                *resolved_pos
+                ppos.resolved_pos
             }
-            Self::Bezier {
-                resolved_pos,
-                source: _,
-            } => {
-                for pos in resolved_pos[0..2].iter() {
-                    painter.circle_filled(pos.into(), 4.0, egui::Color32::GRAY);
+            Self::Bezier(ppos) => {
+                for pos in ppos[0..2].iter() {
+                    painter.circle_filled(pos.resolved_pos.into(), 4.0, egui::Color32::GRAY);
                 }
                 painter.circle_stroke(
-                    resolved_pos[2].into(),
+                    ppos[2].resolved_pos.into(),
                     5.0,
                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                 );
                 painter.line_segment(
-                    [prev_pos.into(), resolved_pos[0].into()],
+                    [prev_pos.into(), ppos[0].resolved_pos.into()],
                     egui::Stroke::new(1.0, egui::Color32::GRAY),
                 );
                 painter.line_segment(
-                    [resolved_pos[1].into(), resolved_pos[2].into()],
+                    [ppos[1].resolved_pos.into(), ppos[2].resolved_pos.into()],
                     egui::Stroke::new(1.0, egui::Color32::GRAY),
                 );
                 painter.add(egui::Shape::CubicBezier(egui::epaint::CubicBezierShape {
                     points: [
                         prev_pos.into(),
-                        resolved_pos[0].into(),
-                        resolved_pos[1].into(),
-                        resolved_pos[2].into(),
+                        ppos[0].resolved_pos.into(),
+                        ppos[1].resolved_pos.into(),
+                        ppos[2].resolved_pos.into(),
                     ],
                     closed: false,
                     fill: egui::Color32::TRANSPARENT,
                     stroke: egui::Stroke::new(2.0, egui::Color32::WHITE),
                 }));
-                resolved_pos[2]
+                ppos[2].resolved_pos
+            }
+        }
+    }
+
+    fn draw_anchor(&self, painter: &egui::Painter, bezier_idx: usize) {
+        match self {
+            Self::Line(ppos) | Self::Move(ppos) => {
+                if let Some(anchor) = ppos.anchor {
+                    painter.line_segment(
+                        [anchor.into(), ppos.resolved_pos.into()],
+                        egui::Stroke::new(1.0, egui::Color32::GRAY),
+                    );
+                    painter.circle_filled(anchor.into(), 3.0, egui::Color32::WHITE);
+                }
+            }
+            Self::Bezier(ppos) => {
+                if bezier_idx < 3 {
+                    return;
+                }
+                if let Some(anchor) = ppos[bezier_idx].anchor {
+                    painter.line_segment(
+                        [anchor.into(), ppos[bezier_idx].resolved_pos.into()],
+                        egui::Stroke::new(1.0, egui::Color32::GRAY),
+                    );
+                    painter.circle_filled(anchor.into(), 3.0, egui::Color32::WHITE);
+                }
             }
         }
     }
 
     fn get_pos(&self, pidx: usize) -> Option<(f32, f32)> {
         match self {
-            Self::Line {
-                resolved_pos,
-                source: _,
-            }
-            | Self::Move {
-                resolved_pos,
-                source: _,
-            } => {
+            Self::Line(ppos) | Self::Move(ppos) => {
                 if pidx == 0 {
-                    Some(*resolved_pos)
+                    Some(ppos.resolved_pos)
                 } else {
                     None
                 }
             }
-            Self::Bezier {
-                resolved_pos,
-                source: _,
-            } => resolved_pos.get(pidx).map(|p| *p),
+            Self::Bezier(ppos) => ppos.get(pidx).map(|p| p.resolved_pos),
         }
     }
 }

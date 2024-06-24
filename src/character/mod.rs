@@ -139,7 +139,7 @@ impl Character {
         };
 
         for comp in &self.structure.components {
-            let resolved_pos = comp.pos.resolve(at, &resolver)?;
+            let resolved_pos = comp.pos.resolve(at, &resolver, false)?;
             let comp_tf = usvg::Transform::from_translate(resolved_pos.0, resolved_pos.1);
             match &comp.comp {
                 CharComponent::Path {
@@ -152,17 +152,17 @@ impl Character {
                     for seg in segments {
                         match seg {
                             PathSegment::Move(to) => {
-                                let resolved_to = to.resolve(&comp_tf, &resolver)?;
+                                let resolved_to = to.resolve(&comp_tf, &resolver, false)?;
                                 path_data = path_data.move_to((resolved_to.0, resolved_to.1));
                             }
                             PathSegment::Line(to) => {
-                                let resolved_to = to.resolve(&comp_tf, &resolver)?;
+                                let resolved_to = to.resolve(&comp_tf, &resolver, false)?;
                                 path_data = path_data.line_to((resolved_to.0, resolved_to.1));
                             }
                             PathSegment::Bezier(positions) => {
                                 let resolved = positions
                                     .iter()
-                                    .map(|p| p.resolve(&comp_tf, &resolver))
+                                    .map(|p| p.resolve(&comp_tf, &resolver, false))
                                     .collect::<Result<Vec<_>, _>>()?;
                                 path_data = path_data.cubic_curve_to((
                                     resolved[0].0,
@@ -238,6 +238,7 @@ impl Character {
             .resolve(
                 &usvg::Transform::identity(),
                 &PartiallyResolvedChar::from(self.resolved.as_ref().unwrap().clone()),
+                false,
             )
             .ok()
     }

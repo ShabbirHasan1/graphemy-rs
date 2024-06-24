@@ -24,13 +24,13 @@ impl PathSegment {
     ) -> Result<BoundingBox, PosResolveError> {
         match self {
             PathSegment::Line(pos) | PathSegment::Move(pos) => {
-                let resolved = pos.resolve(transform, resolver_state)?;
+                let resolved = pos.resolve(transform, resolver_state, false)?;
                 Ok(BoundingBox::from(resolved))
             }
             PathSegment::Bezier(positions) => {
                 let resolved = positions
                     .iter()
-                    .map(|p| p.resolve(transform, resolver_state))
+                    .map(|p| p.resolve(transform, resolver_state, false))
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(resolved
                     .iter()
@@ -164,7 +164,7 @@ impl CharComponentSpec {
     ) -> Result<(usvg::Transform, BoundingBox), PosResolveError> {
         let resolved_pos = self
             .pos
-            .resolve(&usvg::Transform::identity(), resolver_state)?;
+            .resolve(&usvg::Transform::identity(), resolver_state, false)?;
         let self_tf = usvg::Transform::from_translate(resolved_pos.0, resolved_pos.1);
         match &self.comp {
             CharComponent::Path {

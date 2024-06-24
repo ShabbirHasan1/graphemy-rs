@@ -58,14 +58,20 @@ impl PathDraw {
                 if response.drag_started_by(egui::PointerButton::Primary)
                     || response.drag_started_by(egui::PointerButton::Secondary)
                 {
-                    self.path
-                        .get_mut(path_len - 1)
-                        .map(|seg| if let PathSegment::Line(_) = seg {seg.to_bezier(prev_pos)});
+                    self.path.get_mut(path_len - 1).map(|seg| {
+                        if let PathSegment::Line(_) = seg {
+                            seg.to_bezier(prev_pos)
+                        }
+                    });
                     self.state = PathDrawState::ExtendBezier(pos)
                 } else if !response.is_pointer_button_down_on() {
-                    self.path
-                        .push(PathSegment::Line(CharPosition::new(position)));
-                    self.state = PathDrawState::Place
+                    if response.clicked_by(egui::PointerButton::Secondary) {
+                        self.state = PathDrawState::Done
+                    } else {
+                        self.path
+                            .push(PathSegment::Line(CharPosition::new(position)));
+                        self.state = PathDrawState::Place
+                    }
                 }
             }
             PathDrawState::ExtendBezier(node_pos) => {

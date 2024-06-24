@@ -30,21 +30,11 @@ impl Selection {
 
     pub fn from_comp(component: &ComponentPreview, idx: usize) -> Self {
         match component {
-            ComponentPreview::Reference {
-                resolved_pos,
-                source: _,
-            }
-            | ComponentPreview::Container {
-                resolved_pos,
-                source: _,
-            } => Self {
-                points: vec![SelectPos::comp(*resolved_pos, idx)],
+            ComponentPreview::Reference(ppos) | ComponentPreview::Container(ppos) => Self {
+                points: vec![SelectPos::comp(ppos.resolved_pos, idx)],
             },
-            ComponentPreview::Next {
-                resolved_pos,
-                source: _,
-            } => Self {
-                points: vec![SelectPos::next(*resolved_pos, idx)],
+            ComponentPreview::Next(ppos) => Self {
+                points: vec![SelectPos::next(ppos.resolved_pos, idx)],
             },
             ComponentPreview::Path(segs) => {
                 let points = segs
@@ -59,24 +49,14 @@ impl Selection {
 
     fn from_path_seg(seg: &PathSegPreview, cidx: usize, sidx: usize) -> Self {
         match seg {
-            PathSegPreview::Move {
-                resolved_pos,
-                source: _,
-            }
-            | PathSegPreview::Line {
-                resolved_pos,
-                source: _,
-            } => Self {
-                points: vec![SelectPos::path(*resolved_pos, cidx, sidx)],
+            PathSegPreview::Move(ppos) | PathSegPreview::Line(ppos) => Self {
+                points: vec![SelectPos::path(ppos.resolved_pos, cidx, sidx)],
             },
-            PathSegPreview::Bezier {
-                resolved_pos,
-                source: _,
-            } => Self {
+            PathSegPreview::Bezier(ppos) => Self {
                 points: vec![
-                    SelectPos::bezier(resolved_pos[0], cidx, sidx, 0),
-                    SelectPos::bezier(resolved_pos[1], cidx, sidx, 1),
-                    SelectPos::bezier(resolved_pos[2], cidx, sidx, 2),
+                    SelectPos::bezier(ppos[0].resolved_pos, cidx, sidx, 0),
+                    SelectPos::bezier(ppos[1].resolved_pos, cidx, sidx, 1),
+                    SelectPos::bezier(ppos[2].resolved_pos, cidx, sidx, 2),
                 ],
             },
         }
@@ -170,6 +150,12 @@ impl Selection {
     pub fn draw(&self, painter: &egui::Painter, color: egui::Color32) {
         for pos in &self.points {
             painter.circle_stroke(pos.pos.into(), 6.0, egui::Stroke::new(2.0, color));
+        }
+    }
+
+    pub fn draw_anchors(&self, painter: &egui::Painter, preview: &CharPreview) {
+        for pos in &self.points {
+            preview.draw_anchor(painter, &pos.reference);
         }
     }
 
