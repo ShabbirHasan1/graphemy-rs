@@ -1,5 +1,6 @@
 use crate::character::*;
 
+/// Shows the condition editing panel
 pub(super) fn show(ui: &mut egui::Ui, conditions: &mut Vec<CharCondition>, id: &str) {
     ui.horizontal(|ui| {
         if ui.button("+").clicked() {

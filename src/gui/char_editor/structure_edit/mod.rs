@@ -16,15 +16,23 @@ use selection::*;
 mod path_draw;
 use path_draw::*;
 
+/// The behavioral state of the character structure editor
 enum EditState {
+    /// Idle, allows moving to any of the other states
     Idle,
+    /// Selecting a rectangle area
     AreaSelect(egui::Pos2),
+    /// Dragging a point or selection
     Drag(DragAction),
+    /// Placing a new component
     PlaceComponent(CharComponentSpec),
+    /// Placing a new next character position
     PlaceNext(CharPosition),
+    /// Drawing a new path
     DrawPath(PathDraw),
 }
 
+/// The internal data of the structure editor
 pub(super) struct StructureEditor {
     edit_state: EditState,
     view: BoundingBox,
@@ -33,6 +41,7 @@ pub(super) struct StructureEditor {
 }
 
 impl StructureEditor {
+    /// Initializes the internal data
     pub fn new(bb: BoundingBox) -> Self {
         Self {
             edit_state: EditState::Idle,
@@ -42,10 +51,12 @@ impl StructureEditor {
         }
     }
 
+    /// Gets the snap increment, used by the details panel to adjust the adjustment speed
     pub fn snap_increment(&self) -> f32 {
         self.snap_increment
     }
 
+    /// Draws the structure editor and handles inputs
     pub(super) fn show(
         &mut self,
         ui: &mut egui::Ui,
@@ -332,12 +343,17 @@ impl StructureEditor {
     }
 }
 
+/// How to handle moving bezier nodes
 enum BezierMoveMode {
+    /// Only move the points in the selection, used when multiple points are selected
     Basic,
+    /// Move control points along the main node, the default mode
     MoveControl,
+    /// Move opposite control nodes when dragging control nodes, used when control is held
     MoveOpposite,
 }
 
+/// The internal data used by a dragging action
 #[derive(Debug)]
 pub struct DragAction {
     prev_pos: (f32, f32),

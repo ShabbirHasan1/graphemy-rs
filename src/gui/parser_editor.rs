@@ -1,10 +1,16 @@
 use crate::parsing::{self, ParseRuleType};
 
+/// The parser editor window state
 pub struct ParserEditor {
+    /// Whether the window is open
     pub open: bool,
+    /// The currently displayed rule
     display_rule: Option<(String, String, parsing::ParseRuleType)>,
+    /// The index of the selected rule
     sel_rule: Option<usize>,
+    /// The string entered in the test field
     test_str: String,
+    /// The output of the parser tester
     test_res: String,
 }
 
@@ -21,6 +27,7 @@ impl Default for ParserEditor {
 }
 
 impl ParserEditor {
+    /// Creates the parser editor window
     pub fn new() -> Self {
         Self {
             open: false,
@@ -31,12 +38,14 @@ impl ParserEditor {
         }
     }
 
+    /// Clears the data in the parser editor
     pub fn clear(&mut self) {
         self.open = false;
         self.display_rule = None;
         self.sel_rule = None;
     }
 
+    /// Selects a parser rule
     fn select(&mut self, idx: usize, parser: &parsing::CharParser) {
         if let Some((name, rule)) = parser.rules.get(idx) {
             self.display_rule = Some((name.to_string(), rule.spec.clone(), rule.rule_type.clone()));
@@ -47,6 +56,7 @@ impl ParserEditor {
         }
     }
 
+    /// Shows the rule selection side panel
     fn show_side_panel(
         &mut self,
         ui: &mut egui::Ui,
@@ -133,6 +143,7 @@ impl ParserEditor {
         schedule_delete
     }
 
+    /// Renders the parser editor window
     pub fn show(&mut self, ctx: &egui::Context, parser: &mut parsing::CharParser) {
         let mut open = self.open;
         let mut schedule_delete = None;

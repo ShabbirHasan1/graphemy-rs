@@ -9,27 +9,41 @@ use structure_edit::StructureEditor;
 use crate::character::*;
 use crate::settings::FileSettings;
 
+/// Representation of a component selection used by component panel and details panel
 #[derive(PartialEq)]
 enum SelComponent {
     Component(usize),
     Next(usize),
 }
 
+/// Data used by the character editor
 pub struct CharEditor {
+    /// The editor ID, used to generate the egui element ID
     id: i32,
+    /// The character name
     char_name: String,
+    /// The local copy of the character definition
     character: CharDefinition,
+    /// The previous name of the character, `None` for newly created characters. Used to remove the previous version when renaming characters.
     prev_name: Option<String>,
+    /// The index of the currently selected variant
     sel_variant: usize,
+    /// The currently selected component in the component panel and details panel
     sel_component: Option<SelComponent>,
+    /// The structure editor state
     structure_edit: StructureEditor,
+    /// `true` if the character has been modified (currently not properly implemented)
     modified: bool,
+    /// Flag to try saving, showing a confirmation dialog when overwriting another character
     try_save: bool,
+    /// Flag to try closing, showing a confirmation dialog when `modified`
     try_close: bool,
+    /// Flag to bring the window to the top of the stack on the next update
     to_top: bool,
 }
 
 impl CharEditor {
+    /// Opens a character from the character library if it exists
     pub fn with_char(
         name: &String,
         library: &CharLibrary,
@@ -64,6 +78,7 @@ impl CharEditor {
         })
     }
 
+    /// Creates an editor window with a new character
     pub fn new(id: i32, settings: &FileSettings) -> Self {
         let char_def = CharDefinition::new(settings);
         let initial_bb = BoundingBox::from_settings(&settings.main_direction, settings.char_size)
@@ -83,6 +98,12 @@ impl CharEditor {
         }
     }
 
+    /// Renders the character editor window. This method calls a variety of functions to show all its sections:
+    /// 
+    /// - [comp_panel::show]
+    /// - [details_panel::show]
+    /// - [variant_panel::show]
+    /// - [StructureEditor::show]
     pub fn show(
         &mut self,
         ctx: &egui::Context,
@@ -319,6 +340,8 @@ impl CharEditor {
         open && !force_close
     }
 
+    /// Saves the character to the library. Returns `false` without saving if the write would overwrite another character
+    /// unless `force` is set
     fn save(&mut self, library: &mut CharLibrary, force: bool) -> bool {
         if !force
             && library.contains_key(&self.char_name)
@@ -338,10 +361,12 @@ impl CharEditor {
         }
     }
 
+    /// Sets the `to_top` flag
     pub fn to_top(&mut self) {
         self.to_top = true;
     }
 
+    /// Returns the character name
     pub fn char_name(&self) -> &str {
         self.char_name.as_str()
     }

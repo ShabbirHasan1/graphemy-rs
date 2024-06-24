@@ -1,5 +1,6 @@
 use crate::character::CharLibrary;
 
+/// Command for opening a new character editor video created by the side bar
 #[derive(Debug)]
 pub enum OpenCharCmd {
     New,
@@ -7,7 +8,6 @@ pub enum OpenCharCmd {
     Copy(String),
     Delete(String),
 }
-
 pub struct SideBar {}
 
 impl Default for SideBar {
@@ -17,6 +17,7 @@ impl Default for SideBar {
 }
 
 impl SideBar {
+    /// Renders the character selection side bar, returning a command if applicable
     pub fn update(
         &mut self,
         char_lib: &CharLibrary,

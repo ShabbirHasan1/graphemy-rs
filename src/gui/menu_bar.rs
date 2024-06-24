@@ -4,12 +4,16 @@ use crate::save;
 
 use super::{help_window, parser_editor, settings_window, typeset_editor};
 
+/// The state of the menu bar
 pub struct MenuBar {
+    /// File picker for opening a file
     open_file_picker: Option<egui_file::FileDialog>,
+    /// File picker for saving a file
     save_file_picker: Option<egui_file::FileDialog>,
 }
 
 impl MenuBar {
+    /// Renders the top menu bar
     pub fn update(
         &mut self,
         cur_file: &mut Option<save::SaveFile>,

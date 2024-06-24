@@ -1,18 +1,28 @@
 use super::{CharPosition, CharPreview, PartiallyResolvedChar, PathSegment};
 
+/// Sub-States of the path drawing state
 enum PathDrawState {
+    /// The base state, placing new nodes
     Place,
+    /// Intermediate state entered when mouse buttons are held down to allow better handling of the immediate click position.
+    /// Egui drag handling requires some minimum offset that results in nodes not getting placed where the user intends, so drag
+    /// actions are instead handled manually using this state.
     Clicked((f32, f32)),
+    /// Manipulates the control points of a bezier segment
     ExtendBezier((f32, f32)),
+    /// Final state once a node has been placed by a right click
     Done,
 }
 
+/// The state of path drawing
 pub(super) struct PathDraw {
     state: PathDrawState,
+    /// Internal path data which is instantiated into a new path component once the operation is completed
     path: Vec<PathSegment>,
 }
 
 impl PathDraw {
+    /// Creates a new path drawing operation
     pub fn new() -> Self {
         Self {
             state: PathDrawState::Place,
@@ -20,6 +30,7 @@ impl PathDraw {
         }
     }
 
+    /// Shows and updates the drawn path
     pub fn show(
         &mut self,
         painter: &egui::Painter,
@@ -41,6 +52,7 @@ impl PathDraw {
 
         let preview = CharPreview::from_path(&mut self.path, transform, partially_resolved);
         preview.draw(painter);
+
         match self.state {
             PathDrawState::Place => {
                 let last_pos = self.path.get_mut(path_len - 1).unwrap().last_pos_mut();
@@ -67,9 +79,11 @@ impl PathDraw {
                 } else if !response.is_pointer_button_down_on() {
                     if response.clicked_by(egui::PointerButton::Secondary) {
                         self.state = PathDrawState::Done
-                    } else {
+                    } else if response.clicked_by(egui::PointerButton::Primary) {
                         self.path
                             .push(PathSegment::Line(CharPosition::new(position)));
+                        self.state = PathDrawState::Place
+                    } else {
                         self.state = PathDrawState::Place
                     }
                 }
@@ -101,6 +115,7 @@ impl PathDraw {
         }
     }
 
+    /// Returns `true` if the state of the operation is [PathDrawState::Done]
     pub fn is_done(&self) -> bool {
         match self.state {
             PathDrawState::Done => true,
@@ -108,6 +123,7 @@ impl PathDraw {
         }
     }
 
+    /// Moves all the segments of the path being drawn out to be instantiated into a new path component
     pub fn finalize(&mut self) -> Vec<PathSegment> {
         self.path.drain(..).collect()
     }

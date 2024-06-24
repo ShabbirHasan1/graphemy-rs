@@ -1,3 +1,6 @@
+use egui_commonmark::CommonMarkCache;
+
+/// The available help pages
 #[derive(Debug, PartialEq)]
 enum HelpPage {
     Intro,
@@ -9,21 +12,27 @@ enum HelpPage {
     Settings,
 }
 
+/// The state of the help window
 pub(super) struct HelpWindow {
+    /// Whether the window is open
     open: bool,
+    /// The currently selected page
     page: HelpPage,
-    cache: egui_commonmark::CommonMarkCache,
+    /// The markdown layout cache
+    cache: CommonMarkCache,
 }
 
 impl HelpWindow {
+    /// Creates the help window
     pub fn new() -> Self {
         Self {
             open: false,
             page: HelpPage::Intro,
-            cache: egui_commonmark::CommonMarkCache::default(),
+            cache: CommonMarkCache::default(),
         }
     }
 
+    /// Renders the help window
     pub fn show(&mut self, ctx: &egui::Context) {
         egui::Window::new("Help")
             .min_width(600.0)
@@ -122,6 +131,7 @@ impl HelpWindow {
             });
     }
 
+    /// Opens the window
     pub fn open(&mut self) {
         self.open = true;
     }

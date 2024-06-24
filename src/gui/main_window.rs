@@ -6,17 +6,29 @@ use super::{
 };
 use crate::save;
 
+/// The main window data, this contains all the state data used by the graphemy GUI
 pub struct MainWindow {
+    /// The currently opened file, if any
     cur_file: Option<save::SaveFile>,
+    /// The name of the current file, if it is not a new file
     cur_filename: Option<path::PathBuf>,
+    /// A file picker opened from the landing page
     file_picker: Option<egui_file::FileDialog>,
+    /// The top menu bar state
     menu_bar: menu_bar::MenuBar,
+    /// The character selection side bar state
     side_bar: side_bar::SideBar,
+    /// Any open character editors
     open_editors: Vec<char_editor::CharEditor>,
+    /// The typesetter window state
     typesetter: typeset_editor::Typesetter,
+    /// The parser editor state
     parser_editor: parser_editor::ParserEditor,
+    /// The settings window state
     settings: settings_window::SettingsWindow,
+    /// The help window state
     help: help_window::HelpWindow,
+    /// The number of editors created, used to give each a unique egui ID
     editor_counter: i32,
 }
 

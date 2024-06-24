@@ -1,11 +1,15 @@
 use super::SelComponent;
 use crate::character::*;
 
+/// A command spawned by the components panel
 pub(super) enum CompPanelCommand {
+    /// Command to select a component, with the second parameter specifying whether to merge with the pre-existing selection
     Select(SelComponent, bool),
+    /// Command to create a new component
     Create(CreateCommand),
 }
 
+/// Which type of component to create
 pub(super) enum CreateCommand {
     Reference,
     Container,
@@ -13,6 +17,7 @@ pub(super) enum CreateCommand {
     Next,
 }
 
+/// Shows the component selection panel, returning a command if an action that requires external handling was performed
 pub(super) fn show(
     ui: &mut egui::Ui,
     active_structure: &mut CharStructure,

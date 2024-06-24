@@ -1,11 +1,13 @@
 use super::cond_panel;
 use crate::{character::*, settings::FileSettings};
 
+/// A wrapping around a component within the details panel
 pub enum DetailsComponent<'a> {
     Component(&'a mut CharComponentSpec),
     Next(&'a mut CharPosition, &'a mut Vec<CharCondition>),
 }
 
+/// Shows the details panel for the given component
 pub(super) fn show(
     ui: &mut egui::Ui,
     id: i32,
@@ -99,6 +101,7 @@ pub(super) fn show(
         });
 }
 
+/// Creates position editing controls for a character position.
 fn pos_entry(
     ui: &mut egui::Ui,
     pos: &mut CharPosition,
@@ -124,6 +127,7 @@ fn pos_entry(
     );
 }
 
+/// Shows the anchor position editing panel
 fn anchor_panel(
     ui: &mut egui::Ui,
     anchor: &mut CharPositionAnchor,
@@ -192,6 +196,7 @@ fn anchor_panel(
     }
 }
 
+/// Shows the editing components for adjusting a bounding box anchor
 fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor) {
     let (mut x_ena, mut x_val) = match anchor.horizontal {
         Some(val) => (true, val),
@@ -229,6 +234,7 @@ fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor) {
     }
 }
 
+/// Creates position editing fields for all components in a path
 fn path_segments(
     ui: &mut egui::Ui,
     segments: &mut Vec<PathSegment>,

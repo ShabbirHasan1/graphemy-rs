@@ -5,15 +5,22 @@ use crate::{
 
 use resvg::{self, tiny_skia, usvg};
 
+/// The typesetter window state
 pub struct Typesetter {
+    /// Whether the window is currently open
     pub open: bool,
+    /// The text entered to typeset
     text: String,
+    /// A handle to the texture which the text is rendered to
     texture_handle: Option<egui::TextureHandle>,
+    /// Whether the output needs to be redrawn
     needs_redraw: bool,
+    /// String to display if parsing or rendering failed
     err_str: Option<String>,
 }
 
 impl Typesetter {
+    /// Creates the typesetting window
     pub fn new() -> Self {
         Typesetter {
             open: false,
@@ -24,6 +31,7 @@ impl Typesetter {
         }
     }
 
+    /// Clears the state when closing the window
     pub fn clear(&mut self) {
         self.open = false;
         self.text = "".to_string();
@@ -32,6 +40,7 @@ impl Typesetter {
         self.err_str = None;
     }
 
+    /// Renders the typesetter window
     pub fn show(
         &mut self,
         ctx: &egui::Context,

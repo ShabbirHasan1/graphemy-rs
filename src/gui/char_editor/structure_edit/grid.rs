@@ -2,6 +2,7 @@ use resvg::usvg;
 
 use crate::settings::FileSettings;
 
+/// Draws a grid in `painter` using the given `settings`
 pub(super) fn draw_grid(
     painter: &egui::Painter,
     transform: &usvg::Transform,
@@ -88,10 +89,15 @@ pub(super) fn draw_grid(
     }
 }
 
+/// Rounds a value to the given increment
 pub(super) fn round_to(increment: f32, value: f32) -> f32 {
     (value / increment).round() * increment
 }
 
+/// Calculates the closest "reasonable" subdivision (or multiple) of the `grid_size` to the `target`
+/// 
+/// The result is the `grid_size` multiplied by the lowest power of 10 divided by 1, 2, or 4 that results in a final grid size
+/// larger than the `target`.
 pub(super) fn get_grid_size(target: f32, grid_size: f32) -> f32 {
     let relative = target / grid_size;
     let log = relative.log10();
@@ -100,7 +106,7 @@ pub(super) fn get_grid_size(target: f32, grid_size: f32) -> f32 {
     let multiplier = if log_frac <= 0.30 {
         1.0
     } else if log_frac < 0.7 {
-        2.0
+        2.5
     } else {
         5.0
     };

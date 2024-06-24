@@ -3,13 +3,19 @@ use crate::{
     settings::{FileSettings, WritingDirection},
 };
 
+/// The settings window state
 pub struct SettingsWindow {
+    /// Whether the window is open
     open: bool,
+    /// The local copy of the settings
     local_state: Option<FileSettings>,
+    /// The local copy of the stroke settings
     strokes_local: Vec<(String, StrokeSettings)>,
+    /// The currently active tab
     active_tab: SettingsTab,
 }
 
+/// The available tabs in the settings window
 enum SettingsTab {
     General,
     Stroke,
@@ -32,6 +38,7 @@ impl SettingsTab {
 }
 
 impl SettingsWindow {
+    /// Creates the settings window
     pub fn new() -> Self {
         Self {
             open: false,
@@ -41,6 +48,7 @@ impl SettingsWindow {
         }
     }
 
+    /// Opens the settings window
     pub fn open(&mut self, settings: &FileSettings) {
         self.open = true;
         self.local_state = Some(settings.clone());
@@ -50,7 +58,8 @@ impl SettingsWindow {
             .map(|(name, stroke)| (name.clone(), stroke.clone()))
             .collect();
     }
-
+    
+    /// Renders the settings window
     pub fn show(&mut self, ctx: &egui::Context, settings: &mut FileSettings) {
         let mut open = self.open;
         let mut open_window = self.open;
@@ -100,11 +109,13 @@ impl SettingsWindow {
         self.open = open & open_window;
     }
 
+    /// Copies the local copy of the settings back to the main save data
     fn save(&mut self, settings: &mut FileSettings) {
         *settings = self.local_state.as_ref().unwrap().clone();
         settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
     }
 
+    /// Renders the general tab
     fn show_general(&mut self, ui: &mut egui::Ui) {
         egui::Grid::new("settings_panel")
             .num_columns(2)
@@ -143,6 +154,7 @@ impl SettingsWindow {
             });
     }
 
+    /// Renders the stroke settings tab
     fn show_stroke(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
             egui::Grid::new("settings_stroke_list")

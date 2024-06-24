@@ -5,12 +5,17 @@ use super::{
     PartiallyResolvedChar, PathSegment, SelectPos, SelectPosRef,
 };
 
+/// A character preview is a representation of the character structure for the editor and includes all resolved positions to avoid
+/// having to recompute coordinate transforms.
+/// 
+/// Each component within the preview holds mutable references to the positions of its source, allowing the modification of their positions
 #[derive(Debug)]
 pub(super) struct CharPreview<'a> {
     pub components: Vec<ComponentPreview<'a>>,
 }
 
 impl<'a> CharPreview<'a> {
+    /// Generates a preview from a [CharStructure]
     pub fn from_char(
         structure: &'a mut CharStructure,
         transform: &usvg::Transform,
@@ -28,6 +33,7 @@ impl<'a> CharPreview<'a> {
         Self { components }
     }
 
+    /// Generates a preview from a single component, used when placing components
     pub fn from_comp(
         component: &'a mut CharComponentSpec,
         transform: &usvg::Transform,
@@ -42,6 +48,7 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    /// Generates a preview from path segments, used when drawing paths
     pub fn from_path(
         path: &'a mut Vec<PathSegment>,
         transform: &usvg::Transform,
@@ -56,6 +63,7 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    /// generates a preview from a next character position, used when placing next character positions
     pub fn from_next(
         pos: &'a mut CharPosition,
         transform: &usvg::Transform,
@@ -70,12 +78,14 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    /// Draws the preview
     pub fn draw(&self, painter: &egui::Painter) {
         for comp in &self.components {
             comp.draw(painter);
         }
     }
 
+    /// Draws the anchor positions of any components which have non-origin anchors
     pub fn draw_anchor(&self, painter: &egui::Painter, reference: &SelectPosRef) {
         match reference {
             SelectPosRef::Component(idx) | SelectPosRef::Next(idx) => {
@@ -94,6 +104,7 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    /// Gets the resolved position of the component at the given index
     pub fn get_comp_pos(&self, idx: usize) -> Option<(f32, f32)> {
         match self.components.get(idx) {
             Some(ComponentPreview::Container(ppos)) | Some(ComponentPreview::Reference(ppos)) => {
@@ -103,6 +114,7 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    /// Gets a resolved position on a path
     pub fn get_path_pos(&self, cidx: usize, sidx: usize, pidx: usize) -> Option<(f32, f32)> {
         match self.components.get(cidx) {
             Some(ComponentPreview::Path(segs)) => {
@@ -112,6 +124,7 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    /// Gets the resolved next character position at the given index
     pub fn get_next_pos(&self, idx: usize) -> Option<(f32, f32)> {
         match self.components.get(idx) {
             Some(ComponentPreview::Next(ppos)) => Some(ppos.resolved_pos),
@@ -119,6 +132,8 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    /// Moves the underlying position of a point in this preview, selected by `pos`, by the given `increment`.
+    /// This is used when dragging selections.
     pub fn move_pos(
         &mut self,
         pos: &SelectPos,
@@ -205,6 +220,8 @@ impl<'a> CharPreview<'a> {
         }
     }
 
+    /// Moves the underlying position of a component in this preview selected by `pos` to the given `new_pos`.
+    /// Used when placing components.
     pub fn move_pos_to(&mut self, pos: &SelectPos, new_pos: (f32, f32)) {
         match pos.reference {
             SelectPosRef::Component(idx) => match self.components.get_mut(idx) {
@@ -244,13 +261,18 @@ impl<'a> CharPreview<'a> {
     }
 }
 
+/// Common data for positions within a preview
 #[derive(Debug)]
 pub struct PreviewPosition<'a> {
+    /// The resolved position to display in the editor
     pub resolved_pos: (f32, f32),
+    /// The underlying source data
     source: &'a mut CharPosition,
+    /// The resolved anchor position, if the anchor is something other than the character origin
     anchor: Option<(f32, f32)>,
 }
 
+/// The preview of a character component
 #[derive(Debug)]
 pub(super) enum ComponentPreview<'a> {
     Reference(PreviewPosition<'a>),
@@ -260,6 +282,7 @@ pub(super) enum ComponentPreview<'a> {
 }
 
 impl<'a> ComponentPreview<'a> {
+    /// Creates a preview from a component
     fn from_comp(
         comp: &'a mut CharComponentSpec,
         transform: &usvg::Transform,
@@ -302,6 +325,7 @@ impl<'a> ComponentPreview<'a> {
         }
     }
 
+    /// Creates a preview from a next character position
     fn from_next(
         next: &'a mut CharPosition,
         transform: &usvg::Transform,
@@ -322,6 +346,7 @@ impl<'a> ComponentPreview<'a> {
         })
     }
 
+    /// Draws the component preview
     fn draw(&self, painter: &egui::Painter) {
         match self {
             Self::Reference(ppos) => {
@@ -342,6 +367,7 @@ impl<'a> ComponentPreview<'a> {
         }
     }
 
+    /// Draws the anchors of the component preview where applicable
     pub fn draw_anchor(&self, painter: &egui::Painter) {
         match self {
             Self::Reference(ppos) | Self::Container(ppos) | Self::Next(ppos) => {
@@ -358,6 +384,7 @@ impl<'a> ComponentPreview<'a> {
     }
 }
 
+/// The preview of a path segment
 #[derive(Debug)]
 pub(super) enum PathSegPreview<'a> {
     Move(PreviewPosition<'a>),
@@ -366,6 +393,7 @@ pub(super) enum PathSegPreview<'a> {
 }
 
 impl<'a> PathSegPreview<'a> {
+    /// Creates a preview from a path segment
     fn from_seg(
         seg: &'a mut PathSegment,
         transform: &usvg::Transform,
@@ -421,6 +449,7 @@ impl<'a> PathSegPreview<'a> {
         }
     }
 
+    /// Draws the path segment preview
     fn draw(&self, painter: &egui::Painter, prev_pos: (f32, f32)) -> (f32, f32) {
         match self {
             Self::Move(ppos) => {
@@ -476,6 +505,7 @@ impl<'a> PathSegPreview<'a> {
         }
     }
 
+    /// Draws the anchors of all positions within the path segment where applicable
     fn draw_anchor(&self, painter: &egui::Painter, bezier_idx: usize) {
         match self {
             Self::Line(ppos) | Self::Move(ppos) => {
@@ -502,6 +532,7 @@ impl<'a> PathSegPreview<'a> {
         }
     }
 
+    /// Gets a resolved position within the path segment. `pidx` is the point within the segment for beziers and ignored otherwise.
     fn get_pos(&self, pidx: usize) -> Option<(f32, f32)> {
         match self {
             Self::Line(ppos) | Self::Move(ppos) => {
