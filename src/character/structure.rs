@@ -280,6 +280,7 @@ impl Default for CharDefinition {
 }
 
 impl CharDefinition {
+    /// Creates a new character definition based on the given settings
     pub fn new(settings: &FileSettings) -> Self {
         CharDefinition {
             variants: vec![CharVariant::new(settings)],

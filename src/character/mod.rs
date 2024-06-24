@@ -33,7 +33,7 @@ pub struct Character {
 }
 
 impl Character {
-    /// Creates a drawable character from a `CharStructure` and a `ParsedCharacter`.
+    /// Creates a drawable character from a `CharStructure` and a `ParsedCharacter`, choosing variants based on `context`
     pub fn realize_from(
         spec: &ParsedCharacter,
         char_lib: &CharLibrary,
@@ -124,7 +124,7 @@ impl Character {
         }
     }
 
-    /// Draws the character into an SVG node
+    /// Draws the character into an SVG node at the position given by `at`
     pub fn draw(
         &self,
         at: &usvg::Transform,

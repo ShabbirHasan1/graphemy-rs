@@ -129,6 +129,7 @@ enum ParserRuleInst {
     SubString(Vec<(String, ParsedCharacter)>),
     /// A regular expression rule which parses the text with a regular expression and maps its named groups to subcharacters.
     RegEx(CompiledRegex),
+    /// An EBNF rule (see [ebnf])
     Ebnf(EbnfSpecification),
 }
 
@@ -257,6 +258,7 @@ pub enum ParseError {
     /// Asserted when a substring rule could not be parsed by [explicit_charspec].
     #[error("could not parse explicit character structure specification: {0}")]
     CharSpec(String),
+    /// Asserted when an EBNF rule specification could not be parsed by [ebnf]
     #[error("could not parse EBNF parser specification: {0}")]
     Ebnf(#[from] EbnfParserError),
 }

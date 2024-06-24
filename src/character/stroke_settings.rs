@@ -32,6 +32,7 @@ impl StrokeSettings {
     }
 }
 
+/// Line cap options
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
 pub enum LineCap {
     Butt,
@@ -49,6 +50,7 @@ impl ToString for LineCap {
     }
 }
 
+/// Line join options
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
 pub enum LineJoin {
     Miter,

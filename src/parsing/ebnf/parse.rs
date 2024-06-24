@@ -11,6 +11,7 @@ use nom::{
 };
 use nom_unicode::complete::{space0, space1};
 
+/// Parses an EBNF specification consisting of a list of [EbnfStatement]s.
 pub(super) fn ebnf_spec(input: &str) -> IResult<&str, Vec<EbnfStatement>> {
     delimited(
         space0,
@@ -19,10 +20,12 @@ pub(super) fn ebnf_spec(input: &str) -> IResult<&str, Vec<EbnfStatement>> {
     )(input)
 }
 
+/// Parses a single [EbnfStatement]
 fn ebnf_statement(input: &str) -> IResult<&str, EbnfStatement> {
     alt((char_class_def, ebnf_rule_def))(input)
 }
 
+/// Parses a character class definition
 fn char_class_def(input: &str) -> IResult<&str, EbnfStatement> {
     map(
         tuple((
@@ -41,6 +44,7 @@ fn char_class_def(input: &str) -> IResult<&str, EbnfStatement> {
     )(input)
 }
 
+/// Parses a rule definition
 fn ebnf_rule_def(input: &str) -> IResult<&str, EbnfStatement> {
     map(
         tuple((
@@ -56,6 +60,20 @@ fn ebnf_rule_def(input: &str) -> IResult<&str, EbnfStatement> {
     )(input)
 }
 
+/// Parses an element.
+/// 
+/// Operator precedence is implemented by a hierarchy of element parsing functions, which parse different levels of the
+/// precedence order.
+/// 
+/// The order of precedence is as follows:
+/// 
+/// 1. Groups, literals, placeholders ([ebnf_element_high_precedence])
+/// 2. Repeats, lookaheads, raw string matches ([ebnf_element_mid_precedence])
+/// 3. Mappings ([ebnf_element_low_precedence])
+/// 4. Alternatives, Concatenations (this function)
+/// 
+/// Each of these functions parses the elements in the level it is listed as and any in higher levels, with priority in reverse
+/// order of this list.
 fn ebnf_element(input: &str) -> IResult<&str, EbnfElement> {
     alt((
         ebnf_concat,
@@ -72,6 +90,7 @@ fn ebnf_element(input: &str) -> IResult<&str, EbnfElement> {
     ))(input)
 }
 
+/// Parses an element. See [ebnf_element]
 fn ebnf_element_low_precedence(input: &str) -> IResult<&str, EbnfElement> {
     alt((
         ebnf_mapping,
@@ -86,6 +105,7 @@ fn ebnf_element_low_precedence(input: &str) -> IResult<&str, EbnfElement> {
     ))(input)
 }
 
+/// Parses an element. See [ebnf_element]
 fn ebnf_element_mid_precedence(input: &str) -> IResult<&str, EbnfElement> {
     alt((
         ebnf_repeat,
@@ -99,6 +119,7 @@ fn ebnf_element_mid_precedence(input: &str) -> IResult<&str, EbnfElement> {
     ))(input)
 }
 
+/// Parses an element. See [ebnf_element]
 fn ebnf_element_high_precedence(input: &str) -> IResult<&str, EbnfElement> {
     alt((
         ebnf_group,
@@ -109,6 +130,7 @@ fn ebnf_element_high_precedence(input: &str) -> IResult<&str, EbnfElement> {
     ))(input)
 }
 
+/// Parses a mapping of the format `element -> mapping_name`
 fn ebnf_mapping(input: &str) -> IResult<&str, EbnfElement> {
     map(
         tuple((
@@ -122,6 +144,7 @@ fn ebnf_mapping(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+/// Parses a concatenation consisting of a whitespace-separated list of elements
 fn ebnf_concat(input: &str) -> IResult<&str, EbnfElement> {
     map(
         tuple((
@@ -136,6 +159,7 @@ fn ebnf_concat(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+/// Parses a `|`- separated list of alternatives
 fn ebnf_alternative(input: &str) -> IResult<&str, EbnfElement> {
     map(
         tuple((
@@ -153,6 +177,7 @@ fn ebnf_alternative(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+/// Parses a repetition specified as an element followed by [ebnf_repeat_spec]
 fn ebnf_repeat(input: &str) -> IResult<&str, EbnfElement> {
     map(
         tuple((ebnf_element_high_precedence, ebnf_repeat_spec)),
@@ -160,6 +185,7 @@ fn ebnf_repeat(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+/// Parses a repetition specification, `*`, `+`, `?`, or `{m,n}`
 fn ebnf_repeat_spec(input: &str) -> IResult<&str, RepeatType> {
     alt((
         map(tag("*"), |_| RepeatType::Any),
@@ -186,6 +212,7 @@ fn ebnf_repeat_spec(input: &str) -> IResult<&str, RepeatType> {
     ))(input)
 }
 
+/// Parses a lookahead, specified as `>>element`
 fn ebnf_lookahead(input: &str) -> IResult<&str, EbnfElement> {
     map(
         tuple((tag(">>"), ebnf_element_high_precedence)),
@@ -193,6 +220,7 @@ fn ebnf_lookahead(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+/// Parses a raw string match, specified as `#element`
 fn ebnf_recognize(input: &str) -> IResult<&str, EbnfElement> {
     map(
         tuple((tag("#"), ebnf_element_high_precedence)),
@@ -200,6 +228,7 @@ fn ebnf_recognize(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+/// Parses a group delimited by parentheses
 fn ebnf_group(input: &str) -> IResult<&str, EbnfElement> {
     map(
         delimited(pair(tag("("), space0), ebnf_element, pair(space0, tag(")"))),
@@ -207,18 +236,22 @@ fn ebnf_group(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+/// Parses a placeholder name
 fn placeholder(input: &str) -> IResult<&str, String> {
     map(many1(none_of("\n\t\" :;-+*#|(){}=<>?")), |s| {
         s.into_iter().collect()
     })(input)
 }
 
+/// Parses a string literal
 fn literal(input: &str) -> IResult<&str, Vec<char>> {
     delimited(tag("\""), many1(alt((escaped, none_of("\"")))), tag("\""))(input)
 }
 
+/// Parses escape characters in strings, currently supporting `\\`, `\"` `\n`, `\t`
 fn escaped(input: &str) -> IResult<&str, char> {
     alt((
+        map(tag("\\\\"), |_| '\\'),
         map(tag("\\\""), |_| '\"'),
         map(tag("\\n"), |_| '\n'),
         map(tag("\\t"), |_| '\t'),

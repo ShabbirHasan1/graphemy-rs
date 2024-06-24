@@ -7,14 +7,19 @@ use super::{ParsedCharacter, ParsedCharacterSlot};
 
 mod parse;
 
+/// An EBNF parser rule specification
 #[derive(Debug, PartialEq)]
 pub struct EbnfSpecification {
+    /// The character classes within this specification
     classes: HashMap<String, Vec<String>>,
+    /// The matching rules within this specification
     rules: HashMap<String, EbnfElement>,
+    /// Since hashmaps aren't ordered, the specification order of the rules is listed here to use as rule priority
     rule_priority: Vec<String>,
 }
 
 impl EbnfSpecification {
+    /// Parses a character from the given `input` if possible
     pub fn parse(&self, input: &str) -> Option<(ParsedCharacter, usize)> {
         let input_len = input.len();
         self.rule_priority
@@ -22,13 +27,13 @@ impl EbnfSpecification {
             .filter_map(|rule_name| {
                 let rule = self.rules.get(rule_name).unwrap();
                 let (rest, result) = rule.parse(input, self).ok()?;
-                println!("{result:?}\n -> {:?}", result.clone().simplify());
                 let chars_parsed = input_len - rest.len();
                 Some((result.simplify().resolve(rule_name.clone()), chars_parsed))
             })
             .next()
     }
 
+    /// Checks the validity of the rules in the specification (NYI)
     pub fn check(&self) -> Result<(), EbnfParserError> {
         Ok(())
     }
@@ -72,28 +77,41 @@ impl TryFrom<&str> for EbnfSpecification {
     }
 }
 
+/// EBNF statements may be either character class declarations or a rule declaration
 #[derive(Debug, PartialEq)]
 enum EbnfStatement {
+    /// A character class
     CharacterClass {
         name: String,
         characters: Vec<String>,
     },
+    /// A matching rule
     Rule {
         name: String,
         rule: EbnfElement,
     },
 }
 
+/// Internal representation of EBNF parsing results. To use the results, they should be [EbnfParseResult::simplify]ed before calling [EbnfParseResult::resolve].
 #[derive(Debug, Clone)]
 enum EbnfParseResult {
+    /// An empty node, indicating a literal match or lookahead match, or after simplification an empty list
     Empty,
+    /// A leaf node, indicating a character class match or a raw string match
     Leaf(String),
+    /// A list node, the result of a repetition or a concatenation
     List(Vec<EbnfParseResult>),
+    /// A named node, indicating the result of matching a rule placeholder
     Named(Box<EbnfParseResult>, String),
+    /// The result of a mapping match
     Mapping(Box<EbnfParseResult>, String),
 }
 
 impl EbnfParseResult {
+    /// Simplifies the parse result tree, flattening [EbnfParseResult::List] elements, removing [EbnfParseResult::Empty] elements.
+    /// If a list contains both regular elements and [EbnfParseResult::Mapping]s, all non-mapping elements are removed.
+    /// 
+    /// Elements other than lists are passed along without modification.
     fn simplify(self) -> Self {
         match self {
             Self::Empty | Self::Leaf(_) | Self::Mapping(_, _) | Self::Named(_, _) => self,
@@ -127,12 +145,17 @@ impl EbnfParseResult {
                         .collect();
                     Self::List(final_vec)
                 } else {
-                    Self::List(flattened)
+                    if flattened.is_empty() {
+                        Self::Empty
+                    } else {
+                        Self::List(flattened)
+                    }
                 }
             }
         }
     }
 
+    /// Resolves the parse result to a [ParsedCharacter]. For predictable results, the parse result should be simplified first.
     fn resolve(self, char_name: String) -> ParsedCharacter {
         match self {
             Self::Empty | Self::Leaf(_) | Self::Named(_, _) => char_name.into(),
@@ -165,6 +188,7 @@ impl EbnfParseResult {
         }
     }
 
+    /// Resolves a single element to a sub-character slot.
     fn resolve_slot(self) -> Vec<ParsedCharacter> {
         match self {
             Self::Empty => vec![],
@@ -176,27 +200,42 @@ impl EbnfParseResult {
     }
 }
 
+/// Internal representation of EBNF parsing rules
 #[derive(Debug, PartialEq)]
 enum EbnfElement {
+    /// A mapping, specified as `element -> mapping_name`. Results in an assignment to a sub-character slot.
     Mapping(Box<EbnfElement>, String),
+    /// A placeholder, matching either to another rule or a character class
     Placeholder(String),
+    /// A string literal match, specified as `"literal"`
     Literal(String),
+    /// A concatenation of multiple matching elements, specified as `elem1 elem2 elem 3`
     Concat(Vec<EbnfElement>),
+    /// A grouping of rules, specified as `(elements)`
     Group(Box<EbnfElement>),
+    /// A match of one of a list of elements, specified as `elem1 | elem2 | elem3`
     Alternative(Vec<EbnfElement>),
+    /// A repetition, specified as `elem*`, `elem+`, `elem?`, or `elem{m,n}` depending on the desired [RepeatType]
     Repeat(Box<EbnfElement>, RepeatType),
+    /// A lookahead, matching if its contents are found in the string but not consuming any characters
     Lookahead(Box<EbnfElement>),
+    /// A raw string match, returning the string matched by its contents
     Recognize(Box<EbnfElement>),
 }
 
+/// Types of [EbnfElement::Repeat] elements
 #[derive(Debug, PartialEq)]
 enum RepeatType {
+    /// 0 or more repetitions (`*`)
     Any,
+    /// 1 or more repetitions (`+`)
     AtLeastOne,
+    /// Repetitions in the given (inclusive) range. (`{m,n}`, `?` shorthand for `{0,1}`)
     Between(usize, usize),
 }
 
 impl EbnfElement {
+    /// Tries to parse one match of the element on `input`, resolving placeholders using `spec`.
     fn parse<'a>(
         &'a self,
         input: &'a str,

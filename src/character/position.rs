@@ -24,6 +24,7 @@ impl BoundingBoxAnchor {
         (base_x + x, base_y + y)
     }
 
+    /// Creates a new bounding box anchor anchoring to the left side of the bounding box
     pub fn left() -> BoundingBoxAnchor {
         BoundingBoxAnchor {
             horizontal: Some(0.0),
@@ -31,6 +32,7 @@ impl BoundingBoxAnchor {
         }
     }
 
+    /// Creates a new bounding box anchor anchoring to the right side of the bounding box
     pub fn right() -> BoundingBoxAnchor {
         BoundingBoxAnchor {
             horizontal: Some(1.0),
@@ -38,6 +40,7 @@ impl BoundingBoxAnchor {
         }
     }
 
+    /// Creates a new bounding box anchor anchoring to the top of the bounding box
     pub fn top() -> BoundingBoxAnchor {
         BoundingBoxAnchor {
             horizontal: None,
@@ -45,6 +48,7 @@ impl BoundingBoxAnchor {
         }
     }
 
+    /// Creates a new bounding box anchor anchoring to the bottom of the bounding box
     pub fn bottom() -> BoundingBoxAnchor {
         BoundingBoxAnchor {
             horizontal: None,
@@ -52,6 +56,7 @@ impl BoundingBoxAnchor {
         }
     }
 
+    /// Creates a new bounding box anchor anchoring to the origin of the bounding box
     pub fn origin() -> BoundingBoxAnchor {
         BoundingBoxAnchor {
             horizontal: None,
@@ -77,6 +82,7 @@ pub enum CharPositionAnchor {
 }
 
 impl CharPositionAnchor {
+    /// Returns `true` if the anchor is an `Origin` anchor
     pub fn is_origin(&self) -> bool {
         match self {
             Self::Origin => true,
@@ -126,7 +132,8 @@ impl CharPosition {
         }
     }
 
-    /// Tries to resolve the position
+    /// Tries to resolve the position with the given base transform and resolver state. If `anchor` is `true`, the position of
+    /// the anchor is resolved instead.
     pub fn resolve(
         &self,
         transform: &usvg::Transform,

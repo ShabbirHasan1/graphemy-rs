@@ -132,7 +132,7 @@ impl CharComponentSpec {
         Self::new(tag, CharComponent::Reference)
     }
 
-    /// Returns `true` for [CharComponent::Reference] and [CharComponent::Reference], and `false` for [CharComponent::Path].
+    /// Returns `true` for [CharComponent::Reference] and [CharComponent::Reference], and `false` for other components.
     pub fn has_inner(&self) -> bool {
         match self.comp {
             CharComponent::Path {
@@ -145,6 +145,7 @@ impl CharComponentSpec {
         }
     }
 
+    /// Returns `true` for [CharComponent::Path]. Currently this is the invers of [Self::has_inner], however this may change in the future.
     pub fn is_path(&self) -> bool {
         match self.comp {
             CharComponent::Path {
