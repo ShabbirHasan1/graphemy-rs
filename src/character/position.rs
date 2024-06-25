@@ -1,4 +1,5 @@
 use super::*;
+use glam::f32::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -12,7 +13,7 @@ pub struct BoundingBoxAnchor {
 
 impl BoundingBoxAnchor {
     /// Resolves a position with the given bounding box anchor and adds the given coordinates to it
-    pub fn pos(&self, bb: &BoundingBox, x: f32, y: f32) -> (f32, f32) {
+    pub fn pos(&self, bb: &BoundingBox, offset: Vec2) -> Vec2 {
         let base_x = match self.horizontal {
             Some(t) => bb.left + t * (bb.right - bb.left),
             None => 0.0,
@@ -21,7 +22,7 @@ impl BoundingBoxAnchor {
             Some(t) => bb.top + t * (bb.bottom - bb.top),
             None => 0.0,
         };
-        (base_x + x, base_y + y)
+        Vec2::from((base_x, base_y)) + offset
     }
 
     /// Creates a new bounding box anchor anchoring to the left side of the bounding box
@@ -94,8 +95,7 @@ impl CharPositionAnchor {
 /// A character position consisting of an anchor and an offset from that anchor
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharPosition {
-    pub x: f32,
-    pub y: f32,
+    pub offset: Vec2,
     pub anchor: CharPositionAnchor,
 }
 
@@ -124,10 +124,9 @@ impl From<Vec<BoundingBoxResolveError>> for PosResolveError {
 
 impl CharPosition {
     /// Creates a character position with the given offset anchored to the character origin
-    pub fn new(pos: (f32, f32)) -> Self {
+    pub fn new(pos: Vec2) -> Self {
         CharPosition {
-            x: pos.0,
-            y: pos.1,
+            offset: pos,
             anchor: CharPositionAnchor::Origin,
         }
     }
@@ -136,34 +135,25 @@ impl CharPosition {
     /// the anchor is resolved instead.
     pub fn resolve(
         &self,
-        transform: &usvg::Transform,
+        transform: &Affine2,
         resolver_state: &PartiallyResolvedChar,
         anchor: bool,
-    ) -> Result<(f32, f32), PosResolveError> {
-        let (x, y) = if anchor { (0.0, 0.0) } else { (self.x, self.y) };
+    ) -> Result<Vec2, PosResolveError> {
+        let base = if anchor {
+            (0.0, 0.0).into()
+        } else {
+            self.offset
+        };
         match &self.anchor {
-            CharPositionAnchor::Origin => {
-                let mut point = usvg::tiny_skia_path::Point::from_xy(x, y);
-                transform.map_point(&mut point);
-                Ok((point.x, point.y))
-            }
+            CharPositionAnchor::Origin => Ok(transform.transform_point2(base)),
             CharPositionAnchor::Sibling { tag, anchor } => {
                 if let Some((sib_tf, sib_bb)) = resolver_state.components.get(tag) {
-                    let local_tf = transform.pre_concat(sib_tf.clone());
+                    let local_tf = *sib_tf * *transform;
                     match anchor.as_ref() {
-                        CharPositionAnchor::Origin => {
-                            let mut point = usvg::tiny_skia_path::Point::from_xy(x, y);
-                            local_tf.map_point(&mut point);
-                            Ok((point.x, point.y))
-                        }
+                        CharPositionAnchor::Origin => Ok(local_tf.transform_point2(base)),
                         CharPositionAnchor::BoundingBox(anchor) => {
-                            let anchored_pos = anchor.pos(sib_bb, x, y);
-                            let mut point = usvg::tiny_skia_path::Point::from_xy(
-                                anchored_pos.0,
-                                anchored_pos.1,
-                            );
-                            local_tf.map_point(&mut point);
-                            Ok((point.x, point.y))
+                            let anchored_pos = anchor.pos(sib_bb, base);
+                            Ok(local_tf.transform_point2(anchored_pos))
                         }
                         CharPositionAnchor::Sibling { tag: _, anchor: _ } => Err(
                             PosResolveError::InvalidSpec("sibling of sibling position".to_string()),
@@ -175,11 +165,8 @@ impl CharPosition {
             }
             CharPositionAnchor::BoundingBox(anchor) => {
                 if let Some(par_bb) = resolver_state.bb.as_ref() {
-                    let anchored_pos = anchor.pos(par_bb, x, y);
-                    let mut point =
-                        usvg::tiny_skia_path::Point::from_xy(anchored_pos.0, anchored_pos.1);
-                    transform.map_point(&mut point);
-                    Ok((point.x, point.y))
+                    let anchored_pos = anchor.pos(par_bb, base);
+                    Ok(transform.transform_point2(anchored_pos))
                 } else {
                     Err(PosResolveError::NeedsParent)
                 }

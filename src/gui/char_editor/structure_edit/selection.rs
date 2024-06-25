@@ -1,9 +1,10 @@
 use crate::gui::char_editor::SelComponent;
+use glam::f32::Vec2;
 
-use super::{BezierMoveMode, CharPreview, ComponentPreview, PathSegPreview};
+use super::{BezierMoveMode, CharPreview, ComponentPreview, GlamToEgui, PathSegPreview};
 
 /// Representation of a selection
-/// 
+///
 /// All selection methods work with resolved screen positions unless otherwise noted
 #[derive(Debug, Clone)]
 pub(super) struct Selection {
@@ -91,46 +92,36 @@ impl Selection {
     }
 
     /// Discards all points in the selection except the one nearest to `target_pos`
-    pub fn keep_nearest(&mut self, target_pos: (f32, f32)) {
+    pub fn keep_nearest(&mut self, target_pos: Vec2) {
         self.sort_nearest(target_pos);
         self.points.truncate(1);
     }
 
     /// Sorts the selection by distance to `target_pos`
-    pub fn sort_nearest(&mut self, target_pos: (f32, f32)) {
-        self.points.sort_by(
-            |SelectPos {
-                 pos: a,
-                 reference: _,
-             },
-             SelectPos {
-                 pos: b,
-                 reference: _,
-             }| {
-                egui::pos2(a.0, a.1)
-                    .distance(target_pos.into())
-                    .partial_cmp(&egui::pos2(b.0, b.1).distance(target_pos.into()))
-                    .unwrap_or(std::cmp::Ordering::Greater)
-            },
-        )
+    pub fn sort_nearest(&mut self, target_pos: Vec2) {
+        self.points.sort_by(|a, b| {
+            a.pos
+                .distance(target_pos)
+                .partial_cmp(&b.pos.distance(target_pos))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
     }
 
     /// Discards all points in the selection further than `distance` from `target_pos`
-    pub fn filter_near(&mut self, target_pos: (f32, f32), distance: f32) {
-        self.points.retain(|SelectPos { pos, reference: _ }| {
-            egui::pos2(pos.0, pos.1).distance(target_pos.into()) < distance
-        })
+    pub fn filter_near(&mut self, target_pos: Vec2, distance: f32) {
+        self.points
+            .retain(|SelectPos { pos, reference: _ }| pos.distance(target_pos) < distance)
     }
 
     /// Discards all points outside the rectangle
     pub fn filter_within(&mut self, xmin: f32, ymin: f32, xmax: f32, ymax: f32) {
         self.points.retain(|SelectPos { pos, reference: _ }| {
-            pos.0 >= xmin && pos.0 <= xmax && pos.1 >= ymin && pos.1 <= ymax
+            pos.x >= xmin && pos.x <= xmax && pos.y >= ymin && pos.y <= ymax
         })
     }
 
     /// Filters the points in the selection according to the specified mode:
-    /// 
+    ///
     /// - If `prefer_control == true`, discard base nodes if there are any control nodes in the selection
     /// - If `prefer_control == false`, discard control nodes if there are any base nodes or non-bezier points in the selection
     pub fn filter_bezier(&mut self, prefer_control: bool) {
@@ -170,7 +161,7 @@ impl Selection {
     /// Draws the selection (circles at every point) in the given `color`
     pub fn draw(&self, painter: &egui::Painter, color: egui::Color32) {
         for pos in &self.points {
-            painter.circle_stroke(pos.pos.into(), 6.0, egui::Stroke::new(2.0, color));
+            painter.circle_stroke(pos.pos.to_egui(), 6.0, egui::Stroke::new(2.0, color));
         }
     }
 
@@ -200,7 +191,7 @@ impl Selection {
     pub fn move_by(
         &mut self,
         preview: &mut CharPreview,
-        amount: (f32, f32),
+        amount: Vec2,
         bezier_move: &BezierMoveMode,
     ) {
         for pos in &self.points {
@@ -209,7 +200,7 @@ impl Selection {
     }
 
     /// Moves all points in the selection to the given position in the character coordinate space.
-    pub fn move_to(&mut self, preview: &mut CharPreview, new_pos: (f32, f32)) {
+    pub fn move_to(&mut self, preview: &mut CharPreview, new_pos: Vec2) {
         for pos in &self.points {
             preview.move_pos_to(&pos, new_pos)
         }
@@ -230,7 +221,7 @@ impl Selection {
 #[derive(Debug, Clone)]
 pub struct SelectPos {
     /// The resolved screen space position
-    pub(super) pos: (f32, f32),
+    pub(super) pos: Vec2,
     /// Index reference to the selected points
     pub(super) reference: SelectPosRef,
 }
@@ -243,7 +234,7 @@ impl PartialEq for SelectPos {
 
 impl SelectPos {
     /// Creates a selection position referring to a component
-    pub fn comp(pos: (f32, f32), idx: usize) -> Self {
+    pub fn comp(pos: Vec2, idx: usize) -> Self {
         Self {
             pos,
             reference: SelectPosRef::Component(idx),
@@ -251,7 +242,7 @@ impl SelectPos {
     }
 
     /// Creates a selection position referring to a path node
-    pub fn path(pos: (f32, f32), cidx: usize, sidx: usize) -> Self {
+    pub fn path(pos: Vec2, cidx: usize, sidx: usize) -> Self {
         Self {
             pos,
             reference: SelectPosRef::Path {
@@ -262,7 +253,7 @@ impl SelectPos {
     }
 
     /// Creates a selection position referring to a bezier node
-    pub fn bezier(pos: (f32, f32), cidx: usize, sidx: usize, pidx: usize) -> Self {
+    pub fn bezier(pos: Vec2, cidx: usize, sidx: usize, pidx: usize) -> Self {
         Self {
             pos,
             reference: SelectPosRef::Bezier {
@@ -274,7 +265,7 @@ impl SelectPos {
     }
 
     /// Creates a selection position referring to a next character position
-    pub fn next(pos: (f32, f32), idx: usize) -> Self {
+    pub fn next(pos: Vec2, idx: usize) -> Self {
         Self {
             pos,
             reference: SelectPosRef::Next(idx),
@@ -305,10 +296,7 @@ pub enum SelectPosRef {
     /// A selected component
     Component(usize),
     /// A selected path node
-    Path {
-        comp: usize,
-        seg: usize,
-    },
+    Path { comp: usize, seg: usize },
     /// A selected bezier node
     Bezier {
         comp: usize,

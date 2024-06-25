@@ -1,4 +1,4 @@
-use resvg::usvg;
+use glam::f32::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use thiserror::Error;
@@ -26,8 +26,7 @@ impl Default for CharStructure {
             components: Vec::new(),
             next: vec![(
                 CharPosition {
-                    x: 0.0,
-                    y: 0.0,
+                    offset: Vec2::ZERO,
                     anchor: CharPositionAnchor::BoundingBox(BoundingBoxAnchor::right()),
                 },
                 vec![],
@@ -64,8 +63,7 @@ impl CharStructure {
             components: Vec::new(),
             next: vec![(
                 CharPosition {
-                    x: 0.0,
-                    y: 0.0,
+                    offset: Vec2::ZERO,
                     anchor: CharPositionAnchor::BoundingBox(settings.main_direction.to_bb_anchor()),
                 },
                 vec![],
@@ -181,7 +179,7 @@ pub struct PartiallyResolvedChar {
     /// The character bounding box, if it has been calculated
     pub bb: Option<BoundingBox>,
     /// Bounding boxes of the components which have already been resolved
-    pub components: HashMap<String, (usvg::Transform, BoundingBox)>,
+    pub components: HashMap<String, (Affine2, BoundingBox)>,
 }
 
 impl Default for PartiallyResolvedChar {
@@ -208,7 +206,7 @@ pub struct ResolvedChar {
     /// The character's bounding box, cached for convenience
     pub bb: BoundingBox,
     /// The component bounding boxes
-    pub components: HashMap<String, (usvg::Transform, BoundingBox)>,
+    pub components: HashMap<String, (Affine2, BoundingBox)>,
 }
 
 impl From<PartiallyResolvedChar> for ResolvedChar {

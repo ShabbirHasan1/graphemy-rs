@@ -1,7 +1,7 @@
 use crate::character::{self, BoundingBoxResolveError, CharContext};
 use crate::parsing::ParsedCharacter;
 use crate::settings::FileSettings;
-use resvg::usvg;
+use glam::f32::Affine2;
 use thiserror::Error;
 
 /// Errors in the typesetting engine
@@ -20,11 +20,11 @@ pub fn typeset(
     pchars: &Vec<ParsedCharacter>,
     library: &character::CharLibrary,
     container_context: &CharContext,
-) -> Result<Vec<(character::Character, usvg::Transform)>, LayoutError> {
+) -> Result<Vec<(character::Character, Affine2)>, LayoutError> {
     let mut context = container_context.clone();
     context.container_size = pchars.len() as u32;
 
-    let mut tf = usvg::Transform::identity();
+    let mut tf = Affine2::IDENTITY;
     pchars
         .iter()
         .map(|p| {
@@ -33,7 +33,7 @@ pub fn typeset(
                 .ok_or(LayoutError::NoCharVariant)?;
             char.get_bb().map_err(|e| e.first().unwrap().clone())?;
             let next = char.next(&context).ok_or_else(|| LayoutError::NoCharNext)?;
-            tf = tf.post_translate(next.0, next.1);
+            tf = tf * Affine2::from_translation(next);
             context.incr_pos();
             Ok((char, char_tf))
         })
@@ -42,7 +42,7 @@ pub fn typeset(
 
 /// Generates SVG data from a typeset character data produced by [typeset].
 pub fn render(
-    input: Vec<(character::Character, usvg::Transform)>,
+    input: Vec<(character::Character, Affine2)>,
     size: f32,
     settings: &FileSettings,
 ) -> Result<svg::Document, Vec<character::BoundingBoxResolveError>> {

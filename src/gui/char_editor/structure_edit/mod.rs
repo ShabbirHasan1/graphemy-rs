@@ -1,6 +1,7 @@
+use glam::f32::{Affine2, Vec2};
+
 use crate::character::*;
 use crate::settings::FileSettings;
-use resvg::usvg;
 
 use super::{
     comp_panel::{CompPanelCommand, CreateCommand},
@@ -21,7 +22,7 @@ enum EditState {
     /// Idle, allows moving to any of the other states
     Idle,
     /// Selecting a rectangle area
-    AreaSelect(egui::Pos2),
+    AreaSelect(Vec2),
     /// Dragging a point or selection
     Drag(DragAction),
     /// Placing a new component
@@ -100,30 +101,34 @@ impl StructureEditor {
         let clip_rect = painter.clip_rect();
         let scale = (clip_rect.size().x / size.0).min(clip_rect.size().y / size.1);
         self.snap_increment = get_grid_size(10.0 / scale, settings.grid_size);
-        let xcenter = (clip_rect.size().x - scale * size.0) * 0.5;
-        let ycenter = (clip_rect.size().y - scale * size.1) * 0.5;
-        let offset = (
+        let xcenter = (clip_rect.size().x - (scale * size.0)) * 0.5;
+        let ycenter = (clip_rect.size().y - (scale * size.1)) * 0.5;
+        let offset = Vec2::from((
             clip_rect.min.x - scale * self.view.left,
             clip_rect.min.y - scale * self.view.top,
-        );
+        ));
 
-        let transform = usvg::Transform::from_translate(offset.0, offset.1)
-            .post_translate(xcenter, ycenter)
-            .pre_scale(scale, scale);
-        let tf_inv = transform.invert().unwrap();
+        let transform = Affine2::from_translation(offset)
+            * Affine2::from_translation((xcenter, ycenter).into())
+            * Affine2::from_scale((scale, scale).into());
+        let tf_inv = transform.inverse();
 
         draw_grid(&painter, &transform, settings);
 
-        let mut bbox_min = usvg::tiny_skia_path::Point::from((
-            as_partially_resolved.bb.as_ref().unwrap().left,
-            as_partially_resolved.bb.as_ref().unwrap().top,
-        ));
-        let mut bbox_max = usvg::tiny_skia_path::Point::from((
-            as_partially_resolved.bb.as_ref().unwrap().right,
-            as_partially_resolved.bb.as_ref().unwrap().bottom,
-        ));
-        transform.map_point(&mut bbox_min);
-        transform.map_point(&mut bbox_max);
+        let bbox_min = transform.transform_point2(
+            (
+                as_partially_resolved.bb.as_ref().unwrap().left,
+                as_partially_resolved.bb.as_ref().unwrap().top,
+            )
+                .into(),
+        );
+        let bbox_max = transform.transform_point2(
+            (
+                as_partially_resolved.bb.as_ref().unwrap().right,
+                as_partially_resolved.bb.as_ref().unwrap().bottom,
+            )
+                .into(),
+        );
         painter.rect_stroke(
             egui::Rect {
                 min: (bbox_min.x, bbox_min.y).into(),
@@ -134,11 +139,9 @@ impl StructureEditor {
         );
 
         let snapped_hover_pos = response.hover_pos().map(|pos| {
-            let mut point = usvg::tiny_skia_path::Point::from((pos.x, pos.y));
-            tf_inv.map_point(&mut point);
-            (
-                round_to(self.snap_increment, point.x),
-                round_to(self.snap_increment, point.y),
+            round_vec_to(
+                self.snap_increment,
+                tf_inv.transform_point2((pos.x, pos.y).into()),
             )
         });
 
@@ -167,7 +170,7 @@ impl StructureEditor {
                                 ));
                         }
                         CreateCommand::Next => {
-                            self.edit_state = EditState::PlaceNext(CharPosition::new((0.0, 0.0)));
+                            self.edit_state = EditState::PlaceNext(CharPosition::new(Vec2::ZERO));
                         }
                         CreateCommand::Path => {
                             self.edit_state = EditState::DrawPath(PathDraw::new())
@@ -200,19 +203,19 @@ impl StructureEditor {
 
                 let screen_pos = response.hover_pos().unwrap_or_default();
                 let logical_pos = snapped_hover_pos.unwrap_or_default();
-                selectable_positions.filter_near((screen_pos.x, screen_pos.y), 5.0);
+                selectable_positions.filter_near(screen_pos.to_glam(), 5.0);
                 let add_when_selected = selectable_positions.clone();
                 selectable_positions.filter_bezier(
                     ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::COMMAND)),
                 );
-                selectable_positions.keep_nearest((screen_pos.x, screen_pos.y));
+                selectable_positions.keep_nearest(screen_pos.to_glam());
                 selectable_positions.draw(&painter, egui::Color32::LIGHT_BLUE);
 
                 if selectable_positions.size() == 0
                     && response.is_pointer_button_down_on()
                     && ui.input(|i| i.pointer.primary_down())
                 {
-                    self.edit_state = EditState::AreaSelect(screen_pos.into())
+                    self.edit_state = EditState::AreaSelect(screen_pos.to_glam())
                 } else if selectable_positions.size() > 0
                     && response.is_pointer_button_down_on()
                     && ui.input(|i| i.pointer.primary_down())
@@ -266,7 +269,7 @@ impl StructureEditor {
                 selection.update(&preview);
                 selection.draw(&painter, egui::Color32::WHITE);
                 if let Some(new_pos) = snapped_hover_pos {
-                    let drag_amt = egui::Pos2::from(new_pos) - egui::Pos2::from(*prev_pos);
+                    let drag_amt = new_pos - *prev_pos;
                     let bezier_mode = if selection.size() > 1 {
                         BezierMoveMode::Basic
                     } else if ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::COMMAND))
@@ -275,7 +278,7 @@ impl StructureEditor {
                     } else {
                         BezierMoveMode::MoveControl
                     };
-                    selection.move_by(&mut preview, (drag_amt.x, drag_amt.y), &bezier_mode);
+                    selection.move_by(&mut preview, drag_amt, &bezier_mode);
                     *prev_pos = new_pos;
                 }
                 if !response.is_pointer_button_down_on() {
@@ -356,6 +359,32 @@ enum BezierMoveMode {
 /// The internal data used by a dragging action
 #[derive(Debug)]
 pub struct DragAction {
-    prev_pos: (f32, f32),
+    prev_pos: Vec2,
     selection: Selection,
+}
+
+pub(super) trait GlamToEgui {
+    fn to_egui(&self) -> egui::Pos2;
+}
+
+impl GlamToEgui for Vec2 {
+    fn to_egui(&self) -> egui::Pos2 {
+        egui::pos2(self.x, self.y)
+    }
+}
+
+pub(super) trait EguiToGlam {
+    fn to_glam(&self) -> Vec2;
+}
+
+impl EguiToGlam for egui::Pos2 {
+    fn to_glam(&self) -> Vec2 {
+        Vec2::new(self.x, self.y)
+    }
+}
+
+impl EguiToGlam for egui::Vec2 {
+    fn to_glam(&self) -> Vec2 {
+        Vec2::new(self.x, self.y)
+    }
 }

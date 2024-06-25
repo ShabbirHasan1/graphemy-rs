@@ -86,10 +86,7 @@ enum EbnfStatement {
         characters: Vec<String>,
     },
     /// A matching rule
-    Rule {
-        name: String,
-        rule: EbnfElement,
-    },
+    Rule { name: String, rule: EbnfElement },
 }
 
 /// Internal representation of EBNF parsing results. To use the results, they should be [EbnfParseResult::simplify]ed before calling [EbnfParseResult::resolve].
@@ -110,7 +107,7 @@ enum EbnfParseResult {
 impl EbnfParseResult {
     /// Simplifies the parse result tree, flattening [EbnfParseResult::List] elements, removing [EbnfParseResult::Empty] elements.
     /// If a list contains both regular elements and [EbnfParseResult::Mapping]s, all non-mapping elements are removed.
-    /// 
+    ///
     /// Elements other than lists are passed along without modification.
     fn simplify(self) -> Self {
         match self {

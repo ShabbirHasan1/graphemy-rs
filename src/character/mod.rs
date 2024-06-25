@@ -17,7 +17,7 @@ use crate::settings::FileSettings;
 use crate::text_layout::LayoutError;
 use crate::{parsing::*, text_layout};
 
-use resvg::usvg;
+use glam::f32::{Affine2, Vec2};
 use std::collections::HashMap;
 use svg::Node;
 
@@ -63,7 +63,7 @@ impl Character {
                                             tag.to_string(),
                                             SubCharacter::Container(vec![(
                                                 new_char,
-                                                usvg::Transform::identity(),
+                                                Affine2::IDENTITY,
                                             )]),
                                         );
                                     }
@@ -127,7 +127,7 @@ impl Character {
     /// Draws the character into an SVG node at the position given by `at`
     pub fn draw(
         &self,
-        at: &usvg::Transform,
+        at: &Affine2,
         settings: &FileSettings,
     ) -> Result<svg::node::element::Group, PosResolveError> {
         let mut node = svg::node::element::Group::new();
@@ -140,7 +140,7 @@ impl Character {
 
         for comp in &self.structure.components {
             let resolved_pos = comp.pos.resolve(at, &resolver, false)?;
-            let comp_tf = usvg::Transform::from_translate(resolved_pos.0, resolved_pos.1);
+            let comp_tf = Affine2::from_translation(resolved_pos);
             match &comp.comp {
                 CharComponent::Path {
                     segments,
@@ -153,11 +153,11 @@ impl Character {
                         match seg {
                             PathSegment::Move(to) => {
                                 let resolved_to = to.resolve(&comp_tf, &resolver, false)?;
-                                path_data = path_data.move_to((resolved_to.0, resolved_to.1));
+                                path_data = path_data.move_to((resolved_to.x, resolved_to.y));
                             }
                             PathSegment::Line(to) => {
                                 let resolved_to = to.resolve(&comp_tf, &resolver, false)?;
-                                path_data = path_data.line_to((resolved_to.0, resolved_to.1));
+                                path_data = path_data.line_to((resolved_to.x, resolved_to.y));
                             }
                             PathSegment::Bezier(positions) => {
                                 let resolved = positions
@@ -165,12 +165,12 @@ impl Character {
                                     .map(|p| p.resolve(&comp_tf, &resolver, false))
                                     .collect::<Result<Vec<_>, _>>()?;
                                 path_data = path_data.cubic_curve_to((
-                                    resolved[0].0,
-                                    resolved[0].1,
-                                    resolved[1].0,
-                                    resolved[1].1,
-                                    resolved[2].0,
-                                    resolved[2].1,
+                                    resolved[0].x,
+                                    resolved[0].y,
+                                    resolved[1].x,
+                                    resolved[1].y,
+                                    resolved[2].x,
+                                    resolved[2].y,
                                 ));
                             }
                         }
@@ -200,7 +200,7 @@ impl Character {
                     if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {
                         chs.iter()
                             .map(|(ch, tf)| {
-                                let new_child = ch.draw(&comp_tf.post_concat(*tf), settings)?;
+                                let new_child = ch.draw(&(comp_tf * *tf), settings)?;
                                 node.append(new_child);
                                 Ok(())
                             })
@@ -232,11 +232,11 @@ impl Character {
     }
 
     /// Returns the position of the next character in the given context
-    pub fn next(&self, context: &CharContext) -> Option<(f32, f32)> {
+    pub fn next(&self, context: &CharContext) -> Option<Vec2> {
         self.structure
             .get_next(context)?
             .resolve(
-                &usvg::Transform::identity(),
+                &Affine2::IDENTITY,
                 &PartiallyResolvedChar::from(self.resolved.as_ref().unwrap().clone()),
                 false,
             )
@@ -250,7 +250,7 @@ pub enum SubCharacter {
     /// A single character, applicable for references and containers
     Single(Character),
     /// A container with multiple characters which may be at different positions
-    Container(Vec<(Character, usvg::Transform)>),
+    Container(Vec<(Character, Affine2)>),
     /// No character contained in the slot
     Empty,
 }

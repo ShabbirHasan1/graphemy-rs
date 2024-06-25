@@ -58,7 +58,7 @@ impl SettingsWindow {
             .map(|(name, stroke)| (name.clone(), stroke.clone()))
             .collect();
     }
-    
+
     /// Renders the settings window
     pub fn show(&mut self, ctx: &egui::Context, settings: &mut FileSettings) {
         let mut open = self.open;

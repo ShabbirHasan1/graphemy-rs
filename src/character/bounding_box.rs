@@ -1,4 +1,4 @@
-use resvg::usvg;
+use glam::f32::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::WritingDirection;
@@ -33,12 +33,12 @@ impl BoundingBox {
     };
 
     /// Creates a bounding box from an x/y position, containing only that point
-    pub fn from(pos: (f32, f32)) -> BoundingBox {
+    pub fn from(pos: Vec2) -> BoundingBox {
         BoundingBox {
-            top: pos.1,
-            bottom: pos.1,
-            left: pos.0,
-            right: pos.0,
+            top: pos.y,
+            bottom: pos.y,
+            left: pos.x,
+            right: pos.x,
         }
     }
 
@@ -83,14 +83,25 @@ impl BoundingBox {
     }
 
     /// Applies the given transform to the bounding box and returns a bounding box containing the result
-    pub fn transform(&self, tf: &usvg::Transform) -> BoundingBox {
-        let mut points = [
-            usvg::tiny_skia_path::Point::from_xy(self.left, self.top),
-            usvg::tiny_skia_path::Point::from_xy(self.right, self.top),
-            usvg::tiny_skia_path::Point::from_xy(self.left, self.bottom),
-            usvg::tiny_skia_path::Point::from_xy(self.right, self.bottom),
+    pub fn transform(&self, tf: &Affine2) -> BoundingBox {
+        let points = [
+            tf.transform_point2(Vec2 {
+                x: self.left,
+                y: self.top,
+            }),
+            tf.transform_point2(Vec2 {
+                x: self.right,
+                y: self.top,
+            }),
+            tf.transform_point2(Vec2 {
+                x: self.left,
+                y: self.bottom,
+            }),
+            tf.transform_point2(Vec2 {
+                x: self.right,
+                y: self.bottom,
+            }),
         ];
-        tf.map_points(&mut points);
         let xcoords = points.iter().map(|p| p.x);
         let ycoords = points.iter().map(|p| p.y);
         BoundingBox {

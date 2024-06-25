@@ -1,4 +1,3 @@
-use resvg::usvg;
 use serde::{Deserialize, Serialize};
 
 use super::*;
@@ -19,7 +18,7 @@ impl PathSegment {
     /// control points, not the bounding box of the resulting path.
     pub fn get_bb(
         &self,
-        transform: &usvg::Transform,
+        transform: &Affine2,
         resolver_state: &PartiallyResolvedChar,
     ) -> Result<BoundingBox, PosResolveError> {
         match self {
@@ -57,7 +56,7 @@ impl PathSegment {
     }
 
     /// Converts the segment to a bezier segment
-    pub fn to_bezier(&mut self, prev_pos: (f32, f32)) {
+    pub fn to_bezier(&mut self, prev_pos: Vec2) {
         match self {
             PathSegment::Line(pos) | PathSegment::Move(pos) => {
                 *self = PathSegment::Bezier([CharPosition::new(prev_pos), pos.clone(), pos.clone()])
@@ -105,7 +104,7 @@ impl CharComponentSpec {
     pub fn new(tag: String, comp: CharComponent) -> Self {
         CharComponentSpec {
             comp,
-            pos: CharPosition::new((0.0, 0.0)),
+            pos: CharPosition::new(Vec2::ZERO),
             tag,
         }
     }
@@ -162,11 +161,11 @@ impl CharComponentSpec {
         &self,
         resolver_state: &PartiallyResolvedChar,
         realization: Option<&mut SubCharacter>,
-    ) -> Result<(usvg::Transform, BoundingBox), PosResolveError> {
+    ) -> Result<(Affine2, BoundingBox), PosResolveError> {
         let resolved_pos = self
             .pos
-            .resolve(&usvg::Transform::identity(), resolver_state, false)?;
-        let self_tf = usvg::Transform::from_translate(resolved_pos.0, resolved_pos.1);
+            .resolve(&Affine2::IDENTITY, resolver_state, false)?;
+        let self_tf = Affine2::from_translation(resolved_pos);
         match &self.comp {
             CharComponent::Path {
                 segments,
@@ -175,7 +174,7 @@ impl CharComponentSpec {
             } => {
                 let seg_bb = segments
                     .iter()
-                    .map(|seg| seg.get_bb(&usvg::Transform::identity(), resolver_state))
+                    .map(|seg| seg.get_bb(&Affine2::IDENTITY, resolver_state))
                     .collect::<Result<Vec<_>, _>>()?;
                 let path_bb = seg_bb.iter().fold(BoundingBox::NOTHING, |a, b| a.max(b));
                 Ok((self_tf, path_bb))

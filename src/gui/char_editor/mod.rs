@@ -99,7 +99,7 @@ impl CharEditor {
     }
 
     /// Renders the character editor window. This method calls a variety of functions to show all its sections:
-    /// 
+    ///
     /// - [comp_panel::show]
     /// - [details_panel::show]
     /// - [variant_panel::show]

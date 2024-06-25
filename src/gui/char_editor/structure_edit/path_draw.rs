@@ -1,3 +1,5 @@
+use glam::f32::{Affine2, Vec2};
+
 use super::{CharPosition, CharPreview, PartiallyResolvedChar, PathSegment};
 
 /// Sub-States of the path drawing state
@@ -7,9 +9,9 @@ enum PathDrawState {
     /// Intermediate state entered when mouse buttons are held down to allow better handling of the immediate click position.
     /// Egui drag handling requires some minimum offset that results in nodes not getting placed where the user intends, so drag
     /// actions are instead handled manually using this state.
-    Clicked((f32, f32)),
+    Clicked(Vec2),
     /// Manipulates the control points of a bezier segment
-    ExtendBezier((f32, f32)),
+    ExtendBezier(Vec2),
     /// Final state once a node has been placed by a right click
     Done,
 }
@@ -26,7 +28,7 @@ impl PathDraw {
     pub fn new() -> Self {
         Self {
             state: PathDrawState::Place,
-            path: vec![PathSegment::Move(CharPosition::new((0.0, 0.0)))],
+            path: vec![PathSegment::Move(CharPosition::new(Vec2::ZERO))],
         }
     }
 
@@ -34,20 +36,20 @@ impl PathDraw {
     pub fn show(
         &mut self,
         painter: &egui::Painter,
-        transform: &resvg::usvg::Transform,
+        transform: &Affine2,
         partially_resolved: &PartiallyResolvedChar,
         response: &egui::Response,
-        position: (f32, f32),
+        position: Vec2,
     ) {
         let path_len = self.path.len();
         let prev_pos = if path_len >= 2 {
             if let Some(pos) = self.path.get(path_len - 2).map(|seg| seg.last_pos()) {
-                (pos.x, pos.y)
+                pos.offset
             } else {
-                (0.0, 0.0)
+                Vec2::ZERO
             }
         } else {
-            (0.0, 0.0)
+            Vec2::ZERO
         };
 
         let preview = CharPreview::from_path(&mut self.path, transform, partially_resolved);
@@ -56,11 +58,9 @@ impl PathDraw {
         match self.state {
             PathDrawState::Place => {
                 let last_pos = self.path.get_mut(path_len - 1).unwrap().last_pos_mut();
-                last_pos.x = position.0;
-                last_pos.y = position.1;
+                last_pos.offset = position;
                 if let Some(PathSegment::Bezier([_, pos, _])) = self.path.get_mut(path_len - 1) {
-                    pos.x = position.0;
-                    pos.y = position.1;
+                    pos.offset = position;
                 }
                 if response.is_pointer_button_down_on() {
                     self.state = PathDrawState::Clicked(position)
@@ -89,13 +89,11 @@ impl PathDraw {
                 }
             }
             PathDrawState::ExtendBezier(node_pos) => {
-                let node_vec = egui::vec2(node_pos.0, node_pos.1);
-                let vector = node_vec - egui::vec2(position.0, position.1);
-                let opposite_pos = node_vec + vector;
+                let vector = node_pos - position;
+                let opposite_pos = node_pos + vector;
 
                 if let Some(PathSegment::Bezier([_, pos, _])) = self.path.get_mut(path_len - 1) {
-                    pos.x = opposite_pos.x;
-                    pos.y = opposite_pos.y;
+                    pos.offset = opposite_pos;
                 }
                 if !response.is_pointer_button_down_on() {
                     if response.drag_stopped_by(egui::PointerButton::Secondary) {

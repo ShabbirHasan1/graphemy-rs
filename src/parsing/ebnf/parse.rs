@@ -61,17 +61,17 @@ fn ebnf_rule_def(input: &str) -> IResult<&str, EbnfStatement> {
 }
 
 /// Parses an element.
-/// 
+///
 /// Operator precedence is implemented by a hierarchy of element parsing functions, which parse different levels of the
 /// precedence order.
-/// 
+///
 /// The order of precedence is as follows:
-/// 
+///
 /// 1. Groups, literals, placeholders ([ebnf_element_high_precedence])
 /// 2. Repeats, lookaheads, raw string matches ([ebnf_element_mid_precedence])
 /// 3. Mappings ([ebnf_element_low_precedence])
 /// 4. Alternatives, Concatenations (this function)
-/// 
+///
 /// Each of these functions parses the elements in the level it is listed as and any in higher levels, with priority in reverse
 /// order of this list.
 fn ebnf_element(input: &str) -> IResult<&str, EbnfElement> {

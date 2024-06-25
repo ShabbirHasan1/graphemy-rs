@@ -115,13 +115,13 @@ fn pos_entry(
     });
     ui.add_sized(
         (50.0, 18.0),
-        egui::DragValue::new(&mut pos.x)
+        egui::DragValue::new(&mut pos.offset.x)
             .prefix("x ")
             .speed(snap_increment),
     );
     ui.add_sized(
         (50.0, 18.0),
-        egui::DragValue::new(&mut pos.y)
+        egui::DragValue::new(&mut pos.offset.y)
             .prefix("y ")
             .speed(snap_increment),
     );

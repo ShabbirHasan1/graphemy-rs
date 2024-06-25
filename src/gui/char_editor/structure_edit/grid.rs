@@ -1,22 +1,13 @@
-use resvg::usvg;
+use glam::f32::{Affine2, Vec2};
 
 use crate::settings::FileSettings;
 
 /// Draws a grid in `painter` using the given `settings`
-pub(super) fn draw_grid(
-    painter: &egui::Painter,
-    transform: &usvg::Transform,
-    settings: &FileSettings,
-) {
+pub(super) fn draw_grid(painter: &egui::Painter, transform: &Affine2, settings: &FileSettings) {
     let clip_rect = painter.clip_rect();
-    let mut origin = usvg::tiny_skia_path::Point::from((0.0, 0.0));
-    transform.map_point(&mut origin);
-    let (x_sign, y_sign) = settings.main_direction.get_signs();
-    let mut corner = usvg::tiny_skia_path::Point::from((
-        x_sign * settings.char_size,
-        y_sign * settings.char_size,
-    ));
-    transform.map_point(&mut corner);
+    let origin = transform.transform_point2(Vec2::ZERO);
+    let signs = settings.main_direction.get_signs();
+    let corner = transform.transform_point2(Vec2::from(signs) * settings.char_size);
 
     painter.circle_stroke(
         (origin.x, origin.y).into(),
@@ -54,13 +45,11 @@ pub(super) fn draw_grid(
         charbox_stroke,
     );
     let clip_rect = painter.clip_rect();
-    let tf_inv = transform.invert().unwrap();
+    let tf_inv = transform.inverse();
     let stroke = egui::Stroke::new(0.5, egui::Color32::DARK_GRAY);
 
-    let mut min_mapped = (clip_rect.min.x, clip_rect.min.y).into();
-    tf_inv.map_point(&mut min_mapped);
-    let mut max_mapped = (clip_rect.max.x, clip_rect.max.y).into();
-    tf_inv.map_point(&mut max_mapped);
+    let min_mapped = tf_inv.transform_point2((clip_rect.min.x, clip_rect.min.y).into());
+    let max_mapped = tf_inv.transform_point2((clip_rect.max.x, clip_rect.max.y).into());
 
     let x_min = round_to(settings.grid_size, min_mapped.x);
     let x_max = round_to(settings.grid_size, max_mapped.x);
@@ -72,19 +61,15 @@ pub(super) fn draw_grid(
 
     for n in 0..num_lines_x {
         let x = x_min + ((n as f32) * settings.grid_size);
-        let mut start = (x, min_mapped.y).into();
-        let mut end = (x, max_mapped.y).into();
-        transform.map_point(&mut start);
-        transform.map_point(&mut end);
+        let start = transform.transform_point2((x, min_mapped.y).into());
+        let end = transform.transform_point2((x, max_mapped.y).into());
         painter.line_segment([(start.x, start.y).into(), (end.x, end.y).into()], stroke);
     }
 
     for n in 0..num_lines_y {
         let y = y_min + ((n as f32) * settings.grid_size);
-        let mut start = (min_mapped.x, y).into();
-        let mut end = (max_mapped.x, y).into();
-        transform.map_point(&mut start);
-        transform.map_point(&mut end);
+        let start = transform.transform_point2((min_mapped.x, y).into());
+        let end = transform.transform_point2((max_mapped.x, y).into());
         painter.line_segment([(start.x, start.y).into(), (end.x, end.y).into()], stroke);
     }
 }
@@ -94,8 +79,12 @@ pub(super) fn round_to(increment: f32, value: f32) -> f32 {
     (value / increment).round() * increment
 }
 
+pub(super) fn round_vec_to(increment: f32, value: Vec2) -> Vec2 {
+    Vec2::new(round_to(increment, value.x), round_to(increment, value.y))
+}
+
 /// Calculates the closest "reasonable" subdivision (or multiple) of the `grid_size` to the `target`
-/// 
+///
 /// The result is the `grid_size` multiplied by the lowest power of 10 divided by 1, 2, or 4 that results in a final grid size
 /// larger than the `target`.
 pub(super) fn get_grid_size(target: f32, grid_size: f32) -> f32 {
