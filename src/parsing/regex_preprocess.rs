@@ -310,6 +310,7 @@ pub struct CompiledRegex {
 }
 
 impl CompiledRegex {
+    /// Tries to parse a character from `input`.
     pub fn parse(
         &self,
         input: &str,

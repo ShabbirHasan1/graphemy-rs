@@ -86,6 +86,7 @@ impl Typesetter {
                             match text_layout::render(
                                 chars,
                                 ui.available_width().max(ui.available_height()) * 2.0,
+                                "",
                                 settings,
                             ) {
                                 Ok(tree) => {

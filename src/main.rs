@@ -43,7 +43,7 @@ fn main() {
                 .expect("could not typeset text");
             println!("resolved in {:.2?}", typeset_start_time.elapsed());
             let svg_start_time = std::time::Instant::now();
-            let rendered = text_layout::render(typeset, args.size as f32, &lang_file.settings)
+            let rendered = text_layout::render(typeset, args.size as f32, &format!("input text: {}", input), &lang_file.settings)
                 .expect("could not render text");
             let out_filename = match args.out {
                 None => PathBuf::from("out.svg"),

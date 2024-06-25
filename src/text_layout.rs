@@ -44,6 +44,7 @@ pub fn typeset(
 pub fn render(
     input: Vec<(character::Character, Affine2)>,
     size: f32,
+    comment: &str,
     settings: &FileSettings,
 ) -> Result<svg::Document, Vec<character::BoundingBoxResolveError>> {
     let mut root = svg::Document::new();
@@ -70,6 +71,8 @@ pub fn render(
     let height = bb_with_margin.size().1 * scale;
 
     root = root
+        .add(svg::node::Comment::new("rendered by graphemy"))
+        .add(svg::node::Comment::new(comment))
         .set(
             "viewBox",
             (
