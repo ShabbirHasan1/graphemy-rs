@@ -4,7 +4,7 @@ use nom::{
     branch::alt,
     bytes::complete::tag,
     character::complete::{digit1, none_of},
-    combinator::{eof, map},
+    combinator::{eof, map, opt},
     multi::{many1, separated_list1},
     sequence::{delimited, pair, tuple},
     IResult,
@@ -22,7 +22,7 @@ pub(super) fn ebnf_spec(input: &str) -> IResult<&str, Vec<EbnfStatement>> {
 
 /// Parses a single [EbnfStatement]
 fn ebnf_statement(input: &str) -> IResult<&str, EbnfStatement> {
-    alt((char_class_def, ebnf_rule_def))(input)
+    alt((char_class_def, ebnf_rule_def, ebnf_comment))(input)
 }
 
 /// Parses a character class definition
@@ -50,14 +50,30 @@ fn ebnf_rule_def(input: &str) -> IResult<&str, EbnfStatement> {
         tuple((
             placeholder,
             space0,
+            opt(delimited(
+                pair(tag("["), space0),
+                placeholder,
+                pair(space0, tag("]")),
+            )),
+            space0,
             tag("="),
             space0,
             ebnf_element,
             space0,
             tag(";"),
         )),
-        |(name, _, _, _, rule, _, _)| EbnfStatement::Rule { name, rule },
+        |(name, _, char_name, _, _, _, rule, _, _)| EbnfStatement::Rule {
+            name,
+            char_name,
+            rule,
+        },
     )(input)
+}
+
+fn ebnf_comment(input: &str) -> IResult<&str, EbnfStatement> {
+    map(tuple((tag("#"), many1(none_of("\n")))), |(_, _)| {
+        EbnfStatement::Comment
+    })(input)
 }
 
 /// Parses an element.
@@ -83,6 +99,7 @@ fn ebnf_element(input: &str) -> IResult<&str, EbnfElement> {
         ebnf_lookahead,
         ebnf_recognize,
         ebnf_group,
+        ebnf_name,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
@@ -98,6 +115,7 @@ fn ebnf_element_low_precedence(input: &str) -> IResult<&str, EbnfElement> {
         ebnf_lookahead,
         ebnf_recognize,
         ebnf_group,
+        ebnf_name,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
@@ -112,6 +130,7 @@ fn ebnf_element_mid_precedence(input: &str) -> IResult<&str, EbnfElement> {
         ebnf_lookahead,
         ebnf_recognize,
         ebnf_group,
+        ebnf_name,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
@@ -123,6 +142,7 @@ fn ebnf_element_mid_precedence(input: &str) -> IResult<&str, EbnfElement> {
 fn ebnf_element_high_precedence(input: &str) -> IResult<&str, EbnfElement> {
     alt((
         ebnf_group,
+        ebnf_name,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
@@ -236,9 +256,16 @@ fn ebnf_group(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+fn ebnf_name(input: &str) -> IResult<&str, EbnfElement> {
+    map(
+        delimited(pair(tag("["), space0), ebnf_element, pair(space0, tag("]"))),
+        |inner| EbnfElement::Name(Box::new(inner)),
+    )(input)
+}
+
 /// Parses a placeholder name
 fn placeholder(input: &str) -> IResult<&str, String> {
-    map(many1(none_of("\n\t\" :;-+*#|(){}=<>?")), |s| {
+    map(many1(none_of("\n\t\" :;-+*#|[](){}=<>?")), |s| {
         s.into_iter().collect()
     })(input)
 }

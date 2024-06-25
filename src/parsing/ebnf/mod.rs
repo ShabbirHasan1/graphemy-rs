@@ -13,7 +13,7 @@ pub struct EbnfSpecification {
     /// The character classes within this specification
     classes: HashMap<String, Vec<String>>,
     /// The matching rules within this specification
-    rules: HashMap<String, EbnfElement>,
+    rules: HashMap<String, (EbnfElement, Option<String>)>,
     /// Since hashmaps aren't ordered, the specification order of the rules is listed here to use as rule priority
     rule_priority: Vec<String>,
 }
@@ -25,8 +25,11 @@ impl EbnfSpecification {
         self.rule_priority
             .iter()
             .filter_map(|rule_name| {
-                let rule = self.rules.get(rule_name).unwrap();
-                let (rest, result) = rule.parse(input, self).ok()?;
+                let (rule, name_override) = self.rules.get(rule_name).unwrap();
+                let (rest, result) = match name_override {
+                    Some(name) => rule.parse_override(input, self, name).ok()?,
+                    None => rule.parse(input, self).ok()?,
+                };
                 let chars_parsed = input_len - rest.len();
                 Some((result.simplify().resolve(rule_name.clone()), chars_parsed))
             })
@@ -64,10 +67,15 @@ impl TryFrom<&str> for EbnfSpecification {
                 chars.sort_by(|a, b| b.len().cmp(&a.len()));
                 classes.insert(name, chars);
             }
-            EbnfStatement::Rule { name, rule } => {
+            EbnfStatement::Rule {
+                name,
+                char_name,
+                rule,
+            } => {
                 rule_priority.push(name.clone());
-                rules.insert(name, rule);
+                rules.insert(name, (rule, char_name));
             }
+            EbnfStatement::Comment => {}
         });
         Ok(Self {
             classes,
@@ -86,7 +94,13 @@ enum EbnfStatement {
         characters: Vec<String>,
     },
     /// A matching rule
-    Rule { name: String, rule: EbnfElement },
+    Rule {
+        name: String,
+        char_name: Option<String>,
+        rule: EbnfElement,
+    },
+    /// A comment, ignored after parsing the rule description
+    Comment,
 }
 
 /// Internal representation of EBNF parsing results. To use the results, they should be [EbnfParseResult::simplify]ed before calling [EbnfParseResult::resolve].
@@ -102,28 +116,35 @@ enum EbnfParseResult {
     Named(Box<EbnfParseResult>, String),
     /// The result of a mapping match
     Mapping(Box<EbnfParseResult>, String),
+    /// A name determiner match, a `List` containing this should get converted to a `Named(List(...))`
+    Name(Box<EbnfParseResult>),
 }
 
 impl EbnfParseResult {
     /// Simplifies the parse result tree, flattening [EbnfParseResult::List] elements, removing [EbnfParseResult::Empty] elements.
     /// If a list contains both regular elements and [EbnfParseResult::Mapping]s, all non-mapping elements are removed.
     ///
+    /// If the flattened list contains at least one [EbnfParseResult::Name] element, it is wrapped in a [EbnfParseResult::Named] with
+    /// the name specified in the first `Name` element.
+    ///
     /// Elements other than lists are passed along without modification.
     fn simplify(self) -> Self {
         match self {
-            Self::Empty | Self::Leaf(_) | Self::Mapping(_, _) | Self::Named(_, _) => self,
+            Self::Empty
+            | Self::Leaf(_)
+            | Self::Mapping(_, _)
+            | Self::Named(_, _)
+            | Self::Name(_) => self,
             Self::List(v) => {
+                println!("{v:?}");
                 let simplified = v.into_iter().map(|res| res.simplify());
                 let mut flattened = Vec::new();
                 let mut has_mapping = false;
                 for res in simplified {
                     match res {
                         Self::Empty => {}
-                        leaf @ Self::Leaf(_) => {
-                            flattened.push(leaf);
-                        }
-                        named @ Self::Named(_, _) => {
-                            flattened.push(named);
+                        simple @ (Self::Leaf(_) | Self::Named(_, _) | Self::Name(_)) => {
+                            flattened.push(simple);
                         }
                         mapping @ Self::Mapping(_, _) => {
                             has_mapping = true;
@@ -132,30 +153,43 @@ impl EbnfParseResult {
                         Self::List(mut v) => flattened.append(&mut v),
                     }
                 }
-                if has_mapping {
-                    let final_vec = flattened
+                let name = flattened
+                    .iter()
+                    .filter_map(|elem| match elem {
+                        Self::Name(inner) => Some(inner.to_string()),
+                        _ => None,
+                    })
+                    .next();
+                let final_data = if has_mapping {
+                    flattened
                         .into_iter()
                         .filter(|res| match res {
                             Self::Mapping(_, _) => true,
                             _ => false,
                         })
-                        .collect();
-                    Self::List(final_vec)
+                        .collect()
                 } else {
-                    if flattened.is_empty() {
-                        Self::Empty
-                    } else {
-                        Self::List(flattened)
-                    }
+                    flattened
+                };
+                let final_inner = if final_data.is_empty() {
+                    Self::Empty
+                } else {
+                    Self::List(final_data)
+                };
+                if let Some(n) = name {
+                    Self::Named(Box::new(final_inner), n)
+                } else {
+                    final_inner
                 }
             }
         }
     }
 
-    /// Resolves the parse result to a [ParsedCharacter]. For predictable results, the parse result should be simplified first.
+    /// Resolves the parse result to a [ParsedCharacter]. For reasonable results, the parse result should be simplified first.
     fn resolve(self, char_name: String) -> ParsedCharacter {
         match self {
-            Self::Empty | Self::Leaf(_) | Self::Named(_, _) => char_name.into(),
+            Self::Empty | Self::Leaf(_) => char_name.into(),
+            Self::Named(elem, name) => elem.resolve(name),
             Self::List(v) => {
                 let mut mappings: HashMap<String, Vec<ParsedCharacter>> = HashMap::new();
                 for res in v {
@@ -182,6 +216,7 @@ impl EbnfParseResult {
                 HashMap::from([(name, ParsedCharacterSlot::from(slot_res.resolve_slot()))]),
             )
                 .into(),
+            Self::Name(s) => s.to_string().into(),
         }
     }
 
@@ -193,6 +228,24 @@ impl EbnfParseResult {
             Self::Mapping(_, _) => vec![],
             Self::List(v) => v.into_iter().flat_map(|s| s.resolve_slot()).collect(),
             Self::Named(res, name) => vec![res.resolve(name)],
+            Self::Name(name) => vec![name.to_string().into()],
+        }
+    }
+}
+
+impl ToString for EbnfParseResult {
+    fn to_string(&self) -> String {
+        match self {
+            Self::Empty => "".to_string(),
+            Self::Leaf(s) => s.clone(),
+            Self::List(inner) => inner
+                .iter()
+                .map(|elem| elem.to_string())
+                .collect::<Vec<_>>()
+                .join(""),
+            Self::Mapping(_, _) => "".to_string(),
+            Self::Named(_, _) => "".to_string(),
+            Self::Name(inner) => inner.to_string(),
         }
     }
 }
@@ -218,6 +271,8 @@ enum EbnfElement {
     Lookahead(Box<EbnfElement>),
     /// A raw string match, returning the string matched by its contents
     Recognize(Box<EbnfElement>),
+    /// An element determining the name of the parsed character
+    Name(Box<EbnfElement>),
 }
 
 /// Types of [EbnfElement::Repeat] elements
@@ -257,9 +312,12 @@ impl EbnfElement {
                         })
                         .next()
                         .unwrap_or_else(|| nom::combinator::fail(input))
-                } else if let Some(rule) = spec.rules.get(name) {
+                } else if let Some((rule, name_override)) = spec.rules.get(name) {
                     nom::combinator::map(
-                        |inp| rule.parse(inp, spec),
+                        |inp| match name_override {
+                            Some(name) => rule.parse_override(inp, spec, name),
+                            None => rule.parse(input, spec),
+                        },
                         |res| EbnfParseResult::Named(Box::new(res), name.clone()),
                     )(input)
                 } else {
@@ -323,7 +381,24 @@ impl EbnfElement {
                 nom::combinator::recognize(|inp| inner.parse(inp, spec)),
                 |s| EbnfParseResult::Leaf(s.to_string()),
             )(input),
+            Self::Name(inner) => nom::combinator::map(
+                |inp| inner.parse(inp, spec),
+                |elem| EbnfParseResult::Name(Box::new(elem)),
+            )(input),
         }
+    }
+
+    /// Parses a character in the input with the resulting name overridden
+    fn parse_override<'a>(
+        &'a self,
+        input: &'a str,
+        spec: &'a EbnfSpecification,
+        name_override: &str,
+    ) -> IResult<&str, EbnfParseResult> {
+        nom::combinator::map(
+            |inp| self.parse(inp, spec),
+            |elem| EbnfParseResult::Named(Box::new(elem), name_override.to_string()),
+        )(input)
     }
 }
 
