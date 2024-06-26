@@ -82,7 +82,9 @@ pub enum CharComponent {
     /// A path to be drawn
     Path {
         segments: Vec<PathSegment>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         fill: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke: Option<String>,
     },
     /// A container which may contain multiple sub-characters

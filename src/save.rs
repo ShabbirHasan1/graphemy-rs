@@ -1,7 +1,10 @@
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufReader;
+use std::io::Read;
+use std::io::Write;
 use std::path;
 
 use crate::character;
@@ -17,19 +20,37 @@ pub struct SaveFile {
     pub parser: parsing::CharParser,
 }
 
+#[derive(Debug, Error)]
+pub enum LoadError {
+    #[error("unexpected file header")]
+    Header,
+    #[error("deserialization error: {0}")]
+    Serde(#[from] ron::error::SpannedError),
+    #[error("file io error: {0}")]
+    File(#[from] std::io::Error),
+}
+
 impl SaveFile {
     /// Saves the file to the given filename.
     pub fn save(&self, filename: &path::PathBuf) -> ron::error::Result<()> {
-        let f = File::create(filename)?;
+        let mut f = File::create(filename)?;
+
+        f.write("graphemy save v1\n".as_bytes())?;
 
         ron::ser::to_writer(f, self) //, ron::ser::PrettyConfig::new())
     }
 
     /// Loads the given file.
-    pub fn load(filename: &path::PathBuf) -> ron::error::SpannedResult<SaveFile> {
+    pub fn load(filename: &path::PathBuf) -> Result<Self, LoadError> {
         let f = File::open(filename)?;
 
-        let reader = BufReader::new(f);
+        let mut reader = BufReader::new(f);
+
+        let mut buf = [0_u8; 17];
+        reader.read_exact(&mut buf)?;
+        if buf != "graphemy save v1\n".as_bytes() {
+            return Err(LoadError::Header);
+        }
 
         let res = ron::de::from_reader(reader)?;
 

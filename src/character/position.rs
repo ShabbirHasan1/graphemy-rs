@@ -7,7 +7,9 @@ use thiserror::Error;
 /// (0.0 to 1.0) within each of those directions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoundingBoxAnchor {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub horizontal: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vertical: Option<f32>,
 }
 
@@ -68,9 +70,10 @@ impl BoundingBoxAnchor {
 
 /// Character positions may anchor to either the character origin, the character bounding box, or relative to another component in
 /// the same character.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub enum CharPositionAnchor {
     /// Anchor to the character origin
+    #[default]
     Origin,
     /// Anchor to the character bounding box
     BoundingBox(BoundingBoxAnchor),
@@ -96,6 +99,7 @@ impl CharPositionAnchor {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharPosition {
     pub offset: Vec2,
+    #[serde(default, skip_serializing_if = "CharPositionAnchor::is_origin")]
     pub anchor: CharPositionAnchor,
 }
 

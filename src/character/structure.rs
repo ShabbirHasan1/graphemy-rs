@@ -224,6 +224,7 @@ pub struct CharVariant {
     /// The structure this variant wraps
     pub structure: CharStructure,
     /// The conditions for the selection of this variant
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conditions: Vec<CharCondition>,
     /// The name of the variant
     pub tag: String,
