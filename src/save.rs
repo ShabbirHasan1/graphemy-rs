@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufReader;
 use std::io::Read;
 use std::io::Write;
 use std::path;
+use thiserror::Error;
 
 use crate::character;
 use crate::parsing;

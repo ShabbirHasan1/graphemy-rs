@@ -38,8 +38,6 @@ pub struct CharEditor {
     try_save: bool,
     /// Flag to try closing, showing a confirmation dialog when `modified`
     try_close: bool,
-    /// Flag to bring the window to the top of the stack on the next update
-    to_top: bool,
 }
 
 impl CharEditor {
@@ -74,7 +72,6 @@ impl CharEditor {
             modified: false,
             try_save: false,
             try_close: false,
-            to_top: false,
         })
     }
 
@@ -94,7 +91,6 @@ impl CharEditor {
             modified: false,
             try_save: false,
             try_close: false,
-            to_top: false,
         }
     }
 
@@ -102,7 +98,8 @@ impl CharEditor {
     ///
     /// - [comp_panel::show]
     /// - [details_panel::show]
-    /// - [variant_panel::show]
+    /// - [variant_panel::show_selector]
+    /// - [variant_panel::show_options]
     /// - [StructureEditor::show]
     pub fn show(
         &mut self,
@@ -113,229 +110,225 @@ impl CharEditor {
         let mut open = true;
         let mut force_close = false;
         let gui_id = egui::Id::new(format!("editor_window_{}", self.id));
-        egui::Window::new(format!("Editing {}", self.char_name))
-            .id(gui_id)
-            .interactable(!self.try_save)
-            .open(&mut open)
-            .min_width(700.0)
-            .min_height(700.0)
-            .show(ctx, |ui| {
-                if self.to_top {
-                    ui.ctx()
-                        .move_to_top(egui::LayerId::new(egui::Order::Middle, gui_id));
-                    self.to_top = false;
+        let focused = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, gui_id));
+        if focused && self.modified {
+            ctx.input_mut(|i| {
+                if i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::S,
+                )) {
+                    self.try_save = !self.save(library, false);
                 }
-                egui::TopBottomPanel::top(format!("editor_top_panel_{}", self.id)).show_inside(
-                    ui,
-                    |ui| {
-                        ui.horizontal(|ui| {
-                            if ui.text_edit_singleline(&mut self.char_name).changed() {
-                                self.modified = true;
-                            };
-                            let mut swap = None;
-                            let mut delete = None;
-                            ui.menu_button(
-                                &self.character.variants.get(self.sel_variant).unwrap().tag,
-                                |ui| {
-                                    let num_variants = self.character.variants.len();
-                                    egui::Grid::new(format!("variant_selector_{}", self.id))
-                                        .num_columns(4)
-                                        .min_col_width(20.0)
-                                        .show(ui, |ui| {
-                                            for (idx, var) in
-                                                self.character.variants.iter().enumerate()
-                                            {
-                                                let first = idx == 0;
-                                                let last = idx == num_variants - 1;
-                                                if ui
-                                                    .add_enabled(!first, egui::Button::new("^"))
-                                                    .clicked()
-                                                {
-                                                    swap = Some((idx, idx - 1));
-                                                }
-                                                if ui
-                                                    .add_enabled(!last, egui::Button::new("v"))
-                                                    .clicked()
-                                                {
-                                                    swap = Some((idx, idx + 1));
-                                                }
-                                                if ui
-                                                    .add_enabled(
-                                                        num_variants > 1,
-                                                        egui::Button::new("🗑"),
-                                                    )
-                                                    .clicked()
-                                                {
-                                                    delete = Some(idx);
-                                                }
-                                                if ui
-                                                    .selectable_label(
-                                                        idx == self.sel_variant,
-                                                        &var.tag,
-                                                    )
-                                                    .clicked()
-                                                {
-                                                    self.sel_variant = idx;
-                                                }
-                                                ui.end_row();
-                                            }
-                                        });
-                                },
+            });
+        }
+        egui::Window::new(format!(
+            "Editing {}{}",
+            self.char_name,
+            if self.modified { " *" } else { "" }
+        ))
+        .id(gui_id)
+        .interactable(!self.try_save)
+        .open(&mut open)
+        .min_width(700.0)
+        .min_height(700.0)
+        .show(ctx, |ui| {
+            egui::TopBottomPanel::top(format!("editor_top_panel_{}", self.id)).show_inside(
+                ui,
+                |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.text_edit_singleline(&mut self.char_name).changed() {
+                            self.modified = true;
+                        };
+                        variant_panel::show_selector(
+                            ui,
+                            &mut self.character.variants,
+                            &mut self.sel_variant,
+                            self.id,
+                        );
+                        ui.menu_button("⚙", |ui| {
+                            variant_panel::show_options(
+                                ui,
+                                self.character.variants.get_mut(self.sel_variant).unwrap(),
+                                self.id,
+                                &mut self.modified,
                             );
-                            if let Some((a, b)) = swap {
-                                self.character.variants.swap(a, b);
-                                self.sel_variant = b;
-                            }
-                            if let Some(idx) = delete {
-                                self.character.variants.remove(idx);
-                                self.sel_variant = 0.min(idx - 1)
-                            }
-                            ui.menu_button("⚙", |ui| {
-                                variant_panel::show(
-                                    ui,
-                                    self.character.variants.get_mut(self.sel_variant).unwrap(),
-                                    self.id,
-                                );
-                            });
-                            if ui.button("+").clicked() {
-                                let mut new_var = self
-                                    .character
-                                    .variants
-                                    .get(self.sel_variant)
-                                    .unwrap()
-                                    .clone();
-                                new_var.tag = "New Variant".into();
-                                self.character.variants.push(new_var);
-                                self.modified = true;
-                            };
                         });
-                    },
-                );
-
-                let comp_panel_cmd = comp_panel::show(
-                    ui,
-                    &mut self
-                        .character
-                        .variants
-                        .get_mut(self.sel_variant)
-                        .unwrap()
-                        .structure,
-                    self.id,
-                    &mut self.sel_component,
-                );
-
-                egui::TopBottomPanel::bottom(format!("editor_bottom_{}", self.id))
-                    .min_height(25.0)
-                    .show_inside(ui, |ui| {
-                        ui.allocate_space((0.0, 5.0).into());
-                        ui.horizontal(|ui| {
-                            if ui.button("Save").clicked() {
-                                self.try_save = !self.save(library, false);
-                            }
-                            if ui.button("Cancel").clicked() {
-                                force_close = true;
-                            }
-                        });
+                        if ui.button("+").clicked() {
+                            let mut new_var = self
+                                .character
+                                .variants
+                                .get(self.sel_variant)
+                                .unwrap()
+                                .clone();
+                            new_var.tag = "New Variant".into();
+                            self.character.variants.push(new_var);
+                            self.modified = true;
+                        };
                     });
-                let comp_names = self
+                },
+            );
+
+            let comp_panel_cmd = comp_panel::show(
+                ui,
+                &mut self
                     .character
                     .variants
-                    .get(self.sel_variant)
+                    .get_mut(self.sel_variant)
                     .unwrap()
-                    .structure
-                    .components
-                    .iter()
-                    .map(|comp| comp.tag.clone())
-                    .collect();
+                    .structure,
+                self.id,
+                &mut self.sel_component,
+                &mut self.modified,
+            );
 
-                let details_component = match self.sel_component {
-                    Some(SelComponent::Component(idx)) => {
-                        if let Some(comp) = self
-                            .character
-                            .variants
-                            .get_mut(self.sel_variant)
-                            .unwrap()
-                            .structure
-                            .components
-                            .get_mut(idx)
-                        {
-                            Some(details_panel::DetailsComponent::Component(comp))
-                        } else {
-                            None
+            egui::TopBottomPanel::bottom(format!("editor_bottom_{}", self.id))
+                .min_height(25.0)
+                .show_inside(ui, |ui| {
+                    ui.allocate_space((0.0, 5.0).into());
+                    ui.horizontal(|ui| {
+                        if ui.button("Save").clicked() {
+                            self.try_save = !self.save(library, false);
                         }
-                    }
-                    Some(SelComponent::Next(idx)) => {
-                        if let Some(next) = self
-                            .character
-                            .variants
-                            .get_mut(self.sel_variant)
-                            .unwrap()
-                            .structure
-                            .next
-                            .get_mut(idx)
-                        {
-                            Some(details_panel::DetailsComponent::Next(
-                                &mut next.0,
-                                &mut next.1,
-                            ))
-                        } else {
-                            None
+                        if ui.button("Cancel").clicked() {
+                            force_close = true;
                         }
-                    }
-                    None => None,
-                };
-                details_panel::show(
-                    ui,
-                    self.id,
-                    details_component,
-                    &comp_names,
-                    settings,
-                    self.structure_edit.snap_increment(),
-                );
+                    });
+                });
+            let comp_names = self
+                .character
+                .variants
+                .get(self.sel_variant)
+                .unwrap()
+                .structure
+                .components
+                .iter()
+                .map(|comp| comp.tag.clone())
+                .collect();
 
-                self.structure_edit.show(
-                    ui,
-                    comp_panel_cmd,
-                    &mut self
+            let details_component = match self.sel_component {
+                Some(SelComponent::Component(idx)) => {
+                    if let Some(comp) = self
                         .character
                         .variants
                         .get_mut(self.sel_variant)
                         .unwrap()
-                        .structure,
-                    &mut self.sel_component,
-                    &settings,
-                );
+                        .structure
+                        .components
+                        .get_mut(idx)
+                    {
+                        Some(details_panel::DetailsComponent::Component(comp))
+                    } else {
+                        None
+                    }
+                }
+                Some(SelComponent::Next(idx)) => {
+                    if let Some(next) = self
+                        .character
+                        .variants
+                        .get_mut(self.sel_variant)
+                        .unwrap()
+                        .structure
+                        .next
+                        .get_mut(idx)
+                    {
+                        Some(details_panel::DetailsComponent::Next(
+                            &mut next.0,
+                            &mut next.1,
+                        ))
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            };
+            details_panel::show(
+                ui,
+                self.id,
+                details_component,
+                &comp_names,
+                settings,
+                self.structure_edit.snap_increment(),
+                &mut self.modified,
+            );
+
+            self.structure_edit.show(
+                ui,
+                comp_panel_cmd,
+                &mut self
+                    .character
+                    .variants
+                    .get_mut(self.sel_variant)
+                    .unwrap()
+                    .structure,
+                &mut self.sel_component,
+                &settings,
+                focused,
+                &mut self.modified,
+            );
+        });
+        if !open && self.modified {
+            self.try_close = true;
+            open = true;
+        }
+        if self.try_close {
+            let modal = egui_modal::Modal::new(ctx, format!("editor_confirm_close_{}", self.id));
+            modal.show(|ui| {
+                modal.title(ui, "Confirm Close");
+                ui.horizontal(|ui| {
+                    modal.icon(ui, egui_modal::Icon::Warning);
+                    modal.body(
+                        ui,
+                        "There are unsaved changes in this character, save before closing?",
+                    )
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    if modal.button(ui, "Save").clicked() {
+                        self.try_save = !self.save(library, false);
+                        open = self.try_save;
+                    }
+                    if modal.suggested_button(ui, "Cancel").clicked() {
+                        self.try_close = false;
+                        self.try_save = false;
+                    }
+                    if modal.caution_button(ui, "Discard").clicked() {
+                        open = false;
+                    }
+                });
             });
-        if !open && (self.modified || self.prev_name.is_none()) {
-            self.try_save = !self.save(library, false);
-            self.try_close = self.try_save;
-            open = self.try_save;
+            modal.open();
         }
         if self.try_save {
-            egui::Window::new("Confirm Save")
-                .id(egui::Id::new(format!("editor_confirm_{}", self.id)))
-                .show(ctx, |ui| {
-                    ui.label(format!(
-                        "A character definition with the name {} exists, overwrite?",
-                        self.char_name
-                    ));
-                    ui.horizontal(|ui| {
-                        if self.try_close {
-                            if ui.button("Discard").clicked() {
-                                open = false;
-                            }
-                        }
-                        if ui.button("Cancel").clicked() {
-                            self.try_close = false;
-                            self.try_save = false;
-                        }
-                        if ui.button("Save").clicked() {
-                            self.save(library, true);
-                            self.try_save = false;
-                            open = !self.try_close;
-                        }
-                    })
+            let modal = egui_modal::Modal::new(ctx, format!("editor_confirm_save_{}", self.id));
+            modal.show(|ui| {
+                modal.title(ui, "Confirm Save");
+                ui.horizontal(|ui| {
+                    modal.icon(ui, egui_modal::Icon::Warning);
+                    modal.body(
+                        ui,
+                        format!(
+                            "A character definition with the name {} exists, overwrite?",
+                            self.char_name
+                        ),
+                    );
                 });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    if modal.button(ui, "Save").clicked() {
+                        self.save(library, true);
+                        self.try_save = false;
+                        open = !self.try_close;
+                    }
+                    if modal.suggested_button(ui, "Cancel").clicked() {
+                        self.try_close = false;
+                        self.try_save = false;
+                    }
+                    if self.try_close {
+                        if modal.caution_button(ui, "Discard").clicked() {
+                            open = false;
+                        }
+                    }
+                });
+            });
+            modal.open();
         }
         open && !force_close
     }
@@ -357,13 +350,15 @@ impl CharEditor {
             }
             library.insert(self.char_name.clone(), self.character.clone());
             self.prev_name = Some(self.char_name.clone());
+            self.modified = false;
             true
         }
     }
 
     /// Sets the `to_top` flag
-    pub fn to_top(&mut self) {
-        self.to_top = true;
+    pub fn to_top(&mut self, ctx: &egui::Context) {
+        let gui_id = egui::Id::new(format!("editor_window_{}", self.id));
+        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, gui_id));
     }
 
     /// Returns the character name

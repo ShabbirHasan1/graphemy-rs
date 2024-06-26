@@ -1056,6 +1056,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "egui-modal"
+version = "0.3.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "738cdffefd15dbb6a5fff75d118eee82a9e894bbfa45e41c24d7de42519fa673"
+dependencies = [
+ "egui",
+]
+
+[[package]]
 name = "egui-wgpu"
 version = "0.27.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1672,6 +1681,7 @@ dependencies = [
  "clap",
  "eframe",
  "egui",
+ "egui-modal",
  "egui_commonmark",
  "egui_extras",
  "egui_file",

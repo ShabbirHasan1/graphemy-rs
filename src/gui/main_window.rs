@@ -77,7 +77,6 @@ impl App for MainWindow {
             Some(savefile) => {
                 let open_char_cmd = self.side_bar.update(&savefile.characters, ctx, _frame);
                 if let Some(cmd) = open_char_cmd {
-                    println!("{:?}", cmd);
                     match cmd {
                         side_bar::OpenCharCmd::New => self.open_editors.push(
                             char_editor::CharEditor::new(self.editor_counter, &savefile.settings),
@@ -89,7 +88,7 @@ impl App for MainWindow {
                                 .filter(|ed| ed.char_name() == name)
                                 .next()
                             {
-                                ed.to_top();
+                                ed.to_top(ctx);
                             } else if let Some(ed) = char_editor::CharEditor::with_char(
                                 &name,
                                 &savefile.characters,
@@ -156,7 +155,7 @@ impl App for MainWindow {
                             }
                         }
                         if ui.button("Exit").clicked() {
-                            std::process::exit(0);
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close)
                         }
                     });
                 });

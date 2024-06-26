@@ -23,6 +23,7 @@ pub(super) fn show(
     active_structure: &mut CharStructure,
     id: i32,
     sel_component: &mut Option<SelComponent>,
+    modified: &mut bool,
 ) -> Option<CompPanelCommand> {
     let mut ret = None;
     egui::SidePanel::right(format!("editor_side_panel_{}", id))
@@ -63,6 +64,7 @@ pub(super) fn show(
                                     if ui.button("Delete").clicked() {
                                         schedule_delete = Some(SelComponent::Component(idx));
                                         ui.close_menu();
+                                        *modified = true;
                                     }
                                 });
                                 ui.end_row();
@@ -92,6 +94,7 @@ pub(super) fn show(
                                     {
                                         schedule_delete = Some(SelComponent::Next(idx));
                                         ui.close_menu();
+                                        *modified = true;
                                     }
                                 });
                                 ui.end_row();

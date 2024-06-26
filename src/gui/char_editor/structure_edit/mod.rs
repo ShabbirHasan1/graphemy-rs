@@ -65,6 +65,8 @@ impl StructureEditor {
         structure: &mut CharStructure,
         sel_component: &mut Option<super::SelComponent>,
         settings: &FileSettings,
+        focused: bool,
+        modified: &mut bool,
     ) {
         let (response, painter) = ui.allocate_painter(
             egui::Vec2::new(ui.available_width() - 5.0, ui.available_height() - 5.0),
@@ -283,6 +285,7 @@ impl StructureEditor {
                 }
                 if !response.is_pointer_button_down_on() {
                     self.edit_state = EditState::Idle;
+                    *modified = true;
                 }
             }
             EditState::PlaceComponent(comp) => {
@@ -294,7 +297,12 @@ impl StructureEditor {
                 }
                 if response.clicked() {
                     structure.components.push(comp.clone());
-                    self.edit_state = EditState::Idle
+                    self.edit_state = EditState::Idle;
+                    *modified = true;
+                } else if focused
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+                {
+                    self.edit_state = EditState::Idle;
                 }
             }
             EditState::PlaceNext(pos) => {
@@ -306,7 +314,12 @@ impl StructureEditor {
                 }
                 if response.clicked() {
                     structure.next.push((pos.clone(), Vec::new()));
-                    self.edit_state = EditState::Idle
+                    self.edit_state = EditState::Idle;
+                    *modified = true;
+                } else if focused
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+                {
+                    self.edit_state = EditState::Idle;
                 }
             }
             EditState::DrawPath(path_draw) => {
@@ -323,7 +336,12 @@ impl StructureEditor {
                         path_draw.finalize(),
                     );
                     structure.components.push(new_path);
-                    self.edit_state = EditState::Idle
+                    self.edit_state = EditState::Idle;
+                    *modified = true;
+                } else if focused
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+                {
+                    self.edit_state = EditState::Idle;
                 }
             }
         };
@@ -332,7 +350,7 @@ impl StructureEditor {
             self.view.translate((response.drag_delta() / -scale).into());
         }
         if response.hovered() {
-            // handle scroll to zoom
+            // handle scroll to zoomdialog
             ui.input(|input| {
                 let scroll = -input.raw_scroll_delta.y;
                 if scroll != 0.0 {

@@ -64,7 +64,7 @@ impl MenuBar {
                         ui.close_menu();
                     }
                     if ui.small_button("Exit").clicked() {
-                        std::process::exit(0);
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 });
                 if let Some(ref savefile) = &cur_file {

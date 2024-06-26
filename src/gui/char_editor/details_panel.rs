@@ -15,6 +15,7 @@ pub(super) fn show(
     component_names: &Vec<String>,
     settings: &FileSettings,
     snap_increment: f32,
+    modified: &mut bool,
 ) {
     egui::TopBottomPanel::bottom(format!("editor_details_{}", id))
         .min_height(140.0)
@@ -27,7 +28,14 @@ pub(super) fn show(
                 if !c.is_path() {
                     ui.horizontal(|ui| {
                         ui.label("Position");
-                        pos_entry(ui, &mut c.pos, component_names, settings, snap_increment);
+                        pos_entry(
+                            ui,
+                            &mut c.pos,
+                            component_names,
+                            settings,
+                            snap_increment,
+                            modified,
+                        );
                     });
                 }
                 match &mut c.comp {
@@ -37,7 +45,9 @@ pub(super) fn show(
                         stroke,
                     } => {
                         ui.horizontal(|ui| {
-                            ui.checkbox(fill, "fill");
+                            if ui.checkbox(fill, "fill").changed() {
+                                *modified = true;
+                            };
                             ui.allocate_space((50.0, 0.0).into());
                             ui.label("stroke");
                             let stroke_text = match stroke {
@@ -55,6 +65,7 @@ pub(super) fn show(
                                         .clicked()
                                     {
                                         *stroke = None;
+                                        *modified = true;
                                         ui.close_menu()
                                     }
                                     for stroke_option in settings.stroke_settings.keys() {
@@ -69,13 +80,21 @@ pub(super) fn show(
                                             .clicked()
                                         {
                                             *stroke = Some(stroke_option.clone());
+                                            *modified = true;
                                             ui.close_menu()
                                         }
                                     }
                                 })
                         });
                         egui::ScrollArea::vertical().show(ui, |ui| {
-                            path_segments(ui, segments, component_names, settings, snap_increment);
+                            path_segments(
+                                ui,
+                                segments,
+                                component_names,
+                                settings,
+                                snap_increment,
+                                modified,
+                            );
                             ui.allocate_space(ui.available_size());
                         });
                     }
@@ -91,9 +110,9 @@ pub(super) fn show(
                 ui.allocate_space((0.0, 5.0).into());
                 ui.horizontal(|ui| {
                     ui.label("Next position");
-                    pos_entry(ui, pos, component_names, settings, snap_increment);
+                    pos_entry(ui, pos, component_names, settings, snap_increment, modified);
                 });
-                cond_panel::show(ui, cond, &format!("next_{id}"))
+                cond_panel::show(ui, cond, &format!("next_{id}"), modified)
             }
             None => {
                 ui.label("no component selected");
@@ -108,23 +127,34 @@ fn pos_entry(
     components: &Vec<String>,
     settings: &FileSettings,
     snap_increment: f32,
+    modified: &mut bool,
 ) {
     ui.allocate_space((ui.available_width() - 150.0, 0.0).into());
     ui.menu_button("⚓", |ui| {
-        anchor_panel(ui, &mut pos.anchor, components, settings);
+        anchor_panel(ui, &mut pos.anchor, components, settings, modified);
     });
-    ui.add_sized(
-        (50.0, 18.0),
-        egui::DragValue::new(&mut pos.offset.x)
-            .prefix("x ")
-            .speed(snap_increment),
-    );
-    ui.add_sized(
-        (50.0, 18.0),
-        egui::DragValue::new(&mut pos.offset.y)
-            .prefix("y ")
-            .speed(snap_increment),
-    );
+    if ui
+        .add_sized(
+            (50.0, 18.0),
+            egui::DragValue::new(&mut pos.offset.x)
+                .prefix("x ")
+                .speed(snap_increment),
+        )
+        .changed()
+    {
+        *modified = true;
+    };
+    if ui
+        .add_sized(
+            (50.0, 18.0),
+            egui::DragValue::new(&mut pos.offset.y)
+                .prefix("y ")
+                .speed(snap_increment),
+        )
+        .changed()
+    {
+        *modified = true;
+    };
 }
 
 /// Shows the anchor position editing panel
@@ -133,6 +163,7 @@ fn anchor_panel(
     anchor: &mut CharPositionAnchor,
     components: &Vec<String>,
     settings: &FileSettings,
+    modified: &mut bool,
 ) {
     let type_text = match anchor {
         CharPositionAnchor::Origin => "Origin",
@@ -146,10 +177,12 @@ fn anchor_panel(
     ui.menu_button(type_text, |ui| {
         if ui.selectable_label(false, "Origin").clicked() {
             *anchor = CharPositionAnchor::Origin;
+            *modified = true;
             ui.close_menu();
         }
         if ui.selectable_label(false, "Parent bounding box").clicked() {
             *anchor = CharPositionAnchor::BoundingBox(settings.main_direction.to_bb_anchor());
+            *modified = true;
         }
         ui.menu_button("Sibling Origin", |ui| {
             for name in components {
@@ -158,6 +191,7 @@ fn anchor_panel(
                         tag: name.clone(),
                         anchor: Box::new(CharPositionAnchor::Origin),
                     };
+                    *modified = true;
                 }
             }
         });
@@ -170,13 +204,14 @@ fn anchor_panel(
                             BoundingBoxAnchor::origin(),
                         )),
                     };
+                    *modified = true;
                 }
             }
         });
     });
     match anchor {
         CharPositionAnchor::Origin => {}
-        CharPositionAnchor::BoundingBox(bba) => bb_anchor_adjust(ui, bba),
+        CharPositionAnchor::BoundingBox(bba) => bb_anchor_adjust(ui, bba, modified),
         CharPositionAnchor::Sibling { tag, anchor } => {
             ui.menu_button(tag.clone(), |ui| {
                 for comp in components {
@@ -188,7 +223,7 @@ fn anchor_panel(
             match anchor.as_mut() {
                 CharPositionAnchor::Origin => {}
                 CharPositionAnchor::BoundingBox(bba) => {
-                    bb_anchor_adjust(ui, bba);
+                    bb_anchor_adjust(ui, bba, modified);
                 }
                 _ => unreachable!(),
             };
@@ -197,7 +232,7 @@ fn anchor_panel(
 }
 
 /// Shows the editing components for adjusting a bounding box anchor
-fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor) {
+fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor, modified: &mut bool) {
     let (mut x_ena, mut x_val) = match anchor.horizontal {
         Some(val) => (true, val),
         None => (false, 0.0),
@@ -207,22 +242,36 @@ fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor) {
         None => (false, 0.0),
     };
     ui.horizontal(|ui| {
-        ui.checkbox(&mut x_ena, "");
-        ui.add_sized(
-            (50.0, 18.0),
-            egui::DragValue::new(&mut x_val)
-                .prefix("x ")
-                .clamp_range(0.0..=1.0)
-                .speed(0.02),
-        );
-        ui.checkbox(&mut y_ena, "");
-        ui.add_sized(
-            (50.0, 18.0),
-            egui::DragValue::new(&mut y_val)
-                .prefix("y ")
-                .clamp_range(0.0..=1.0)
-                .speed(0.02),
-        );
+        if ui.checkbox(&mut x_ena, "").changed() {
+            *modified = true;
+        };
+        if ui
+            .add_sized(
+                (50.0, 18.0),
+                egui::DragValue::new(&mut x_val)
+                    .prefix("x ")
+                    .clamp_range(0.0..=1.0)
+                    .speed(0.02),
+            )
+            .changed()
+        {
+            *modified = true;
+        };
+        if ui.checkbox(&mut y_ena, "").changed() {
+            *modified = true;
+        };
+        if ui
+            .add_sized(
+                (50.0, 18.0),
+                egui::DragValue::new(&mut y_val)
+                    .prefix("y ")
+                    .clamp_range(0.0..=1.0)
+                    .speed(0.02),
+            )
+            .changed()
+        {
+            *modified = true;
+        };
     });
     anchor.horizontal = match (x_ena, x_val) {
         (true, val) => Some(val),
@@ -241,6 +290,7 @@ fn path_segments(
     component_names: &Vec<String>,
     settings: &FileSettings,
     snap_increment: f32,
+    modified: &mut bool,
 ) {
     for (idx, seg) in segments.iter_mut().enumerate() {
         match seg {
@@ -248,14 +298,14 @@ fn path_segments(
                 ui.horizontal(|ui| {
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("move");
-                    pos_entry(ui, pos, component_names, settings, snap_increment);
+                    pos_entry(ui, pos, component_names, settings, snap_increment, modified);
                 });
             }
             PathSegment::Line(pos) => {
                 ui.horizontal(|ui| {
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("line");
-                    pos_entry(ui, pos, component_names, settings, snap_increment);
+                    pos_entry(ui, pos, component_names, settings, snap_increment, modified);
                 });
             }
             PathSegment::Bezier(positions) => {
@@ -268,6 +318,7 @@ fn path_segments(
                         component_names,
                         settings,
                         snap_increment,
+                        modified,
                     );
                 });
                 ui.horizontal(|ui| {
@@ -277,6 +328,7 @@ fn path_segments(
                         component_names,
                         settings,
                         snap_increment,
+                        modified,
                     );
                 });
                 ui.horizontal(|ui| {
@@ -286,6 +338,7 @@ fn path_segments(
                         component_names,
                         settings,
                         snap_increment,
+                        modified,
                     );
                 });
             }
