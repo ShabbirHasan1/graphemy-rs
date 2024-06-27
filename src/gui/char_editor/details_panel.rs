@@ -292,10 +292,14 @@ fn path_segments(
     snap_increment: f32,
     modified: &mut bool,
 ) {
+    let mut queue_delete = None;
     for (idx, seg) in segments.iter_mut().enumerate() {
         match seg {
             PathSegment::Move(pos) => {
                 ui.horizontal(|ui| {
+                    if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
+                        queue_delete = Some(idx);
+                    }
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("move");
                     pos_entry(ui, pos, component_names, settings, snap_increment, modified);
@@ -303,6 +307,9 @@ fn path_segments(
             }
             PathSegment::Line(pos) => {
                 ui.horizontal(|ui| {
+                    if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
+                        queue_delete = Some(idx);
+                    }
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("line");
                     pos_entry(ui, pos, component_names, settings, snap_increment, modified);
@@ -310,6 +317,9 @@ fn path_segments(
             }
             PathSegment::Bezier(positions) => {
                 ui.horizontal(|ui| {
+                    if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
+                        queue_delete = Some(idx);
+                    }
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("bezier");
                     pos_entry(
@@ -342,6 +352,23 @@ fn path_segments(
                     );
                 });
             }
+        }
+    }
+    if let Some(idx) = queue_delete {
+        if segments.len() > 1 {
+            segments.remove(idx);
+            if idx == 0 {
+                segments.get_mut(0).map(|seg| match seg {
+                    PathSegment::Line(to) => {
+                        *seg = PathSegment::Move(to.clone());
+                    }
+                    PathSegment::Bezier(pos) => {
+                        *seg = PathSegment::Move(pos[2].clone());
+                    }
+                    _ => {}
+                });
+            }
+            *modified = true;
         }
     }
 }
