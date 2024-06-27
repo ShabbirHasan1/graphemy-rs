@@ -316,6 +316,8 @@ enum PathEditCommand {
     Delete(usize),
     SplitSeg(usize),
     SplitPath(usize),
+    ToLine(usize),
+    ToBezier(usize),
     Close(usize),
 }
 
@@ -490,6 +492,19 @@ fn path_segments(
                 }
             }
         }
+        Some(PathEditCommand::ToLine(idx)) => {
+            segments.get_mut(idx).map(|s| s.to_line());
+        }
+        Some(PathEditCommand::ToBezier(idx)) => {
+            let prev_pos = segments
+                .get(idx - 1)
+                .map(|s| s.last_pos())
+                .flatten()
+                .map(|p| p.clone());
+            if let Some(prev) = prev_pos {
+                segments.get_mut(idx).map(|s| s.to_bezier(prev.offset));
+            }
+        }
         _ => {}
     }
 }
@@ -519,6 +534,20 @@ fn path_seg_common(ui: &mut egui::Ui, idx: usize, normal: bool) -> Option<PathEd
                 .clicked()
             {
                 ret = Some(PathEditCommand::Close(idx));
+                ui.close_menu();
+            };
+            if ui
+                .selectable_label(false, "Convert to linear")
+                .clicked()
+            {
+                ret = Some(PathEditCommand::ToLine(idx));
+                ui.close_menu();
+            };
+            if ui
+                .selectable_label(false, "Convert to bezier")
+                .clicked()
+            {
+                ret = Some(PathEditCommand::ToBezier(idx));
                 ui.close_menu();
             };
         }

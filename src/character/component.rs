@@ -87,6 +87,17 @@ impl PathSegment {
         }
     }
 
+    /// Converts the segment to a bezier segment
+    pub fn to_line(&mut self) {
+        match self {
+            PathSegment::Bezier([_, _, pos]) | PathSegment::Move(pos) => {
+                *self = PathSegment::Line(pos.clone())
+            }
+            PathSegment::Line(_) => {}
+            PathSegment::Close => {}
+        }
+    }
+
     pub fn to_components(path: &mut Vec<Self>) -> Vec<Vec<&mut Self>> {
         let mut out_vec = Vec::new();
         let mut comp_vec = Vec::new();
