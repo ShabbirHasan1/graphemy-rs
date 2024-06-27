@@ -44,59 +44,17 @@ pub(super) fn show(
                         fill,
                         stroke,
                     } => {
-                        ui.horizontal(|ui| {
-                            if ui.checkbox(fill, "fill").changed() {
-                                *modified = true;
-                            };
-                            ui.allocate_space((50.0, 0.0).into());
-                            ui.label("stroke");
-                            let stroke_text = match stroke {
-                                None => "none".to_string(),
-                                Some(stroke_name) => stroke_name.clone(),
-                            };
-                            egui::ComboBox::from_id_source(format!("stroke_sel_{}", id))
-                                .selected_text(stroke_text)
-                                .show_ui(ui, |ui| {
-                                    if ui
-                                        .add_sized(
-                                            (ui.available_width(), 18.0),
-                                            egui::SelectableLabel::new(stroke.is_none(), "none"),
-                                        )
-                                        .clicked()
-                                    {
-                                        *stroke = None;
-                                        *modified = true;
-                                        ui.close_menu()
-                                    }
-                                    for stroke_option in settings.stroke_settings.keys() {
-                                        if ui
-                                            .add_sized(
-                                                (ui.available_width(), 18.0),
-                                                egui::SelectableLabel::new(
-                                                    *stroke == Some(stroke_option.clone()),
-                                                    stroke_option,
-                                                ),
-                                            )
-                                            .clicked()
-                                        {
-                                            *stroke = Some(stroke_option.clone());
-                                            *modified = true;
-                                            ui.close_menu()
-                                        }
-                                    }
-                                })
-                        });
-                        egui::ScrollArea::vertical().show(ui, |ui| {
-                            path_segments(
-                                ui,
-                                segments,
-                                component_names,
-                                settings,
-                                snap_increment,
-                                modified,
-                            );
-                            ui.allocate_space(ui.available_size());
-                        });
+                        path_edit(
+                            ui,
+                            id,
+                            segments,
+                            fill,
+                            stroke,
+                            component_names,
+                            settings,
+                            snap_increment,
+                            modified,
+                        );
                     }
                     CharComponent::Reference => {
                         ui.allocate_space(ui.available_size());
@@ -283,6 +241,81 @@ fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor, modified:
     }
 }
 
+/// Draws the path details editor
+fn path_edit(
+    ui: &mut egui::Ui,
+    id: i32,
+    segments: &mut Vec<PathSegment>,
+    fill: &mut bool,
+    stroke: &mut Option<String>,
+    component_names: &Vec<String>,
+    settings: &FileSettings,
+    snap_increment: f32,
+    modified: &mut bool,
+) {
+    ui.horizontal(|ui| {
+        if ui.checkbox(fill, "fill").changed() {
+            *modified = true;
+        };
+        ui.allocate_space((50.0, 0.0).into());
+        ui.label("stroke");
+        let stroke_text = match stroke {
+            None => "none".to_string(),
+            Some(stroke_name) => stroke_name.clone(),
+        };
+        egui::ComboBox::from_id_source(format!("stroke_sel_{}", id))
+            .selected_text(stroke_text)
+            .show_ui(ui, |ui| {
+                if ui
+                    .add_sized(
+                        (ui.available_width(), 18.0),
+                        egui::SelectableLabel::new(stroke.is_none(), "none"),
+                    )
+                    .clicked()
+                {
+                    *stroke = None;
+                    *modified = true;
+                    ui.close_menu()
+                }
+                for stroke_option in settings.stroke_settings.keys() {
+                    if ui
+                        .add_sized(
+                            (ui.available_width(), 18.0),
+                            egui::SelectableLabel::new(
+                                *stroke == Some(stroke_option.clone()),
+                                stroke_option,
+                            ),
+                        )
+                        .clicked()
+                    {
+                        *stroke = Some(stroke_option.clone());
+                        *modified = true;
+                        ui.close_menu()
+                    }
+                }
+            });
+        if ui.button("close").clicked() {
+            segments.push(PathSegment::Close);
+            *modified = true;
+        }
+    });
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        path_segments(
+            ui,
+            segments,
+            component_names,
+            settings,
+            snap_increment,
+            modified,
+        );
+        ui.allocate_space(ui.available_size());
+    });
+}
+
+enum PathEditCommand {
+    Delete(usize),
+}
+
 /// Creates position editing fields for all components in a path
 fn path_segments(
     ui: &mut egui::Ui,
@@ -292,24 +325,23 @@ fn path_segments(
     snap_increment: f32,
     modified: &mut bool,
 ) {
-    let mut queue_delete = None;
+    let mut command = None;
     for (idx, seg) in segments.iter_mut().enumerate() {
         match seg {
             PathSegment::Move(pos) => {
                 ui.horizontal(|ui| {
-                    if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
-                        queue_delete = Some(idx);
-                    }
-                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
+                    if let Some(cmd) = path_seg_common(ui, idx) {
+                        command = Some(cmd)
+                    };
                     ui.label("move");
                     pos_entry(ui, pos, component_names, settings, snap_increment, modified);
                 });
             }
             PathSegment::Line(pos) => {
                 ui.horizontal(|ui| {
-                    if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
-                        queue_delete = Some(idx);
-                    }
+                    if let Some(cmd) = path_seg_common(ui, idx) {
+                        command = Some(cmd)
+                    };
                     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("line");
                     pos_entry(ui, pos, component_names, settings, snap_increment, modified);
@@ -317,10 +349,9 @@ fn path_segments(
             }
             PathSegment::Bezier(positions) => {
                 ui.horizontal(|ui| {
-                    if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
-                        queue_delete = Some(idx);
-                    }
-                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
+                    if let Some(cmd) = path_seg_common(ui, idx) {
+                        command = Some(cmd)
+                    };
                     ui.label("bezier");
                     pos_entry(
                         ui,
@@ -352,23 +383,54 @@ fn path_segments(
                     );
                 });
             }
-        }
-    }
-    if let Some(idx) = queue_delete {
-        if segments.len() > 1 {
-            segments.remove(idx);
-            if idx == 0 {
-                segments.get_mut(0).map(|seg| match seg {
-                    PathSegment::Line(to) => {
-                        *seg = PathSegment::Move(to.clone());
-                    }
-                    PathSegment::Bezier(pos) => {
-                        *seg = PathSegment::Move(pos[2].clone());
-                    }
-                    _ => {}
+            PathSegment::Close => {
+                ui.horizontal(|ui| {
+                    if let Some(cmd) = path_seg_common(ui, idx) {
+                        command = Some(cmd)
+                    };
+                    ui.label("close");
                 });
             }
-            *modified = true;
         }
     }
+    match command {
+        Some(PathEditCommand::Delete(idx)) => {
+            let can_delete = segments
+                .get(idx + 1)
+                .map(|s| s.is_normal())
+                .unwrap_or_default()
+                || ((idx > 0)
+                    && segments
+                        .get(idx - 1)
+                        .map(|s| s.is_normal())
+                        .unwrap_or_default());
+            if can_delete {
+                let seg = segments.remove(idx);
+                if seg.is_move() {
+                    segments.get_mut(0).map(|seg| match seg {
+                        PathSegment::Line(to) => {
+                            *seg = PathSegment::Move(to.clone());
+                        }
+                        PathSegment::Bezier(pos) => {
+                            *seg = PathSegment::Move(pos[2].clone());
+                        }
+                        _ => {}
+                    });
+                }
+                *modified = true;
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Draws segments common to all path segment types: delete button and index label
+fn path_seg_common(ui: &mut egui::Ui, idx: usize) -> Option<PathEditCommand> {
+    let ret = if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
+        Some(PathEditCommand::Delete(idx))
+    } else {
+        None
+    };
+    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
+    ret
 }

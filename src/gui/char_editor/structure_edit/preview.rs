@@ -54,11 +54,11 @@ impl<'a> CharPreview<'a> {
         partially_resolved: &PartiallyResolvedChar,
     ) -> Self {
         Self {
-            components: vec![ComponentPreview::Path(
-                path.iter_mut()
-                    .map(|seg| PathSegPreview::from_seg(seg, transform, partially_resolved))
-                    .collect(),
-            )],
+            components: vec![ComponentPreview::Path(path_preview(
+                path,
+                transform,
+                partially_resolved,
+            ))],
         }
     }
 
@@ -288,12 +288,7 @@ impl<'a> ComponentPreview<'a> {
                 ref mut segments,
                 fill: _,
                 stroke: _,
-            } => Self::Path(
-                segments
-                    .iter_mut()
-                    .map(|seg| PathSegPreview::from_seg(seg, transform, partially_resolved))
-                    .collect(),
-            ),
+            } => Self::Path(path_preview(segments, transform, partially_resolved)),
         }
     }
 
@@ -362,6 +357,7 @@ pub(super) enum PathSegPreview<'a> {
     Move(PreviewPosition<'a>),
     Line(PreviewPosition<'a>),
     Bezier([PreviewPosition<'a>; 3]),
+    Close(Vec2),
 }
 
 impl<'a> PathSegPreview<'a> {
@@ -370,6 +366,7 @@ impl<'a> PathSegPreview<'a> {
         seg: &'a mut PathSegment,
         transform: &Affine2,
         partially_resolved: &PartiallyResolvedChar,
+        comp_first: Vec2,
     ) -> Self {
         match seg {
             PathSegment::Move(pos) => {
@@ -418,6 +415,7 @@ impl<'a> PathSegPreview<'a> {
                     res_iter.next().unwrap(),
                 ])
             }
+            PathSegment::Close => Self::Close(comp_first),
         }
     }
 
@@ -477,6 +475,13 @@ impl<'a> PathSegPreview<'a> {
                 }));
                 ppos[2].resolved_pos
             }
+            Self::Close(pos) => {
+                painter.line_segment(
+                    [prev_pos.to_egui(), pos.to_egui()],
+                    egui::Stroke::new(2.0, egui::Color32::WHITE),
+                );
+                pos.clone()
+            }
         }
     }
 
@@ -504,6 +509,7 @@ impl<'a> PathSegPreview<'a> {
                     painter.circle_filled(anchor.to_egui(), 3.0, egui::Color32::WHITE);
                 }
             }
+            Self::Close(_) => {}
         }
     }
 
@@ -518,6 +524,31 @@ impl<'a> PathSegPreview<'a> {
                 }
             }
             Self::Bezier(ppos) => ppos.get(pidx).map(|p| p.resolved_pos),
+            Self::Close(_) => None,
         }
     }
+}
+
+fn path_preview<'a>(
+    path: &'a mut Vec<PathSegment>,
+    transform: &Affine2,
+    partially_resolved: &PartiallyResolvedChar,
+) -> Vec<PathSegPreview<'a>> {
+    let components = PathSegment::to_components(path);
+    let segs = components.into_iter().flat_map(|comp| {
+        let first = comp
+            .get(0)
+            .map(|c| {
+                c.last_pos()
+                    .map(|pos| {
+                        pos.resolve(transform, &partially_resolved, false)
+                            .unwrap_or_default()
+                    })
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
+        comp.into_iter()
+            .map(move |seg| PathSegPreview::from_seg(seg, transform, partially_resolved, first))
+    });
+    segs.collect()
 }

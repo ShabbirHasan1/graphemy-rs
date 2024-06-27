@@ -43,7 +43,7 @@ impl PathDraw {
     ) {
         let path_len = self.path.len();
         let prev_pos = if path_len >= 2 {
-            if let Some(pos) = self.path.get(path_len - 2).map(|seg| seg.last_pos()) {
+            if let Some(Some(pos)) = self.path.get(path_len - 2).map(|seg| seg.last_pos()) {
                 pos.offset
             } else {
                 Vec2::ZERO
@@ -57,8 +57,9 @@ impl PathDraw {
 
         match self.state {
             PathDrawState::Place => {
-                let last_pos = self.path.get_mut(path_len - 1).unwrap().last_pos_mut();
-                last_pos.offset = position;
+                if let Some(last_pos) = self.path.get_mut(path_len - 1).unwrap().last_pos_mut() {
+                    last_pos.offset = position;
+                }
                 if let Some(PathSegment::Bezier([_, pos, _])) = self.path.get_mut(path_len - 1) {
                     pos.offset = position;
                 }

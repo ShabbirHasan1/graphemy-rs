@@ -67,6 +67,7 @@ impl Selection {
                     SelectPos::bezier(ppos[2].resolved_pos, cidx, sidx, 2),
                 ],
             },
+            PathSegPreview::Close(_) => Self { points: vec![] },
         }
     }
 

@@ -11,6 +11,8 @@ pub enum PathSegment {
     Line(CharPosition),
     /// Draws a cubic bezier spline segment using the given points starting from the drawing cursor position
     Bezier([CharPosition; 3]),
+    /// Closes the current path component
+    Close,
 }
 
 impl PathSegment {
@@ -36,22 +38,41 @@ impl PathSegment {
                     .map(|p| BoundingBox::from(*p))
                     .fold(BoundingBox::NOTHING, |a, b| a.max(&b)))
             }
+            PathSegment::Close => Ok(BoundingBox::NOTHING),
         }
     }
 
     /// Returns the last position of the segment, i.e. the position of the drawing cursor after drawing the segment
-    pub fn last_pos(&self) -> &CharPosition {
+    pub fn last_pos(&self) -> Option<&CharPosition> {
         match self {
-            PathSegment::Line(pos) | PathSegment::Move(pos) => pos,
-            PathSegment::Bezier([_, _, pos]) => pos,
+            PathSegment::Line(pos) | PathSegment::Move(pos) => Some(pos),
+            PathSegment::Bezier([_, _, pos]) => Some(pos),
+            PathSegment::Close => None,
         }
     }
 
     /// Returns a mutable reference to the last position of the segment, i.e. the position of the drawing cursor after drawing the segment
-    pub fn last_pos_mut(&mut self) -> &mut CharPosition {
+    pub fn last_pos_mut(&mut self) -> Option<&mut CharPosition> {
         match self {
-            PathSegment::Line(pos) | PathSegment::Move(pos) => pos,
-            PathSegment::Bezier([_, _, pos]) => pos,
+            PathSegment::Line(pos) | PathSegment::Move(pos) => Some(pos),
+            PathSegment::Bezier([_, _, pos]) => Some(pos),
+            PathSegment::Close => None,
+        }
+    }
+
+    /// Returns true if the segment is a normal segment, i.e. not a move or close segment
+    pub fn is_normal(&self) -> bool {
+        match self {
+            Self::Bezier(_) | Self::Line(_) => true,
+            Self::Move(_) | Self::Close => false,
+        }
+    }
+
+    /// Returns true if the segment is a [PathSegment::Move] segment
+    pub fn is_move(&self) -> bool {
+        match self {
+            Self::Move(_) => true,
+            _ => false,
         }
     }
 
@@ -62,7 +83,27 @@ impl PathSegment {
                 *self = PathSegment::Bezier([CharPosition::new(prev_pos), pos.clone(), pos.clone()])
             }
             PathSegment::Bezier(_) => {}
+            PathSegment::Close => {}
         }
+    }
+
+    pub fn to_components(path: &mut Vec<Self>) -> Vec<Vec<&mut Self>> {
+        let mut out_vec = Vec::new();
+        let mut comp_vec = Vec::new();
+        for seg in path {
+            match seg {
+                s @ PathSegment::Close => {
+                    comp_vec.push(s);
+                    out_vec.push(comp_vec);
+                    comp_vec = Vec::new();
+                }
+                s => {
+                    comp_vec.push(s);
+                }
+            }
+        }
+        out_vec.push(comp_vec);
+        out_vec
     }
 }
 

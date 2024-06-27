@@ -173,6 +173,9 @@ impl Character {
                                     resolved[2].y,
                                 ));
                             }
+                            PathSegment::Close => {
+                                path_data = path_data.close();
+                            }
                         }
                     }
 

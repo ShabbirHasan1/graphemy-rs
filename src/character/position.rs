@@ -96,7 +96,7 @@ impl CharPositionAnchor {
 }
 
 /// A character position consisting of an anchor and an offset from that anchor
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CharPosition {
     pub offset: Vec2,
     #[serde(default, skip_serializing_if = "CharPositionAnchor::is_origin")]
