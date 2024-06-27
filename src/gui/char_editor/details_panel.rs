@@ -314,6 +314,9 @@ fn path_edit(
 
 enum PathEditCommand {
     Delete(usize),
+    SplitSeg(usize),
+    SplitPath(usize),
+    Close(usize),
 }
 
 /// Creates position editing fields for all components in a path
@@ -330,7 +333,7 @@ fn path_segments(
         match seg {
             PathSegment::Move(pos) => {
                 ui.horizontal(|ui| {
-                    if let Some(cmd) = path_seg_common(ui, idx) {
+                    if let Some(cmd) = path_seg_common(ui, idx, false) {
                         command = Some(cmd)
                     };
                     ui.label("move");
@@ -339,17 +342,16 @@ fn path_segments(
             }
             PathSegment::Line(pos) => {
                 ui.horizontal(|ui| {
-                    if let Some(cmd) = path_seg_common(ui, idx) {
+                    if let Some(cmd) = path_seg_common(ui, idx, true) {
                         command = Some(cmd)
                     };
-                    ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
                     ui.label("line");
                     pos_entry(ui, pos, component_names, settings, snap_increment, modified);
                 });
             }
             PathSegment::Bezier(positions) => {
                 ui.horizontal(|ui| {
-                    if let Some(cmd) = path_seg_common(ui, idx) {
+                    if let Some(cmd) = path_seg_common(ui, idx, true) {
                         command = Some(cmd)
                     };
                     ui.label("bezier");
@@ -385,7 +387,7 @@ fn path_segments(
             }
             PathSegment::Close => {
                 ui.horizontal(|ui| {
-                    if let Some(cmd) = path_seg_common(ui, idx) {
+                    if let Some(cmd) = path_seg_common(ui, idx, false) {
                         command = Some(cmd)
                     };
                     ui.label("close");
@@ -420,17 +422,107 @@ fn path_segments(
                 *modified = true;
             }
         }
+        Some(PathEditCommand::SplitSeg(idx)) => {
+            let prev_pos = segments
+                .get(idx - 1)
+                .map(|s| s.last_pos())
+                .flatten()
+                .map(|p| p.clone());
+            match segments.get_mut(idx) {
+                Some(PathSegment::Line(pos)) => {
+                    let prev_pos = prev_pos.unwrap_or_else(|| pos.clone());
+                    let end_pos = pos.clone();
+                    let midpoint = (prev_pos.offset + end_pos.offset) / 2.0;
+                    pos.offset = midpoint;
+                    segments.insert(
+                        idx + 1,
+                        PathSegment::Line(CharPosition::new(end_pos.offset)),
+                    )
+                }
+                Some(PathSegment::Bezier([pos1, pos2, pos3])) => {
+                    let prev_pos = prev_pos.unwrap_or_else(|| pos1.clone());
+                    let end_pos = pos3.clone();
+                    let end_control_pos = pos2.clone();
+                    let midpoint = (prev_pos.offset * 0.125)
+                        + (pos1.offset * 0.375)
+                        + (pos2.offset * 0.375)
+                        + (pos3.offset * 0.125);
+                    pos2.offset = midpoint;
+                    pos3.offset = midpoint;
+                    segments.insert(
+                        idx + 1,
+                        PathSegment::Bezier([
+                            CharPosition::new(midpoint),
+                            CharPosition::new(end_control_pos.offset),
+                            CharPosition::new(end_pos.offset),
+                        ]),
+                    )
+                }
+                _ => {}
+            }
+        }
+        Some(PathEditCommand::SplitPath(idx)) => {
+            let pos = segments
+                .get(idx)
+                .map(|s| s.last_pos())
+                .flatten()
+                .map(|p| p.clone())
+                .unwrap_or_default();
+            if idx < segments.len() {
+                segments.insert(idx + 1, PathSegment::Move(pos))
+            }
+        }
+        Some(PathEditCommand::Close(idx)) => {
+            let pos = segments
+                .get(idx)
+                .map(|s| s.last_pos())
+                .flatten()
+                .map(|p| p.clone())
+                .unwrap_or_default();
+            let next_is_normal = segments
+                .get(idx + 1)
+                .map(|s| s.is_normal())
+                .unwrap_or_default();
+            if idx < segments.len() {
+                segments.insert(idx + 1, PathSegment::Close);
+                if next_is_normal {
+                    segments.insert(idx + 2, PathSegment::Move(pos))
+                }
+            }
+        }
         _ => {}
     }
 }
 
 /// Draws segments common to all path segment types: delete button and index label
-fn path_seg_common(ui: &mut egui::Ui, idx: usize) -> Option<PathEditCommand> {
-    let ret = if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
+fn path_seg_common(ui: &mut egui::Ui, idx: usize, normal: bool) -> Option<PathEditCommand> {
+    let mut ret = if ui.add_sized((18.0, 18.0), egui::Button::new("🗑")).clicked() {
         Some(PathEditCommand::Delete(idx))
     } else {
         None
     };
+    ui.menu_button("⚙", |ui| {
+        if normal {
+            if ui.selectable_label(false, "Split segment").clicked() {
+                ret = Some(PathEditCommand::SplitSeg(idx));
+                ui.close_menu();
+            };
+            if ui
+                .selectable_label(false, "Split path after")
+                .clicked()
+            {
+                ret = Some(PathEditCommand::SplitPath(idx));
+                ui.close_menu();
+            };
+            if ui
+                .selectable_label(false, "Close path after")
+                .clicked()
+            {
+                ret = Some(PathEditCommand::Close(idx));
+                ui.close_menu();
+            };
+        }
+    });
     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
     ret
 }
