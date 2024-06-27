@@ -148,12 +148,22 @@ impl<'a> CharPreview<'a> {
                 }
             }
             SelectPosRef::Path { comp, seg } => match self.components.get_mut(comp) {
-                Some(ComponentPreview::Path(segs)) => match segs.get_mut(seg) {
-                    Some(PathSegPreview::Line(ppos)) | Some(PathSegPreview::Move(ppos)) => {
-                        ppos.source.offset += increment;
+                Some(ComponentPreview::Path(segs)) => {
+                    match segs.get_mut(seg) {
+                        Some(PathSegPreview::Line(ppos)) | Some(PathSegPreview::Move(ppos)) => {
+                            ppos.source.offset += increment;
+                        }
+                        _ => {}
                     }
-                    _ => {}
-                },
+                    match segs.get_mut(seg + 1) {
+                        Some(PathSegPreview::Bezier([ppos, _, _])) => {
+                            if let BezierMoveMode::MoveControl = bezier_move {
+                                ppos.source.offset += increment;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
                 _ => {}
             },
             SelectPosRef::Bezier { comp, seg, point } => {

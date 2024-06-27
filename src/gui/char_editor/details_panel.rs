@@ -522,31 +522,19 @@ fn path_seg_common(ui: &mut egui::Ui, idx: usize, normal: bool) -> Option<PathEd
                 ret = Some(PathEditCommand::SplitSeg(idx));
                 ui.close_menu();
             };
-            if ui
-                .selectable_label(false, "Split path after")
-                .clicked()
-            {
+            if ui.selectable_label(false, "Split path after").clicked() {
                 ret = Some(PathEditCommand::SplitPath(idx));
                 ui.close_menu();
             };
-            if ui
-                .selectable_label(false, "Close path after")
-                .clicked()
-            {
+            if ui.selectable_label(false, "Close path after").clicked() {
                 ret = Some(PathEditCommand::Close(idx));
                 ui.close_menu();
             };
-            if ui
-                .selectable_label(false, "Convert to linear")
-                .clicked()
-            {
+            if ui.selectable_label(false, "Convert to linear").clicked() {
                 ret = Some(PathEditCommand::ToLine(idx));
                 ui.close_menu();
             };
-            if ui
-                .selectable_label(false, "Convert to bezier")
-                .clicked()
-            {
+            if ui.selectable_label(false, "Convert to bezier").clicked() {
                 ret = Some(PathEditCommand::ToBezier(idx));
                 ui.close_menu();
             };
