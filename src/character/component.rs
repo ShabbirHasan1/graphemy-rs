@@ -76,6 +76,14 @@ impl PathSegment {
         }
     }
 
+    /// Returns true if the segment is a [PathSegment::Close] segment
+    pub fn is_close(&self) -> bool {
+        match self {
+            Self::Close => true,
+            _ => false,
+        }
+    }
+
     /// Converts the segment to a bezier segment
     pub fn to_bezier(&mut self, prev_pos: Vec2) {
         match self {
@@ -116,6 +124,37 @@ impl PathSegment {
         out_vec.push(comp_vec);
         out_vec
     }
+}
+
+/// Merges paths, removing the first node of the second segment if it is a move node and matches the last position of the first segment
+pub fn merge_paths(first: &mut Vec<PathSegment>, second: Vec<PathSegment>) {
+    let first_endpoint = first
+        .last()
+        .map(|seg| {
+            if seg.is_normal() {
+                seg.last_pos().map(|p| p.clone())
+            } else {
+                None
+            }
+        })
+        .flatten();
+    let second_startpoint = second
+        .first()
+        .map(|seg| {
+            if seg.is_move() {
+                seg.last_pos().map(|p| p.clone())
+            } else {
+                None
+            }
+        })
+        .flatten();
+    let mut second_it = second.into_iter();
+    if let (Some(endpoint), Some(startpoint)) = (first_endpoint, second_startpoint) {
+        if endpoint == startpoint {
+            second_it.next();
+        }
+    }
+    first.extend(second_it);
 }
 
 /// Available layouts for character containers

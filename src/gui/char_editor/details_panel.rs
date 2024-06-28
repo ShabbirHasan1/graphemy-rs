@@ -1,4 +1,4 @@
-use super::cond_panel;
+use super::{cond_panel, SelComponent};
 use crate::{character::*, settings::FileSettings};
 
 /// A wrapping around a component within the details panel
@@ -12,11 +12,12 @@ pub(super) fn show(
     ui: &mut egui::Ui,
     id: i32,
     comp: Option<DetailsComponent>,
+    comp_id: &Option<SelComponent>,
     component_names: &Vec<String>,
     settings: &FileSettings,
     snap_increment: f32,
     modified: &mut bool,
-) {
+) -> Option<PathAppendCommand> {
     egui::TopBottomPanel::bottom(format!("editor_details_{}", id))
         .min_height(140.0)
         .max_height(300.0)
@@ -43,24 +44,25 @@ pub(super) fn show(
                         ref mut segments,
                         fill,
                         stroke,
-                    } => {
-                        path_edit(
-                            ui,
-                            id,
-                            segments,
-                            fill,
-                            stroke,
-                            component_names,
-                            settings,
-                            snap_increment,
-                            modified,
-                        );
-                    }
+                    } => path_edit(
+                        ui,
+                        id,
+                        segments,
+                        comp_id,
+                        fill,
+                        stroke,
+                        component_names,
+                        settings,
+                        snap_increment,
+                        modified,
+                    ),
                     CharComponent::Reference => {
                         ui.allocate_space(ui.available_size());
+                        None
                     }
                     CharComponent::Container(_layout) => {
                         ui.allocate_space(ui.available_size());
+                        None
                     }
                 }
             }
@@ -70,12 +72,15 @@ pub(super) fn show(
                     ui.label("Next position");
                     pos_entry(ui, pos, component_names, settings, snap_increment, modified);
                 });
-                cond_panel::show(ui, cond, &format!("next_{id}"), modified)
+                cond_panel::show(ui, cond, &format!("next_{id}"), modified);
+                None
             }
             None => {
                 ui.label("no component selected");
+                None
             }
-        });
+        })
+        .inner
 }
 
 /// Creates position editing controls for a character position.
@@ -241,18 +246,25 @@ fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor, modified:
     }
 }
 
+pub(super) enum PathAppendCommand {
+    Extend(usize),
+    NewComponent(usize),
+}
+
 /// Draws the path details editor
 fn path_edit(
     ui: &mut egui::Ui,
     id: i32,
     segments: &mut Vec<PathSegment>,
+    comp_id: &Option<SelComponent>,
     fill: &mut bool,
     stroke: &mut Option<String>,
     component_names: &Vec<String>,
     settings: &FileSettings,
     snap_increment: f32,
     modified: &mut bool,
-) {
+) -> Option<PathAppendCommand> {
+    let mut ret = None;
     ui.horizontal(|ui| {
         if ui.checkbox(fill, "fill").changed() {
             *modified = true;
@@ -294,9 +306,22 @@ fn path_edit(
                     }
                 }
             });
-        if ui.button("close").clicked() {
-            segments.push(PathSegment::Close);
-            *modified = true;
+        let can_extend = !segments
+            .last()
+            .map(|seg| seg.is_close())
+            .unwrap_or_default();
+        if ui
+            .add_enabled(can_extend, egui::Button::new("extend"))
+            .clicked()
+        {
+            ret = Some(PathAppendCommand::Extend(
+                comp_id.as_ref().map(|c| c.idx()).unwrap_or(0),
+            ))
+        }
+        if ui.button("add component").clicked() {
+            ret = Some(PathAppendCommand::NewComponent(
+                comp_id.as_ref().map(|c| c.idx()).unwrap_or(0),
+            ))
         }
     });
     egui::ScrollArea::vertical().show(ui, |ui| {
@@ -310,6 +335,7 @@ fn path_edit(
         );
         ui.allocate_space(ui.available_size());
     });
+    ret
 }
 
 enum PathEditCommand {

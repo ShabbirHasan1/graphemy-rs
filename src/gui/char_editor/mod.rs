@@ -16,6 +16,15 @@ enum SelComponent {
     Next(usize),
 }
 
+impl SelComponent {
+    pub fn idx(&self) -> usize {
+        match self {
+            SelComponent::Component(idx) => *idx,
+            SelComponent::Next(idx) => *idx,
+        }
+    }
+}
+
 /// Data used by the character editor
 pub struct CharEditor {
     /// The editor ID, used to generate the egui element ID
@@ -241,10 +250,11 @@ impl CharEditor {
                 }
                 None => None,
             };
-            details_panel::show(
+            let path_command = details_panel::show(
                 ui,
                 self.id,
                 details_component,
+                &self.sel_component,
                 &comp_names,
                 settings,
                 self.structure_edit.snap_increment(),
@@ -254,6 +264,7 @@ impl CharEditor {
             self.structure_edit.show(
                 ui,
                 comp_panel_cmd,
+                path_command,
                 &mut self
                     .character
                     .variants

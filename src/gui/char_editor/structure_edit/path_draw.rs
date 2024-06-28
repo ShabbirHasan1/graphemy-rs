@@ -32,6 +32,13 @@ impl PathDraw {
         }
     }
 
+    pub fn initialized(path: Vec<PathSegment>) -> Self {
+        Self {
+            state: PathDrawState::Place,
+            path,
+        }
+    }
+
     /// Shows and updates the drawn path
     pub fn show(
         &mut self,

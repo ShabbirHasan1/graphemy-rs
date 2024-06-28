@@ -5,6 +5,7 @@ use crate::settings::FileSettings;
 
 use super::{
     comp_panel::{CompPanelCommand, CreateCommand},
+    details_panel::PathAppendCommand,
     SelComponent,
 };
 
@@ -31,6 +32,8 @@ enum EditState {
     PlaceNext(CharPosition),
     /// Drawing a new path
     DrawPath(PathDraw),
+    /// Appending to a path
+    AppendPath(PathDraw, usize),
 }
 
 /// The internal data of the structure editor
@@ -62,6 +65,7 @@ impl StructureEditor {
         &mut self,
         ui: &mut egui::Ui,
         command: Option<CompPanelCommand>,
+        path_command: Option<PathAppendCommand>,
         structure: &mut CharStructure,
         sel_component: &mut Option<super::SelComponent>,
         settings: &FileSettings,
@@ -193,6 +197,33 @@ impl StructureEditor {
                         } else {
                             self.selection = new_sel;
                         }
+                    }
+                    _ => {}
+                }
+                match path_command {
+                    Some(PathAppendCommand::Extend(idx)) => {
+                        let prev_pos = structure
+                            .components
+                            .get(idx)
+                            .map(|spec| match &spec.comp {
+                                CharComponent::Path {
+                                    segments,
+                                    fill: _,
+                                    stroke: _,
+                                } => segments.last().map(|seg| seg.last_pos().cloned()),
+                                _ => None,
+                            })
+                            .flatten()
+                            .flatten()
+                            .unwrap_or_default();
+                        let path = vec![
+                            PathSegment::Move(prev_pos.clone()),
+                            PathSegment::Line(prev_pos),
+                        ];
+                        self.edit_state = EditState::AppendPath(PathDraw::initialized(path), idx)
+                    }
+                    Some(PathAppendCommand::NewComponent(idx)) => {
+                        self.edit_state = EditState::AppendPath(PathDraw::new(), idx)
                     }
                     _ => {}
                 }
@@ -343,6 +374,35 @@ impl StructureEditor {
                 {
                     self.edit_state = EditState::Idle;
                 }
+            }
+            EditState::AppendPath(path_draw, idx) => {
+                path_draw.show(
+                    &painter,
+                    &transform,
+                    &as_partially_resolved,
+                    &response,
+                    snapped_hover_pos.unwrap_or_default(),
+                );
+                if path_draw.is_done() {
+                    structure
+                        .components
+                        .get_mut(*idx)
+                        .map(|comp| match &mut comp.comp {
+                            CharComponent::Path {
+                                segments,
+                                fill: _,
+                                stroke: _,
+                            } => {
+                                merge_paths(segments, path_draw.finalize());
+                            }
+                            _ => {}
+                        });
+                    self.edit_state = EditState::Idle;
+                } else if focused
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+                {
+                    self.edit_state = EditState::Idle;
+                };
             }
         };
         // handle middle mouse to pan
