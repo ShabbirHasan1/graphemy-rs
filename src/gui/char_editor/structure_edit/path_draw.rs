@@ -32,6 +32,7 @@ impl PathDraw {
         }
     }
 
+    /// Creates a path drawing operation initializes with the given path instead of a move segment
     pub fn initialized(path: Vec<PathSegment>) -> Self {
         Self {
             state: PathDrawState::Place,

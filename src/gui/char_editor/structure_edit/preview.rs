@@ -539,6 +539,7 @@ impl<'a> PathSegPreview<'a> {
     }
 }
 
+/// Generates a path preview from a vector of path segments
 fn path_preview<'a>(
     path: &'a mut Vec<PathSegment>,
     transform: &Affine2,

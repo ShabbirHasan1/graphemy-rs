@@ -20,6 +20,7 @@ impl Default for StrokeSettings {
 }
 
 impl StrokeSettings {
+    /// Applies the stroke settings to an `svg` `Path`
     pub fn apply_to(
         &self,
         path: svg::node::element::Path,

@@ -42,6 +42,7 @@ impl BoundingBox {
         }
     }
 
+    /// Creates a bounding box for determining the view of an empty character based on the configured writing direction
     pub fn from_settings(dir: &WritingDirection, size: f32) -> Self {
         let (x_sign, y_sign) = dir.get_signs();
         Self {

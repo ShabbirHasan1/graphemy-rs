@@ -441,6 +441,7 @@ pub struct DragAction {
     selection: Selection,
 }
 
+/// Trait to allow easily converting [glam] vectors to [egui::Pos2]
 pub(super) trait GlamToEgui {
     fn to_egui(&self) -> egui::Pos2;
 }
@@ -451,6 +452,7 @@ impl GlamToEgui for Vec2 {
     }
 }
 
+/// Trait to allow easily converting [egui] vectors to [glam::f32::Vec2]
 pub(super) trait EguiToGlam {
     fn to_glam(&self) -> Vec2;
 }

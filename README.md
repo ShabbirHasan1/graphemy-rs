@@ -2,21 +2,13 @@
 
 a tool for **graphem**ic blas**phemy**, i.e. creating writing systems that are hard or impossible to create as fonts.
 
+It is currently fairly rough but usable. See the example file in `examples` for a functioning example project.
+
 ## planned features
 
-### immediate future
+(in no particular order)
 
-the current state is "barely usable". for the first release, i'm planning to add at least the following:
-
-- ~~syllable structure based parser rules~~
-  - ~~more useful error reporting on ebnf parse errors~~
-- ~~better path editing (add/remove/convert segments~~)
-- ~~selections in the character editor~~
-- ~~user documentation~~
-- ~~modified status detection on all components, not just character editor~~
-
-### long term plans
-
+- templates for new files
 - script based parsing (rhai?)
 - parser syntax highlighting
 - advanced stroke options

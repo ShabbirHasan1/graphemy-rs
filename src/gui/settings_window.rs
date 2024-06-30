@@ -22,6 +22,7 @@ enum SettingsTab {
 }
 
 impl SettingsTab {
+    /// Returns `true` if the general tab is selected
     pub fn is_general(&self) -> bool {
         match self {
             Self::General => true,
@@ -29,6 +30,7 @@ impl SettingsTab {
         }
     }
 
+    /// Returns `true` if the stroke tab is selected
     pub fn is_stroke(&self) -> bool {
         match self {
             Self::Stroke => true,
@@ -59,6 +61,7 @@ impl SettingsWindow {
             .collect();
     }
 
+    /// Closes the settings window
     pub fn close(&mut self) {
         self.open = false;
     }

@@ -79,6 +79,7 @@ pub(super) fn round_to(increment: f32, value: f32) -> f32 {
     (value / increment).round() * increment
 }
 
+/// Rounds a vec to snap it to a uniform grid of the given increment
 pub(super) fn round_vec_to(increment: f32, value: Vec2) -> Vec2 {
     Vec2::new(round_to(increment, value.x), round_to(increment, value.y))
 }

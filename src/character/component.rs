@@ -106,6 +106,7 @@ impl PathSegment {
         }
     }
 
+    /// Splits a path into its components, creating a new sublist after every [PathSegment::Close] segment.
     pub fn to_components(path: &mut Vec<Self>) -> Vec<Vec<&mut Self>> {
         let mut out_vec = Vec::new();
         let mut comp_vec = Vec::new();

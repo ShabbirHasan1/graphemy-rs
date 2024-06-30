@@ -19,6 +19,7 @@ pub struct ParserEditor {
 }
 
 #[derive(Debug, Clone)]
+/// Actions that may require confirmation in the parser editor
 enum ParserEditAction {
     Select(usize),
     New(ParseRuleType),
@@ -78,6 +79,7 @@ impl ParserEditor {
         }
     }
 
+    /// Creates a new rule
     fn new_rule(
         &mut self,
         rule_type: parsing::ParseRuleType,
@@ -96,6 +98,7 @@ impl ParserEditor {
         }
     }
 
+    /// Swaps two parser rules
     fn swap(&mut self, idx_a: usize, idx_b: usize, parser: &mut parsing::CharParser, force: bool) {
         if self.modified && !force {
             self.action = Some(ParserEditAction::Swap(idx_a, idx_b))
@@ -322,6 +325,7 @@ impl ParserEditor {
         self.open = open;
     }
 
+    /// Saves the currently displayed rule to the parser
     fn save(&mut self, parser: &mut parsing::CharParser, project_modified: &mut bool) {
         if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
             let (ref mut rule_name, ref mut rule) =

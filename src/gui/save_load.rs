@@ -2,13 +2,21 @@ use crate::save::{LoadError, SaveFile};
 
 use super::{parser_editor, settings_window, typeset_editor};
 
+/// The possible states of the save/load dialogs
 pub enum SaveLoadState {
+    /// No active or pending action
     Idle,
+    /// Creating a new file
     New,
+    /// A currently open file needs to be closed for the given [NextAction] to happen but is not saved
     SaveOnClose(NextAction),
+    /// Saving the currently open file
     Save,
+    /// Saving the currently open file under a new name
     SaveAs(egui_file::FileDialog, Option<NextAction>),
+    /// Loading a new file
     Load(egui_file::FileDialog),
+    /// Displaying an error dialog notifying the user that the file could not be loaded
     LoadFailed(LoadError),
 }
 
@@ -27,6 +35,7 @@ impl Default for SaveLoadState {
 }
 
 impl SaveLoadState {
+    /// Shows any dialogs relating to saving and loading files
     pub fn show(
         &mut self,
         cur_file: &mut Option<SaveFile>,
