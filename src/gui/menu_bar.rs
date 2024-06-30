@@ -15,7 +15,6 @@ pub fn show(
     settings_window: &mut settings_window::SettingsWindow,
     help_window: &mut help_window::HelpWindow,
     ctx: &egui::Context,
-    _frame: &mut eframe::Frame,
 ) {
     let file_active = cur_file.is_some();
     let mut schedule_close = false;

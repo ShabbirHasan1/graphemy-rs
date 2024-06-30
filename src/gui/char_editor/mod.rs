@@ -115,6 +115,7 @@ impl CharEditor {
         ctx: &egui::Context,
         library: &mut CharLibrary,
         settings: &FileSettings,
+        project_modified: &mut bool,
     ) -> bool {
         let mut open = true;
         let mut force_close = false;
@@ -126,7 +127,7 @@ impl CharEditor {
                     egui::Modifiers::COMMAND,
                     egui::Key::S,
                 )) {
-                    self.try_save = !self.save(library, false);
+                    self.try_save = !self.save(library, false, project_modified);
                 }
             });
         }
@@ -196,7 +197,7 @@ impl CharEditor {
                     ui.allocate_space((0.0, 5.0).into());
                     ui.horizontal(|ui| {
                         if ui.button("Save").clicked() {
-                            self.try_save = !self.save(library, false);
+                            self.try_save = !self.save(library, false, project_modified);
                         }
                         if ui.button("Cancel").clicked() {
                             force_close = true;
@@ -294,7 +295,7 @@ impl CharEditor {
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                     if modal.button(ui, "Save").clicked() {
-                        self.try_save = !self.save(library, false);
+                        self.try_save = !self.save(library, false, project_modified);
                         open = self.try_save;
                     }
                     if modal.suggested_button(ui, "Cancel").clicked() {
@@ -324,7 +325,7 @@ impl CharEditor {
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                     if modal.button(ui, "Save").clicked() {
-                        self.save(library, true);
+                        self.save(library, true, project_modified);
                         self.try_save = false;
                         open = !self.try_close;
                     }
@@ -346,7 +347,7 @@ impl CharEditor {
 
     /// Saves the character to the library. Returns `false` without saving if the write would overwrite another character
     /// unless `force` is set
-    fn save(&mut self, library: &mut CharLibrary, force: bool) -> bool {
+    fn save(&mut self, library: &mut CharLibrary, force: bool, project_modified: &mut bool) -> bool {
         if !force
             && library.contains_key(&self.char_name)
             && self
@@ -362,6 +363,7 @@ impl CharEditor {
             library.insert(self.char_name.clone(), self.character.clone());
             self.prev_name = Some(self.char_name.clone());
             self.modified = false;
+            *project_modified = true;
             true
         }
     }

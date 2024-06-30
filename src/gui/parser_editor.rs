@@ -173,7 +173,7 @@ impl ParserEditor {
     }
 
     /// Renders the parser editor window
-    pub fn show(&mut self, ctx: &egui::Context, parser: &mut parsing::CharParser) {
+    pub fn show(&mut self, ctx: &egui::Context, parser: &mut parsing::CharParser, project_modified: &mut bool) {
         let mut open = self.open;
         let mut schedule_delete = None;
         egui::Window::new("Parsing")
@@ -243,7 +243,7 @@ impl ParserEditor {
                             }
                         });
                     if save_button.clicked() {
-                        self.save(parser);
+                        self.save(parser, project_modified);
                     };
                 }
             });
@@ -269,7 +269,7 @@ impl ParserEditor {
                     egui::Key::S,
                 ))
             }) {
-                self.save(parser);
+                self.save(parser, project_modified);
             }
         }
 
@@ -285,7 +285,7 @@ impl ParserEditor {
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                     if modal.button(ui, "Save").clicked() {
-                        self.save(parser);
+                        self.save(parser, project_modified);
                         confirm = Some(true);
                     }
                     if modal.suggested_button(ui, "Cancel").clicked() {
@@ -317,7 +317,7 @@ impl ParserEditor {
         self.open = open;
     }
 
-    fn save(&mut self, parser: &mut parsing::CharParser) {
+    fn save(&mut self, parser: &mut parsing::CharParser, project_modified: &mut bool ) {
         if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
             let (ref mut rule_name, ref mut rule) =
                 parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();
@@ -335,6 +335,7 @@ impl ParserEditor {
             rule.spec = display_str.clone();
             rule.rule_type = *rule_type;
             self.modified = false;
+            *project_modified = true;
         }
     }
 }

@@ -51,7 +51,7 @@ impl SaveLoadState {
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         if modal.button(ui, "Save").clicked() {
-                            match (cur_file, cur_filename) {
+                            match (&cur_file, cur_filename) {
                                 (Some(savefile), Some(filename)) => {
                                     let _ = savefile.save(filename);
                                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -59,7 +59,7 @@ impl SaveLoadState {
                                 (Some(_), None) => {
                                     let mut dialog = egui_file::FileDialog::save_file(None);
                                     dialog.open();
-                                    *self = Self::SaveAs(dialog, None);
+                                    *self = Self::SaveAs(dialog, Some(next));
                                 }
                                 _ => {
                                     *self = Self::Idle;
@@ -71,7 +71,10 @@ impl SaveLoadState {
                         }
                         if modal.caution_button(ui, "Discard").clicked() {
                             match next {
-                                NextAction::Close => {}
+                                NextAction::Close => {
+                                    *cur_file = None;
+                                    *self = Self::Idle;
+                                }
                                 NextAction::Exit => {
                                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                                 }
@@ -102,6 +105,7 @@ impl SaveLoadState {
                         *cur_filename = Some(filename.to_path_buf());
                         let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
                     }
+                    println!("{next:?}");
                     match next {
                         None => *self = Self::Idle,
                         Some(NextAction::Load) => {
@@ -117,6 +121,7 @@ impl SaveLoadState {
                             typesetter.clear();
                             parser_editor.clear();
                             settings_window.close();
+                            *self = Self::Idle;
                         }
                     }
                 }
