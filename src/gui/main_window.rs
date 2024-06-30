@@ -138,7 +138,8 @@ impl App for MainWindow {
                 );
                 self.parser_editor
                     .show(ctx, &mut savefile.parser, &mut self.modified);
-                self.settings.show(ctx, &mut savefile.settings, &mut self.modified);
+                self.settings
+                    .show(ctx, &mut savefile.settings, &mut self.modified);
             }
             None => {
                 self.open_editors.clear();
@@ -159,10 +160,15 @@ impl App for MainWindow {
             }
         };
 
-        if ctx.input_mut(|i| i.consume_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::S))) {
+        if ctx.input_mut(|i| {
+            i.consume_shortcut(&egui::KeyboardShortcut::new(
+                egui::Modifiers::COMMAND,
+                egui::Key::S,
+            ))
+        }) {
             self.save_load.save()
         }
-        
+
         self.save_load.show(
             &mut self.cur_file,
             &mut self.cur_filename,

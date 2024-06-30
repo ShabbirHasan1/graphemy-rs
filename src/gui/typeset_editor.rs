@@ -50,21 +50,31 @@ impl Typesetter {
     ) {
         egui::Window::new("Typeset")
             .open(&mut self.open)
+            .min_width(350.0)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     if ui.text_edit_multiline(&mut self.text).changed() {
                         self.needs_redraw = true;
                     }
                     ui.vertical(|ui| {
-                        if ui.button("Redraw").clicked() {
+                        if ui
+                            .add_sized((80.0, 18.0), egui::Button::new("Redraw"))
+                            .clicked()
+                        {
                             self.needs_redraw = true;
                         }
-                        if ui.button("Clear").clicked() {
+                        if ui
+                            .add_sized((80.0, 18.0), egui::Button::new("Clear"))
+                            .clicked()
+                        {
                             self.text = "".to_string();
                             self.texture_handle = None;
                             self.err_str = None;
                         }
-                        if ui.button("Export").clicked() {}
+                        if ui
+                            .add_sized((80.0, 18.0), egui::Button::new("Export (NYI)"))
+                            .clicked()
+                        {}
                     });
                 });
                 if self.needs_redraw {
