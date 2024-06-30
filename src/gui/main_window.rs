@@ -147,7 +147,7 @@ impl App for MainWindow {
                     ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
                         ui.heading("no file open");
                         if ui.button("New").clicked() {
-                            self.cur_file = Some(save::SaveFile::default());
+                            self.save_load.new(self.modified);
                         }
                         if ui.button("Open").clicked() {
                             self.save_load.load(false);

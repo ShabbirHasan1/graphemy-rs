@@ -4,6 +4,7 @@ use super::{parser_editor, settings_window, typeset_editor};
 
 pub enum SaveLoadState {
     Idle,
+    New,
     SaveOnClose(NextAction),
     Save,
     SaveAs(egui_file::FileDialog, Option<NextAction>),
@@ -13,6 +14,7 @@ pub enum SaveLoadState {
 
 #[derive(Debug, Clone, Copy)]
 pub enum NextAction {
+    New,
     Load,
     Exit,
     Close,
@@ -37,6 +39,11 @@ impl SaveLoadState {
     ) {
         match self {
             Self::Idle => {}
+            Self::New => {
+                *modified = false;
+                *cur_file = Some(SaveFile::default());
+                *self = Self::Idle;
+            }
             Self::SaveOnClose(next) => {
                 let next = *next; // copy next action to get around borrow checker issues
                 let modal = egui_modal::Modal::new(ctx, "confirm_close");
@@ -83,6 +90,10 @@ impl SaveLoadState {
                                     dialog.open();
                                     *self = Self::Load(dialog);
                                 }
+                                NextAction::New => {
+                                    *cur_file = None;
+                                    *self = Self::New
+                                }
                             }
                         }
                     });
@@ -105,7 +116,6 @@ impl SaveLoadState {
                         *cur_filename = Some(filename.to_path_buf());
                         let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
                     }
-                    println!("{next:?}");
                     match next {
                         None => *self = Self::Idle,
                         Some(NextAction::Load) => {
@@ -122,6 +132,10 @@ impl SaveLoadState {
                             parser_editor.clear();
                             settings_window.close();
                             *self = Self::Idle;
+                        }
+                        Some(NextAction::New) => {
+                            *cur_file = None;
+                            *self = Self::New;
                         }
                     }
                 }
@@ -199,6 +213,14 @@ impl SaveLoadState {
             let mut dialog = egui_file::FileDialog::open_file(None);
             dialog.open();
             *self = Self::Load(dialog)
+        }
+    }
+
+    pub fn new(&mut self, modified: bool) {
+        if modified {
+            *self = Self::SaveOnClose(NextAction::New);
+        } else {
+            *self = Self::New;
         }
     }
 }

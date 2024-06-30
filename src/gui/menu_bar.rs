@@ -21,6 +21,10 @@ pub fn show(
     egui::TopBottomPanel::top("menubar").show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.menu_button("File", |ui| {
+                if ui.small_button("New").clicked() {
+                    save_load.new(modified);
+                    ui.close_menu();
+                }
                 if ui.small_button("Open").clicked() {
                     save_load.load(modified);
                     ui.close_menu();
