@@ -12,6 +12,17 @@ pub struct ParserEditor {
     test_str: String,
     /// The output of the parser tester
     test_res: String,
+    /// An attempted action canceled by the current rule being modified
+    action: Option<ParserEditAction>,
+    /// Whether the currently displayed rule has been modified
+    modified: bool,
+}
+
+#[derive(Debug, Clone)]
+enum ParserEditAction {
+    Select(usize),
+    New(ParseRuleType),
+    Swap(usize, usize),
 }
 
 impl Default for ParserEditor {
@@ -22,6 +33,8 @@ impl Default for ParserEditor {
             sel_rule: None,
             test_str: "".to_string(),
             test_res: "".to_string(),
+            action: None,
+            modified: false,
         }
     }
 }
@@ -35,6 +48,8 @@ impl ParserEditor {
             sel_rule: None,
             test_str: "".to_string(),
             test_res: "".to_string(),
+            action: None,
+            modified: false,
         }
     }
 
@@ -43,16 +58,52 @@ impl ParserEditor {
         self.open = false;
         self.display_rule = None;
         self.sel_rule = None;
+        self.modified = false
     }
 
     /// Selects a parser rule
-    fn select(&mut self, idx: usize, parser: &parsing::CharParser) {
-        if let Some((name, rule)) = parser.rules.get(idx) {
-            self.display_rule = Some((name.to_string(), rule.spec.clone(), rule.rule_type.clone()));
-            self.sel_rule = Some(idx);
+    fn select(&mut self, idx: usize, parser: &parsing::CharParser, force: bool) {
+        if self.modified && !force {
+            self.action = Some(ParserEditAction::Select(idx))
         } else {
-            self.display_rule = None;
-            self.sel_rule = None;
+            if let Some((name, rule)) = parser.rules.get(idx) {
+                self.display_rule =
+                    Some((name.to_string(), rule.spec.clone(), rule.rule_type.clone()));
+                self.sel_rule = Some(idx);
+            } else {
+                self.display_rule = None;
+                self.sel_rule = None;
+            }
+            self.modified = false;
+        }
+    }
+
+    fn new_rule(
+        &mut self,
+        rule_type: parsing::ParseRuleType,
+        parser: &mut parsing::CharParser,
+        force: bool,
+    ) {
+        if self.modified && !force {
+            self.action = Some(ParserEditAction::New(rule_type))
+        } else {
+            let num_rules = parser.rules.len();
+            parser.rules.push((
+                format!("rule{}", num_rules),
+                parsing::ParserRule::new(rule_type),
+            ));
+            self.select(num_rules, parser, true);
+        }
+    }
+
+    fn swap(&mut self, idx_a: usize, idx_b: usize, parser: &mut parsing::CharParser, force: bool) {
+        if self.modified && !force {
+            self.action = Some(ParserEditAction::Swap(idx_a, idx_b))
+        } else {
+            let temp = parser.rules.get(idx_a).unwrap().clone();
+            *parser.rules.get_mut(idx_a).unwrap() = parser.rules.get(idx_b).unwrap().clone();
+            *parser.rules.get_mut(idx_b).unwrap() = temp;
+            self.select(idx_b, parser, force);
         }
     }
 
@@ -72,15 +123,13 @@ impl ParserEditor {
                     .num_columns(1)
                     .striped(true)
                     .show(ui, |ui| {
-                        for (idx, (name, rule)) in parser.rules.iter().enumerate() {
+                        for (idx, (name, _)) in parser.rules.iter().enumerate() {
                             let label = ui.add_sized(
                                 (ui.available_width(), 18.0),
                                 egui::SelectableLabel::new(self.sel_rule == Some(idx), name),
                             );
                             if label.clicked() {
-                                self.sel_rule = Some(idx);
-                                self.display_rule =
-                                    Some((name.clone(), rule.spec.clone(), rule.rule_type))
+                                self.select(idx, parser, false);
                             }
                             label.context_menu(|ui| {
                                 if ui.small_button("Delete").clicked() {
@@ -95,47 +144,27 @@ impl ParserEditor {
         let num_rules = parser.rules.len();
         ui.horizontal(|ui| {
             if ui.button("b").on_hover_text("add new basic rule").clicked() {
-                parser.rules.push((
-                    format!("rule{}", num_rules),
-                    parsing::ParserRule::new(parsing::ParseRuleType::SubString),
-                ));
-                self.select(num_rules, parser);
+                self.new_rule(ParseRuleType::SubString, parser, false);
             };
             if ui.button("r").on_hover_text("add new regex rule").clicked() {
-                parser.rules.push((
-                    format!("rule{}", num_rules),
-                    parsing::ParserRule::new(parsing::ParseRuleType::RegEx),
-                ));
-                self.select(num_rules, parser);
+                self.new_rule(ParseRuleType::RegEx, parser, false);
             };
             if ui.button("e").on_hover_text("add new EBNF rule").clicked() {
-                parser.rules.push((
-                    format!("rule{}", num_rules),
-                    parsing::ParserRule::new(parsing::ParseRuleType::Ebnf),
-                ));
-                self.select(num_rules, parser);
+                self.new_rule(ParseRuleType::Ebnf, parser, false);
             };
         });
         ui.horizontal(|ui| {
             if ui.button("^").on_hover_text("move up").clicked() {
                 if let Some(idx) = self.sel_rule {
                     if idx > 0 && idx < num_rules {
-                        let temp = parser.rules.get(idx).unwrap().clone();
-                        *parser.rules.get_mut(idx).unwrap() =
-                            parser.rules.get(idx - 1).unwrap().clone();
-                        *parser.rules.get_mut(idx - 1).unwrap() = temp;
-                        self.select(idx - 1, parser);
+                        self.swap(idx, idx - 1, parser, false);
                     }
                 }
             };
             if ui.button("v").on_hover_text("move down").clicked() {
                 if let Some(idx) = self.sel_rule {
                     if idx < (num_rules - 1) {
-                        let temp = parser.rules.get(idx).unwrap().clone();
-                        *parser.rules.get_mut(idx).unwrap() =
-                            parser.rules.get(idx + 1).unwrap().clone();
-                        *parser.rules.get_mut(idx + 1).unwrap() = temp;
-                        self.select(idx + 1, parser);
+                        self.swap(idx, idx + 1, parser, false)
                     }
                 }
             };
@@ -182,40 +211,39 @@ impl ParserEditor {
                 {
                     let save_button = ui
                         .horizontal(|ui| {
-                            ui.text_edit_singleline(name);
+                            if ui.text_edit_singleline(name).changed() {
+                                self.modified = true;
+                            };
                             ui.button("Save")
                         })
                         .inner;
-                    ui.label(match rule_type {
-                        parsing::ParseRuleType::SubString => "Substring Rule",
-                        parsing::ParseRuleType::RegEx => "RegEx Rule",
-                        parsing::ParseRuleType::Ebnf => "EBNF Rule",
+                    ui.horizontal(|ui| {
+                        ui.label(match rule_type {
+                            parsing::ParseRuleType::SubString => "Substring Rule",
+                            parsing::ParseRuleType::RegEx => "RegEx Rule",
+                            parsing::ParseRuleType::Ebnf => "EBNF Rule",
+                        });
+                        if self.modified {
+                            ui.label("*");
+                        }
                     });
                     egui::ScrollArea::vertical()
                         .max_height(ui.available_height() - 5.0)
                         .max_width(ui.available_width())
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            ui.add_sized(
-                                ui.available_size(),
-                                egui::TextEdit::multiline(display_str).code_editor(),
-                            )
+                            if ui
+                                .add_sized(
+                                    ui.available_size(),
+                                    egui::TextEdit::multiline(display_str).code_editor(),
+                                )
+                                .changed()
+                            {
+                                self.modified = true
+                            }
                         });
                     if save_button.clicked() {
-                        let (ref mut rule_name, ref mut rule) =
-                            parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();
-                        *rule_name = name.clone();
-                        match rule.rule_type {
-                            ParseRuleType::Ebnf => {
-                                if let Some(ch) = display_str.chars().last() {
-                                    if ch != '\n' {
-                                        display_str.push('\n')
-                                    }
-                                }
-                            }
-                            _ => {}
-                        }
-                        rule.spec = display_str.clone();
+                        self.save(parser);
                     };
                 }
             });
@@ -224,12 +252,89 @@ impl ParserEditor {
                 if sel_idx == del_idx {
                     self.sel_rule = None;
                     self.display_rule = None;
+                    self.modified = false;
                 } else if sel_idx > del_idx {
                     self.sel_rule = Some(sel_idx - 1);
                 }
                 parser.rules.remove(del_idx);
             }
         }
+
+        let gui_id = egui::Id::new("Parsing");
+        let focused = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, gui_id));
+        if focused {
+            if ctx.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::S,
+                ))
+            }) {
+                self.save(parser);
+            }
+        }
+
+        let modal = egui_modal::Modal::new(ctx, "parser_edit_confirm");
+        if let Some(action) = self.action.clone() {
+            let mut confirm = None;
+            modal.show(|ui| {
+                modal.title(ui, "Unsaved Changes");
+                modal.body_and_icon(
+                    ui,
+                    "There are unsaved changes in the selected rule, save before continuing?",
+                    egui_modal::Icon::Warning,
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    if modal.button(ui, "Save").clicked() {
+                        self.save(parser);
+                        confirm = Some(true);
+                    }
+                    if modal.suggested_button(ui, "Cancel").clicked() {
+                        confirm = Some(false);
+                    }
+                    if modal.caution_button(ui, "Discard").clicked() {
+                        confirm = Some(true);
+                    }
+                });
+            });
+            modal.open();
+            match confirm {
+                Some(true) => {
+                    match action {
+                        ParserEditAction::New(rule_type) => self.new_rule(rule_type, parser, true),
+                        ParserEditAction::Select(idx) => self.select(idx, parser, true),
+                        ParserEditAction::Swap(idx_a, idx_b) => {
+                            self.swap(idx_a, idx_b, parser, true)
+                        }
+                    }
+                    self.action = None;
+                }
+                Some(false) => {
+                    self.action = None;
+                }
+                _ => {}
+            }
+        }
         self.open = open;
+    }
+
+    fn save(&mut self, parser: &mut parsing::CharParser) {
+        if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
+            let (ref mut rule_name, ref mut rule) =
+                parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();
+            *rule_name = name.clone();
+            match rule.rule_type {
+                ParseRuleType::Ebnf => {
+                    if let Some(ch) = display_str.chars().last() {
+                        if ch != '\n' {
+                            display_str.push('\n')
+                        }
+                    }
+                }
+                _ => {}
+            }
+            rule.spec = display_str.clone();
+            rule.rule_type = *rule_type;
+            self.modified = false;
+        }
     }
 }
