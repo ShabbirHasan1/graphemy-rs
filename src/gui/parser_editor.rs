@@ -173,7 +173,12 @@ impl ParserEditor {
     }
 
     /// Renders the parser editor window
-    pub fn show(&mut self, ctx: &egui::Context, parser: &mut parsing::CharParser, project_modified: &mut bool) {
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        parser: &mut parsing::CharParser,
+        project_modified: &mut bool,
+    ) {
         let mut open = self.open;
         let mut schedule_delete = None;
         egui::Window::new("Parsing")
@@ -317,7 +322,7 @@ impl ParserEditor {
         self.open = open;
     }
 
-    fn save(&mut self, parser: &mut parsing::CharParser, project_modified: &mut bool ) {
+    fn save(&mut self, parser: &mut parsing::CharParser, project_modified: &mut bool) {
         if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
             let (ref mut rule_name, ref mut rule) =
                 parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();

@@ -122,15 +122,22 @@ impl App for MainWindow {
                     self.editor_counter += 1;
                 }
                 egui::CentralPanel::default().show(ctx, |_ui| {});
-                self.open_editors
-                    .retain_mut(|ed| ed.show(ctx, &mut savefile.characters, &savefile.settings, &mut self.modified));
+                self.open_editors.retain_mut(|ed| {
+                    ed.show(
+                        ctx,
+                        &mut savefile.characters,
+                        &savefile.settings,
+                        &mut self.modified,
+                    )
+                });
                 self.typesetter.show(
                     ctx,
                     &savefile.characters,
                     &savefile.parser,
                     &savefile.settings,
                 );
-                self.parser_editor.show(ctx, &mut savefile.parser, &mut self.modified);
+                self.parser_editor
+                    .show(ctx, &mut savefile.parser, &mut self.modified);
                 self.settings.show(ctx, &mut savefile.settings);
             }
             None => {

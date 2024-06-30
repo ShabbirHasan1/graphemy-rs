@@ -7,7 +7,7 @@ use super::{help_window, parser_editor, save_load, settings_window, typeset_edit
 /// Renders the top menu bar
 pub fn show(
     cur_file: &mut Option<save::SaveFile>,
-    cur_filename: &Option<path::PathBuf>,
+    cur_filename: &mut Option<path::PathBuf>,
     modified: bool,
     save_load: &mut save_load::SaveLoadState,
     typesetter: &mut typeset_editor::Typesetter,
@@ -35,14 +35,14 @@ pub fn show(
                         ui.close_menu();
                     }
                     if ui.small_button("Close").clicked() {
-                        if save_load.try_close(modified, false) {
+                        if save_load.try_close(modified, cur_filename, false) {
                             schedule_close = true;
                         }
                         ui.close_menu();
                     }
                 });
                 if ui.small_button("Exit").clicked() {
-                    if save_load.try_close(modified, true) {
+                    if save_load.try_close(modified, cur_filename, true) {
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 }
@@ -77,6 +77,18 @@ pub fn show(
                     egui::Order::Middle,
                     egui::Id::from("Help"),
                 ));
+            }
+            if cur_file.is_some() {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if modified {
+                        ui.label("*");
+                    }
+                    if let Some(filename) = cur_filename {
+                        ui.label(filename.file_name().unwrap().to_str().unwrap());
+                    } else {
+                        ui.label("new file");
+                    }
+                });
             }
 
             if schedule_close {

@@ -347,7 +347,12 @@ impl CharEditor {
 
     /// Saves the character to the library. Returns `false` without saving if the write would overwrite another character
     /// unless `force` is set
-    fn save(&mut self, library: &mut CharLibrary, force: bool, project_modified: &mut bool) -> bool {
+    fn save(
+        &mut self,
+        library: &mut CharLibrary,
+        force: bool,
+        project_modified: &mut bool,
+    ) -> bool {
         if !force
             && library.contains_key(&self.char_name)
             && self

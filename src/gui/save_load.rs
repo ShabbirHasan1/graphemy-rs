@@ -162,7 +162,12 @@ impl SaveLoadState {
         }
     }
 
-    pub fn try_close(&mut self, modified: bool, exit: bool) -> bool {
+    pub fn try_close(
+        &mut self,
+        modified: bool,
+        cur_filename: &mut Option<std::path::PathBuf>,
+        exit: bool,
+    ) -> bool {
         if modified {
             let next = if exit {
                 NextAction::Exit
@@ -172,6 +177,7 @@ impl SaveLoadState {
             *self = Self::SaveOnClose(next);
             false
         } else {
+            *cur_filename = None;
             true
         }
     }
