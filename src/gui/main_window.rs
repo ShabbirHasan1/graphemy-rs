@@ -2,7 +2,8 @@ use eframe::App;
 use std::path;
 
 use super::{
-    char_editor, help_window, menu_bar, parser_editor, settings_window, side_bar, typeset_editor,
+    char_editor, help_window, menu_bar, parser_editor, save_load, settings_window, side_bar,
+    typeset_editor,
 };
 use crate::save;
 
@@ -12,10 +13,8 @@ pub struct MainWindow {
     cur_file: Option<save::SaveFile>,
     /// The name of the current file, if it is not a new file
     cur_filename: Option<path::PathBuf>,
-    /// A file picker opened from the landing page
-    file_picker: Option<egui_file::FileDialog>,
-    /// The top menu bar state
-    menu_bar: menu_bar::MenuBar,
+    /// The save/load state of the program
+    save_load: save_load::SaveLoadState,
     /// The character selection side bar state
     side_bar: side_bar::SideBar,
     /// Any open character editors
@@ -30,6 +29,8 @@ pub struct MainWindow {
     help: help_window::HelpWindow,
     /// The number of editors created, used to give each a unique egui ID
     editor_counter: i32,
+    /// The modified state of the current file
+    modified: bool,
 }
 
 impl Default for MainWindow {
@@ -37,8 +38,7 @@ impl Default for MainWindow {
         MainWindow {
             cur_file: None,
             cur_filename: None,
-            file_picker: None,
-            menu_bar: menu_bar::MenuBar::default(),
+            save_load: save_load::SaveLoadState::default(),
             side_bar: side_bar::SideBar::default(),
             open_editors: Vec::new(),
             typesetter: typeset_editor::Typesetter::new(),
@@ -46,6 +46,7 @@ impl Default for MainWindow {
             settings: settings_window::SettingsWindow::new(),
             help: help_window::HelpWindow::new(),
             editor_counter: 0,
+            modified: false,
         }
     }
 }
@@ -63,9 +64,11 @@ impl App for MainWindow {
             popup_shadow: egui::epaint::Shadow::NONE,
             ..Default::default()
         });
-        self.menu_bar.update(
+        menu_bar::show(
             &mut self.cur_file,
             &mut self.cur_filename,
+            self.modified,
+            &mut self.save_load,
             &mut self.typesetter,
             &mut self.parser_editor,
             &mut self.settings,
@@ -140,19 +143,7 @@ impl App for MainWindow {
                             self.cur_file = Some(save::SaveFile::default());
                         }
                         if ui.button("Open").clicked() {
-                            let mut dialog =
-                                egui_file::FileDialog::open_file(self.cur_filename.clone());
-                            dialog.open();
-                            self.file_picker = Some(dialog);
-                        }
-                        if let Some(dialog) = &mut self.file_picker {
-                            if dialog.show(ctx).selected() {
-                                if let Some(file) = dialog.path() {
-                                    self.cur_filename = Some(file.into());
-                                    self.cur_file =
-                                        Some(save::SaveFile::load(&file.to_path_buf()).unwrap());
-                                }
-                            }
+                            self.save_load.load(false);
                         }
                         if ui.button("Exit").clicked() {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close)
@@ -161,6 +152,15 @@ impl App for MainWindow {
                 });
             }
         };
+        self.save_load.show(
+            &mut self.cur_file,
+            &mut self.cur_filename,
+            &mut self.typesetter,
+            &mut self.parser_editor,
+            &mut self.settings,
+            &mut self.modified,
+            ctx,
+        );
         self.help.show(ctx);
     }
 }

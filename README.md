@@ -11,7 +11,6 @@ the current state is "barely usable". for the first release, i'm planning to add
 - ~~syllable structure based parser rules~~
   - more useful error reporting on ebnf parse errors
 - ~~better path editing (add/remove/convert segments~~)
-- more path segment types (circle arc, ~~close~~)
 - ~~selections in the character editor~~
 - ~~user documentation~~
 - modified status detection on all components, not just character editor
@@ -21,6 +20,7 @@ the current state is "barely usable". for the first release, i'm planning to add
 - script based parsing (rhai?)
 - parser syntax highlighting
 - advanced stroke options
+- circle arcs (standalone or as path segments)
 - more robust typesetting (draw valid characters on error instead of nothing)
 - line/paragraph typesetting algorithm
 - gui polish

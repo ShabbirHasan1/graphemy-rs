@@ -1,0 +1,193 @@
+use crate::save::{LoadError, SaveFile};
+
+use super::{parser_editor, settings_window, typeset_editor};
+
+pub enum SaveLoadState {
+    Idle,
+    SaveOnClose(NextAction),
+    Save,
+    SaveAs(egui_file::FileDialog, Option<NextAction>),
+    Load(egui_file::FileDialog),
+    LoadFailed(LoadError),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum NextAction {
+    Load,
+    Exit,
+    Close,
+}
+
+impl Default for SaveLoadState {
+    fn default() -> Self {
+        Self::Idle
+    }
+}
+
+impl SaveLoadState {
+    pub fn show(
+        &mut self,
+        cur_file: &mut Option<SaveFile>,
+        cur_filename: &mut Option<std::path::PathBuf>,
+        typesetter: &mut typeset_editor::Typesetter,
+        parser_editor: &mut parser_editor::ParserEditor,
+        settings_window: &mut settings_window::SettingsWindow,
+        modified: &mut bool,
+        ctx: &egui::Context,
+    ) {
+        match self {
+            Self::Idle => {}
+            Self::SaveOnClose(next) => {
+                let next = *next; // copy next action to get around borrow checker issues
+                let modal = egui_modal::Modal::new(ctx, "confirm_close");
+                modal.show(|ui| {
+                    modal.title(ui, "Confirm Close");
+                    ui.horizontal(|ui| {
+                        modal.icon(ui, egui_modal::Icon::Warning);
+                        modal.body(
+                            ui,
+                            "There are unsaved changes in this project, save before closing?",
+                        )
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                        if modal.button(ui, "Save").clicked() {
+                            match (cur_file, cur_filename) {
+                                (Some(savefile), Some(filename)) => {
+                                    let _ = savefile.save(filename);
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                }
+                                (Some(_), None) => {
+                                    let mut dialog = egui_file::FileDialog::save_file(None);
+                                    dialog.open();
+                                    *self = Self::SaveAs(dialog, None);
+                                }
+                                _ => {
+                                    *self = Self::Idle;
+                                }
+                            }
+                        }
+                        if modal.suggested_button(ui, "Cancel").clicked() {
+                            *self = Self::Idle;
+                        }
+                        if modal.caution_button(ui, "Discard").clicked() {
+                            match next {
+                                NextAction::Close => {}
+                                NextAction::Exit => {
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                }
+                                NextAction::Load => {
+                                    let mut dialog = egui_file::FileDialog::open_file(None);
+                                    dialog.open();
+                                    *self = Self::Load(dialog);
+                                }
+                            }
+                        }
+                    });
+                });
+                modal.open();
+            }
+            Self::Save => {
+                if let Some(filename) = cur_filename {
+                    let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
+                    *self = Self::Idle;
+                } else {
+                    let mut dialog = egui_file::FileDialog::save_file(None);
+                    dialog.open();
+                    *self = Self::SaveAs(dialog, None);
+                }
+            }
+            Self::SaveAs(dialog, next) => {
+                if dialog.show(ctx).selected() {
+                    if let Some(filename) = dialog.path() {
+                        *cur_filename = Some(filename.to_path_buf());
+                        let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
+                    }
+                    match next {
+                        None => *self = Self::Idle,
+                        Some(NextAction::Load) => {
+                            let mut dialog = egui_file::FileDialog::open_file(None);
+                            dialog.open();
+                            *self = Self::Load(dialog)
+                        }
+                        Some(NextAction::Exit) => {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close)
+                        }
+                        Some(NextAction::Close) => {
+                            *cur_file = None;
+                            typesetter.clear();
+                            parser_editor.clear();
+                            settings_window.close();
+                        }
+                    }
+                }
+            }
+            Self::Load(dialog) => {
+                if dialog.show(ctx).selected() {
+                    if let Some(file) = dialog.path() {
+                        *cur_filename = Some(file.to_path_buf());
+                        match SaveFile::load(&file.to_path_buf()) {
+                            Ok(savefile) => {
+                                typesetter.clear();
+                                parser_editor.clear();
+                                settings_window.close();
+                                *cur_file = Some(savefile);
+                                *modified = false;
+                            }
+                            Err(e) => *self = Self::LoadFailed(e),
+                        }
+                    }
+                }
+            }
+            Self::LoadFailed(err) => {
+                let modal = egui_modal::Modal::new(ctx, "load_error");
+                let mut close = false;
+                modal.show(|ui| {
+                    modal.title(ui, "Load Error");
+                    ui.horizontal(|ui| {
+                        modal.icon(ui, egui_modal::Icon::Error);
+                        modal.body(ui, format!("File could not be opened:\n\n{err}"))
+                    });
+                    close = modal.button(ui, "OK").clicked();
+                });
+                modal.open();
+                if close {
+                    *self = Self::Idle;
+                }
+            }
+        }
+    }
+
+    pub fn try_close(&mut self, modified: bool, exit: bool) -> bool {
+        if modified {
+            let next = if exit {
+                NextAction::Exit
+            } else {
+                NextAction::Close
+            };
+            *self = Self::SaveOnClose(next);
+            false
+        } else {
+            true
+        }
+    }
+
+    pub fn save_as(&mut self, cur_name: &Option<std::path::PathBuf>) {
+        let mut dialog = egui_file::FileDialog::save_file(cur_name.clone());
+        dialog.open();
+        *self = Self::SaveAs(dialog, None);
+    }
+
+    pub fn save(&mut self) {
+        *self = Self::Save;
+    }
+
+    pub fn load(&mut self, modified: bool) {
+        if modified {
+            *self = Self::SaveOnClose(NextAction::Load)
+        } else {
+            let mut dialog = egui_file::FileDialog::open_file(None);
+            dialog.open();
+            *self = Self::Load(dialog)
+        }
+    }
+}

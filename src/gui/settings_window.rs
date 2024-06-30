@@ -59,6 +59,10 @@ impl SettingsWindow {
             .collect();
     }
 
+    pub fn close(&mut self) {
+        self.open = false;
+    }
+
     /// Renders the settings window
     pub fn show(&mut self, ctx: &egui::Context, settings: &mut FileSettings) {
         let mut open = self.open;
