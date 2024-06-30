@@ -4,7 +4,7 @@ use nom::{
     branch::alt,
     bytes::complete::tag,
     character::complete::{digit1, none_of},
-    combinator::{eof, map, opt},
+    combinator::{map, opt},
     multi::{many1, separated_list1},
     sequence::{delimited, pair, tuple},
     IResult,
@@ -13,11 +13,7 @@ use nom_unicode::complete::{space0, space1};
 
 /// Parses an EBNF specification consisting of a list of [EbnfStatement]s.
 pub(super) fn ebnf_spec(input: &str) -> IResult<&str, Vec<EbnfStatement>> {
-    delimited(
-        space0,
-        separated_list1(space0, ebnf_statement),
-        pair(space0, eof),
-    )(input)
+    delimited(space0, separated_list1(space0, ebnf_statement), space0)(input)
 }
 
 /// Parses a single [EbnfStatement]

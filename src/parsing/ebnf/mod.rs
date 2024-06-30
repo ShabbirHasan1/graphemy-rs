@@ -44,8 +44,10 @@ impl EbnfSpecification {
 
 #[derive(Debug, Error, Clone)]
 pub enum EbnfParserError {
-    #[error("could not parse EBNF rule specification: {0}")]
+    #[error("could not parse rule \'{0}\'")]
     RuleParse(String),
+    #[error("fatal parser error: {0}")]
+    ParserError(String),
 }
 
 impl From<nom::Err<nom::error::Error<&str>>> for EbnfParserError {
@@ -57,7 +59,33 @@ impl From<nom::Err<nom::error::Error<&str>>> for EbnfParserError {
 impl TryFrom<&str> for EbnfSpecification {
     type Error = EbnfParserError;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let (_, parsed) = parse::ebnf_spec(value)?;
+        let parsed = match parse::ebnf_spec(value) {
+            Ok((remaining, parsed)) => {
+                if remaining.len() > 0 {
+                    return Err(EbnfParserError::RuleParse(
+                        remaining
+                            .split_whitespace()
+                            .next()
+                            .unwrap_or("")
+                            .to_string(),
+                    ));
+                }
+                parsed
+            }
+            Err(e) => match e {
+                nom::Err::Error(e) => {
+                    return Err(EbnfParserError::RuleParse(
+                        e.input.split_whitespace().next().unwrap_or("").to_string(),
+                    ));
+                }
+                nom::Err::Failure(e) => {
+                    return Err(EbnfParserError::ParserError(e.to_string()));
+                }
+                nom::Err::Incomplete(_) => {
+                    return Err(EbnfParserError::ParserError("incomplete".to_string()));
+                }
+            },
+        };
         let mut classes = HashMap::new();
         let mut rules = HashMap::new();
         let mut rule_priority = Vec::new();

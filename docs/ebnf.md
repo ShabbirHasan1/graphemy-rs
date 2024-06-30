@@ -1,6 +1,6 @@
 # EBNF Rules
 
-EBNF rules are based on an Extended Backus-Naur Form syntax description. These rules allow defining character classes and nestable rules.
+EBNF rules are based on an Extended Backus-Naur Form syntax description. The syntax used does not directly follow any pre-existing EBNF variant, but takes inspiration from several while adding additional options specific to Graphemy. These rules allow defining character classes and nestable rules.
 
 ## Classes
 
