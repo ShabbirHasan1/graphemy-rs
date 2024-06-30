@@ -64,7 +64,7 @@ impl SettingsWindow {
     }
 
     /// Renders the settings window
-    pub fn show(&mut self, ctx: &egui::Context, settings: &mut FileSettings) {
+    pub fn show(&mut self, ctx: &egui::Context, settings: &mut FileSettings, modified: &mut bool) {
         let mut open = self.open;
         let mut open_window = self.open;
         egui::Window::new("Settings")
@@ -94,10 +94,10 @@ impl SettingsWindow {
                 egui::TopBottomPanel::bottom("settings_bottom_panel").show_inside(ui, |ui| {
                     ui.horizontal_centered(|ui| {
                         if ui.button("Apply").clicked() {
-                            self.save(settings);
+                            self.save(settings, modified);
                         }
                         if ui.button("Save").clicked() {
-                            self.save(settings);
+                            self.save(settings, modified);
                             open = false;
                         }
                         if ui.button("Discard").clicked() {
@@ -114,9 +114,10 @@ impl SettingsWindow {
     }
 
     /// Copies the local copy of the settings back to the main save data
-    fn save(&mut self, settings: &mut FileSettings) {
+    fn save(&mut self, settings: &mut FileSettings, modified: &mut bool) {
         *settings = self.local_state.as_ref().unwrap().clone();
         settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
+        *modified = true;
     }
 
     /// Renders the general tab

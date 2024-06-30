@@ -13,7 +13,7 @@ the current state is "barely usable". for the first release, i'm planning to add
 - ~~better path editing (add/remove/convert segments~~)
 - ~~selections in the character editor~~
 - ~~user documentation~~
-- modified status detection on all components, not just character editor
+- ~~modified status detection on all components, not just character editor~~
 
 ### long term plans
 
