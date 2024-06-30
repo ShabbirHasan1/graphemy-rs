@@ -10,6 +10,7 @@ enum HelpPage {
     CharEdit,
     Typeset,
     Settings,
+    About,
 }
 
 /// The state of the help window
@@ -43,35 +44,26 @@ impl HelpWindow {
                     .default_width(120.0)
                     .resizable(false)
                     .show_inside(ui, |ui| {
-                        macro_rules! page_selector {
-                            ($variant:ident, $label:expr) => {
-                                if ui
-                                    .add_sized(
-                                        (ui.available_width(), 18.0),
-                                        egui::SelectableLabel::new(
-                                            self.page == HelpPage::$variant,
-                                            $label,
-                                        ),
-                                    )
-                                    .clicked()
-                                {
-                                    self.page = HelpPage::$variant;
-                                }
-                            };
-                        }
-                        page_selector!(Intro, "Introduction");
-                        page_selector!(Parsing, "Parsing");
-                        page_selector!(Ebnf, "EBNF Rules");
-                        page_selector!(CharDef, "Characters");
-                        page_selector!(CharEdit, "Character Editor");
-                        page_selector!(Typeset, "Typesetting");
-                        page_selector!(Settings, "Settings");
+                        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+                            ui.selectable_value(&mut self.page, HelpPage::Intro, "Introduction");
+                            ui.selectable_value(&mut self.page, HelpPage::Parsing, "Parsing");
+                            ui.selectable_value(&mut self.page, HelpPage::Ebnf, "EBNF Rules");
+                            ui.selectable_value(&mut self.page, HelpPage::CharDef, "Characters");
+                            ui.selectable_value(
+                                &mut self.page,
+                                HelpPage::CharEdit,
+                                "Character Editor",
+                            );
+                            ui.selectable_value(&mut self.page, HelpPage::Typeset, "Typesetting");
+                            ui.selectable_value(&mut self.page, HelpPage::Settings, "Settings");
+                            ui.selectable_value(&mut self.page, HelpPage::About, "About");
+                        })
                     });
                 egui::scroll_area::ScrollArea::vertical().show(ui, |ui| {
                     match self.page {
                         HelpPage::Intro => {
                             egui_commonmark::commonmark_str!(
-                                "intro page",
+                                "intro_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/intro.md"
@@ -79,7 +71,7 @@ impl HelpWindow {
                         }
                         HelpPage::Parsing => {
                             egui_commonmark::commonmark_str!(
-                                "parsing page",
+                                "parsing_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/parser.md"
@@ -87,7 +79,7 @@ impl HelpWindow {
                         }
                         HelpPage::Ebnf => {
                             egui_commonmark::commonmark_str!(
-                                "ebnf page",
+                                "ebnf_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/ebnf.md"
@@ -95,7 +87,7 @@ impl HelpWindow {
                         }
                         HelpPage::CharDef => {
                             egui_commonmark::commonmark_str!(
-                                "char def page",
+                                "char_def_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/char_def.md"
@@ -103,7 +95,7 @@ impl HelpWindow {
                         }
                         HelpPage::CharEdit => {
                             egui_commonmark::commonmark_str!(
-                                "char edit page",
+                                "char_edit_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/char_editor.md"
@@ -111,7 +103,7 @@ impl HelpWindow {
                         }
                         HelpPage::Typeset => {
                             egui_commonmark::commonmark_str!(
-                                "typeset page",
+                                "typeset_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/typeset.md"
@@ -119,10 +111,26 @@ impl HelpWindow {
                         }
                         HelpPage::Settings => {
                             egui_commonmark::commonmark_str!(
-                                "settings page",
+                                "settings_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/settings.md"
+                            );
+                        }
+                        HelpPage::About => {
+                            let pkg_version = env!("CARGO_PKG_VERSION");
+                            egui_commonmark::CommonMarkViewer::new("about_page").show(
+                                ui,
+                                &mut self.cache,
+                                format!(
+                                    "# Graphemy\n\
+                                    version {pkg_version}\n\n\
+                                    created by zhuriel\n\n\
+                                    This is an early beta release. In the likely case you encounter issues, \
+                                    contact me via the [Codeberg repository](https://codeberg.org/zhuriel/graphemy), \
+                                    [Bluesky](https://bsky.app/profile/zhuriel.bsky.social), or Discord."
+                                )
+                                .as_str(),
                             );
                         }
                     }
