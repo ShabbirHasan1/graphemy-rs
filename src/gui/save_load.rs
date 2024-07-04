@@ -112,6 +112,7 @@ impl SaveLoadState {
             Self::Save => {
                 if let Some(filename) = cur_filename {
                     let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
+                    *modified = false;
                     *self = Self::Idle;
                 } else {
                     let mut dialog = egui_file::FileDialog::save_file(None);
