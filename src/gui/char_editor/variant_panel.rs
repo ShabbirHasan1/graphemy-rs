@@ -61,10 +61,16 @@ pub(super) fn show_selector(
     });
     if let Some((a, b)) = swap {
         variants.swap(a, b);
-        *sel_variant = b;
+        if *sel_variant == a {
+            *sel_variant = b;
+        } else if *sel_variant == b {
+            *sel_variant = a;
+        }
     }
     if let Some(idx) = delete {
         variants.remove(idx);
-        *sel_variant = 0.min(idx - 1)
+        if *sel_variant > idx {
+            *sel_variant -= 1;
+        }
     }
 }
