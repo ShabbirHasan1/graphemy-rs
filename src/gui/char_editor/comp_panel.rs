@@ -44,13 +44,18 @@ pub(super) fn show(
                         .max_col_width(ui.available_width())
                         .show(ui, |ui| {
                             for (idx, comp) in active_structure.components.iter().enumerate() {
-                                let label = ui.add_sized(
-                                    (ui.available_width(), 18.0),
-                                    egui::SelectableLabel::new(
-                                        *sel_component == Some(SelComponent::Component(idx)),
-                                        &comp.tag,
-                                    ),
-                                );
+                                let label = ui
+                                    .with_layout(
+                                        egui::Layout::top_down_justified(egui::Align::Min),
+                                        |ui| {
+                                            ui.selectable_label(
+                                                *sel_component
+                                                    == Some(SelComponent::Component(idx)),
+                                                &comp.tag,
+                                            )
+                                        },
+                                    )
+                                    .inner;
                                 if label.clicked() {
                                     *sel_component = Some(SelComponent::Component(idx));
                                     ret = Some(CompPanelCommand::Select(
@@ -69,15 +74,27 @@ pub(super) fn show(
                                 });
                                 ui.end_row();
                             }
+                        });
+                    ui.separator();
+                    ui.end_row();
+                    egui::Grid::new(format!("editor_next_{}", id))
+                        .striped(true)
+                        .num_columns(1)
+                        .max_col_width(ui.available_width())
+                        .show(ui, |ui| {
                             let num_next = active_structure.next.len();
                             for (idx, _) in active_structure.next.iter().enumerate() {
-                                let label = ui.add_sized(
-                                    (ui.available_width(), 18.0),
-                                    egui::SelectableLabel::new(
-                                        *sel_component == Some(SelComponent::Next(idx)),
-                                        format!("next{}", idx),
-                                    ),
-                                );
+                                let label = ui
+                                    .with_layout(
+                                        egui::Layout::top_down_justified(egui::Align::Min),
+                                        |ui| {
+                                            ui.selectable_label(
+                                                *sel_component == Some(SelComponent::Next(idx)),
+                                                format!("next{}", idx),
+                                            )
+                                        },
+                                    )
+                                    .inner;
                                 if label.clicked() {
                                     *sel_component = Some(SelComponent::Next(idx));
                                     ret = Some(CompPanelCommand::Select(
