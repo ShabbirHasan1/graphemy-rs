@@ -92,16 +92,17 @@ fn pos_entry(
     snap_increment: f32,
     modified: &mut bool,
 ) {
-    ui.allocate_space((ui.available_width() - 150.0, 0.0).into());
+    ui.allocate_space((ui.available_width() - 170.0, 0.0).into());
     ui.menu_button("⚓", |ui| {
         anchor_panel(ui, &mut pos.anchor, components, settings, modified);
     });
     if ui
         .add_sized(
-            (50.0, 18.0),
+            (60.0, 18.0),
             egui::DragValue::new(&mut pos.offset.x)
                 .prefix("x ")
-                .speed(snap_increment),
+                .speed(snap_increment)
+                .max_decimals(3),
         )
         .changed()
     {
@@ -109,10 +110,11 @@ fn pos_entry(
     };
     if ui
         .add_sized(
-            (50.0, 18.0),
+            (60.0, 18.0),
             egui::DragValue::new(&mut pos.offset.y)
                 .prefix("y ")
-                .speed(snap_increment),
+                .speed(snap_increment)
+                .max_decimals(3),
         )
         .changed()
     {
