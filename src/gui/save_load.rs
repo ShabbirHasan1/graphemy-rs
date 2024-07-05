@@ -67,10 +67,18 @@ impl SaveLoadState {
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         if modal.button(ui, "Save").clicked() {
-                            match (&cur_file, cur_filename) {
+                            match (&cur_file, &cur_filename) {
                                 (Some(savefile), Some(filename)) => {
                                     let _ = savefile.save(filename);
-                                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                    self.go_next(
+                                        Some(next),
+                                        ctx,
+                                        cur_file,
+                                        cur_filename,
+                                        typesetter,
+                                        parser_editor,
+                                        settings_window,
+                                    );
                                 }
                                 (Some(_), None) => {
                                     let mut dialog = egui_file::FileDialog::save_file(None);
@@ -86,24 +94,15 @@ impl SaveLoadState {
                             *self = Self::Idle;
                         }
                         if modal.caution_button(ui, "Discard").clicked() {
-                            match next {
-                                NextAction::Close => {
-                                    *cur_file = None;
-                                    *self = Self::Idle;
-                                }
-                                NextAction::Exit => {
-                                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                                }
-                                NextAction::Load => {
-                                    let mut dialog = egui_file::FileDialog::open_file(None);
-                                    dialog.open();
-                                    *self = Self::Load(dialog);
-                                }
-                                NextAction::New => {
-                                    *cur_file = None;
-                                    *self = Self::New
-                                }
-                            }
+                            self.go_next(
+                                Some(next),
+                                ctx,
+                                cur_file,
+                                cur_filename,
+                                typesetter,
+                                parser_editor,
+                                settings_window,
+                            );
                         }
                     });
                 });
@@ -125,28 +124,19 @@ impl SaveLoadState {
                     if let Some(filename) = dialog.path() {
                         *cur_filename = Some(filename.to_path_buf());
                         let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
-                    }
-                    match next {
-                        None => *self = Self::Idle,
-                        Some(NextAction::Load) => {
-                            let mut dialog = egui_file::FileDialog::open_file(None);
-                            dialog.open();
-                            *self = Self::Load(dialog)
-                        }
-                        Some(NextAction::Exit) => {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Close)
-                        }
-                        Some(NextAction::Close) => {
-                            *cur_file = None;
-                            typesetter.clear();
-                            parser_editor.clear();
-                            settings_window.close();
-                            *self = Self::Idle;
-                        }
-                        Some(NextAction::New) => {
-                            *cur_file = None;
-                            *self = Self::New;
-                        }
+                        *modified = false;
+                        let next = next.clone();
+                        self.go_next(
+                            next,
+                            ctx,
+                            cur_file,
+                            cur_filename,
+                            typesetter,
+                            parser_editor,
+                            settings_window,
+                        );
+                    } else {
+                        *self = Self::Idle;
                     }
                 }
             }
@@ -182,6 +172,38 @@ impl SaveLoadState {
                 if close {
                     *self = Self::Idle;
                 }
+            }
+        }
+    }
+
+    fn go_next(
+        &mut self,
+        next: Option<NextAction>,
+        ctx: &egui::Context,
+        cur_file: &mut Option<SaveFile>,
+        cur_filename: &mut Option<std::path::PathBuf>,
+        typesetter: &mut typeset_editor::Typesetter,
+        parser_editor: &mut parser_editor::ParserEditor,
+        settings_window: &mut settings_window::SettingsWindow,
+    ) {
+        *cur_file = None;
+        *cur_filename = None;
+        typesetter.clear();
+        parser_editor.clear();
+        settings_window.close();
+        match next {
+            None => *self = Self::Idle,
+            Some(NextAction::Load) => {
+                let mut dialog = egui_file::FileDialog::open_file(None);
+                dialog.open();
+                *self = Self::Load(dialog)
+            }
+            Some(NextAction::Exit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Some(NextAction::Close) => {
+                *self = Self::Idle;
+            }
+            Some(NextAction::New) => {
+                *self = Self::New;
             }
         }
     }
