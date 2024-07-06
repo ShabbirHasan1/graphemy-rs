@@ -22,10 +22,16 @@ impl TryFrom<&str> for ScriptParser {
     type Error = ScriptError;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let mut engine = Engine::new();
-        engine.build_type::<RhaiParsedCharacter>();
-        engine.build_type::<RhaiParseResult>();
+        engine
+            .build_type::<RhaiParsedCharacter>()
+            .build_type::<RhaiParseResult>()
+            .disable_symbol("eval")
+            .set_max_expr_depths(32, 32);
         syntax::register_parser_decl(&mut engine)?;
         syntax::register_match(&mut engine)?;
+        syntax::register_lookahead(&mut engine)?;
+        syntax::register_rewind(&mut engine)?;
+        syntax::register_class(&mut engine)?;
         let compiled = engine.compile(value)?;
         Ok(Self { engine, compiled })
     }
@@ -94,11 +100,17 @@ impl RhaiParsedCharacter {
         }
     }
 
+    /// dummy function to allow doing `ch.try_add(match ...)` with something that doesn't match
+    fn add_empty(&mut self, _slot_name: String, _name: ()) {}
+
     fn build_extra(builder: &mut TypeBuilder<Self>) {
         builder.with_fn("new_char", Self::new);
         builder.with_fn("new_char", Self::from_char);
         builder.with_fn("add", Self::add);
         builder.with_fn("add", Self::add_str);
+        builder.with_fn("try_add", Self::add);
+        builder.with_fn("try_add", Self::add_str);
+        builder.with_fn("try_add", Self::add_empty);
     }
 }
 

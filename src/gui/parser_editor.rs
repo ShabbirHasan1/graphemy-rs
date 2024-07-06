@@ -59,6 +59,8 @@ impl ParserEditor {
         self.open = false;
         self.display_rule = None;
         self.sel_rule = None;
+        self.test_str = "".to_string();
+        self.test_res = "".to_string();
         self.modified = false
     }
 

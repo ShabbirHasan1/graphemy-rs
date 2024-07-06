@@ -160,7 +160,9 @@ impl ParserInst {
         for (name, rule) in &self.rules {
             if parent != name {
                 if let Some((pchar, len)) = rule.parse(input, self, name) {
-                    return Some((pchar, len));
+                    if len > 0 {
+                        return Some((pchar, len));
+                    }
                 }
             }
         }
