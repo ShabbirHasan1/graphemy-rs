@@ -22,3 +22,4 @@ egui_commonmark = { version = "0.16.1", features = ["macros"] }
 svg = "0.17.0"
 glam = { version = "0.28.0", features = ["serde"] }
 egui-modal = "0.3.6"
+rhai = "1.19.0"

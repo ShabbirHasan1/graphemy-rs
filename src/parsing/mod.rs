@@ -1,98 +1,16 @@
+mod parsed_char;
+pub use parsed_char::*;
 mod explicit_charspec;
 mod regex_preprocess;
 use ebnf::{EbnfParserError, EbnfSpecification};
 use regex_preprocess::{CompiledRegex, RegexPreprocessError};
 mod ebnf;
+mod script;
 
+use script::{ScriptError, ScriptParser};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use thiserror::Error;
-
-/// A component with in a parsed character
-#[derive(Debug, Clone, PartialEq)]
-pub enum ParsedCharacterSlot {
-    /// A single sub-character, used for references and containers
-    Single(ParsedCharacter),
-    /// Multiple sub-characters, used for containers
-    Container { contents: Vec<ParsedCharacter> },
-    /// An empth reference or container
-    Empty,
-}
-
-impl From<Vec<ParsedCharacter>> for ParsedCharacterSlot {
-    fn from(value: Vec<ParsedCharacter>) -> Self {
-        match value.len() {
-            0 => Self::Empty,
-            1 => Self::Single(value[0].clone()),
-            _ => Self::Container { contents: value },
-        }
-    }
-}
-
-/// An abstract parsed character
-#[derive(Debug, Clone, PartialEq)]
-pub struct ParsedCharacter {
-    /// The name of the character
-    pub name: String,
-    /// Contents of any components of the character
-    pub content: HashMap<String, ParsedCharacterSlot>,
-}
-
-impl From<&str> for ParsedCharacter {
-    fn from(value: &str) -> Self {
-        Self {
-            name: value.to_string(),
-            content: HashMap::new(),
-        }
-    }
-}
-
-impl From<String> for ParsedCharacter {
-    fn from(value: String) -> Self {
-        Self {
-            name: value,
-            content: HashMap::new(),
-        }
-    }
-}
-
-impl From<(String, HashMap<String, ParsedCharacterSlot>)> for ParsedCharacter {
-    fn from(value: (String, HashMap<String, ParsedCharacterSlot>)) -> Self {
-        Self {
-            name: value.0,
-            content: value.1,
-        }
-    }
-}
-
-impl ToString for ParsedCharacter {
-    /// Generates a string representation of the parsed character. The generated output is in the same format parsed by [explicit_charspec].
-    fn to_string(&self) -> String {
-        let content_str = self
-            .content
-            .iter()
-            .filter_map(|(tag, sub)| match sub {
-                ParsedCharacterSlot::Empty => None,
-                ParsedCharacterSlot::Single(pc) => Some(format!("{}: {}", tag, pc.to_string())),
-                ParsedCharacterSlot::Container { contents: pcs } => Some(format!(
-                    "{}: [{}]",
-                    tag,
-                    pcs.iter()
-                        .map(|pc| pc.to_string())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )),
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-
-        if content_str.len() == 0 {
-            self.name.clone()
-        } else {
-            format!("{}({})", self.name, content_str)
-        }
-    }
-}
 
 /// A parser rule definition, stored as the original string and a type to interpret it as. The actual processing is handled by
 /// [ParserRuleInst], which this type is converted to when parsing text.
@@ -120,6 +38,7 @@ pub enum ParseRuleType {
     /// Regular expression rule
     RegEx,
     Ebnf,
+    Script,
 }
 
 /// A parser rule
@@ -131,6 +50,7 @@ enum ParserRuleInst {
     RegEx(CompiledRegex),
     /// An EBNF rule (see [ebnf])
     Ebnf(EbnfSpecification),
+    Script(ScriptParser),
 }
 
 impl TryFrom<&ParserRule> for ParserRuleInst {
@@ -150,6 +70,7 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
                 preproc.check()?;
                 Ok(ParserRuleInst::Ebnf(preproc))
             }
+            ParseRuleType::Script => Ok(ParserRuleInst::Script(value.spec.as_str().try_into()?)),
         }
     }
 }
@@ -173,6 +94,7 @@ impl ParserRuleInst {
             }
             Self::RegEx(compiled) => compiled.parse(input, parser, name),
             Self::Ebnf(ebnf_spec) => ebnf_spec.parse(input),
+            Self::Script(script) => script.parse(input),
         }
     }
 }
@@ -261,6 +183,8 @@ pub enum ParseError {
     /// Asserted when an EBNF rule specification could not be parsed by [ebnf]
     #[error("could not parse EBNF parser specification: {0}")]
     Ebnf(#[from] EbnfParserError),
+    #[error("parsing script error: {0}")]
+    Script(#[from] ScriptError),
 }
 
 impl From<nom::Err<nom::error::Error<&str>>> for ParseError {

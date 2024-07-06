@@ -155,6 +155,13 @@ impl ParserEditor {
             if ui.button("e").on_hover_text("add new EBNF rule").clicked() {
                 self.new_rule(ParseRuleType::Ebnf, parser, false);
             };
+            if ui
+                .button("s")
+                .on_hover_text("add new script rule")
+                .clicked()
+            {
+                self.new_rule(ParseRuleType::Script, parser, false);
+            };
         });
         ui.horizontal(|ui| {
             if ui.button("^").on_hover_text("move up").clicked() {
@@ -230,6 +237,7 @@ impl ParserEditor {
                             parsing::ParseRuleType::SubString => "Substring Rule",
                             parsing::ParseRuleType::RegEx => "RegEx Rule",
                             parsing::ParseRuleType::Ebnf => "EBNF Rule",
+                            parsing::ParseRuleType::Script => "Script Rule",
                         });
                         if self.modified {
                             ui.label("*");
@@ -270,7 +278,7 @@ impl ParserEditor {
 
         let gui_id = egui::Id::new("Parsing");
         let focused = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, gui_id));
-        if focused {
+        if focused && self.modified {
             if ctx.input_mut(|i| {
                 i.consume_shortcut(&egui::KeyboardShortcut::new(
                     egui::Modifiers::COMMAND,
