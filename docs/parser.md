@@ -27,7 +27,11 @@ Optionally, each substring may also specify a character (using the character rep
 
 ## EBNF Rules
 
-EBNF Rules are currently the most powerful parsing rule and are recommended for any cases where basic rules are insufficient. They allow specifying the parser behavior in an easy to read format, with named character classes and nested parsing rules. The detailed syntax is listed on the **EBNF Rules** help page.
+EBNF rules are a good tradeoff between simplicity and power and are recommended for most use cases. They allow specifying the parser behavior in an easy to read format, with named character classes and nested parsing rules. The detailed syntax is listed on the **EBNF Rules** help page.
+
+## Script Rules
+
+Script rules require the user to manually implement most of the parsing logic, which significantly increases complexity but also allows almost complete freedom in the kind of romanization systems that can be handled. Details can be found on the **Script Rules** help page.
 
 ## Regex Rules
 

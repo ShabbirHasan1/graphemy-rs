@@ -1,5 +1,6 @@
 use rhai::{Dynamic, Engine, EvalAltResult, EvalContext, Expression};
 
+/// Implements the parser declaration custom command for the scripting parser rule.
 fn parser_decl(
     context: &mut EvalContext,
     _inputs: &[Expression],
@@ -8,11 +9,14 @@ fn parser_decl(
     Ok(Dynamic::UNIT)
 }
 
+/// Registers [parser_decl] to the given Rhai engine.
 pub fn register_parser_decl(engine: &mut Engine) -> Result<(), rhai::ParseError> {
     engine.register_custom_syntax(["parser"], true, parser_decl)?;
     Ok(())
 }
 
+/// Implements the match custom command for the scripting parser rules. This assumes the input string is available as `s` and
+/// the consumed character count is available as `chars_used`, as initialized by the `parser` command implemented by [parser_decl].
 fn match_impl(
     context: &mut EvalContext,
     inputs: &[Expression],
@@ -60,11 +64,13 @@ fn match_impl(
     }
 }
 
+/// Registers [match_impl] as a custom syntax `match <expr>` to the given Rhai engine.
 pub fn register_match(engine: &mut Engine) -> Result<(), rhai::ParseError> {
     engine.register_custom_syntax(["match", "$expr$"], true, match_impl)?;
     Ok(())
 }
 
+/// Implements the lookahead custom command. This assumes the input string is available as `s`.
 fn lookahead_impl(
     context: &mut EvalContext,
     inputs: &[Expression],
@@ -97,11 +103,14 @@ fn lookahead_impl(
     }
 }
 
+/// Registers [lookahead_impl] as a custom syntax `lookahead <expr>` to the given Rhai engine.
 pub fn register_lookahead(engine: &mut Engine) -> Result<(), rhai::ParseError> {
     engine.register_custom_syntax(["lookahead", "$expr$"], true, lookahead_impl)?;
     Ok(())
 }
 
+/// Implements the rewind custom command for the script parser. This assumes that the input string is available as `s`and
+/// the consumed character count is available as `chars_used`, as initialized by the `parser` command implemented by [parser_decl].
 fn rewind_impl(
     context: &mut EvalContext,
     inputs: &[Expression],
@@ -134,11 +143,14 @@ fn rewind_impl(
     Ok(Dynamic::UNIT)
 }
 
+/// Registers [rewind_impl] as custom syntax `rewind <expr>` to the given Rhai engine.
 pub fn register_rewind(engine: &mut Engine) -> Result<(), rhai::ParseError> {
     engine.register_custom_syntax(["rewind", "$expr$"], true, rewind_impl)?;
     Ok(())
 }
 
+/// Implementation of the character class custom command for the script parser rules. This sorts an array given to it in descending
+/// order of string length and assigns the result to a given variable name.
 fn class_impl(
     context: &mut EvalContext,
     inputs: &[Expression],
@@ -159,6 +171,7 @@ fn class_impl(
     Ok(Dynamic::UNIT)
 }
 
+/// Registers [class_impl] as custom syntax `charclass <ident> :: <expr>` to the given Rhai engine.
 pub fn register_class(engine: &mut Engine) -> Result<(), rhai::ParseError> {
     engine.register_custom_syntax(["charclass", "$ident$", "::", "$expr$"], true, class_impl)?;
     Ok(())

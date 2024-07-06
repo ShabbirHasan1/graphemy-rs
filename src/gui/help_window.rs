@@ -4,13 +4,28 @@ use egui_commonmark::CommonMarkCache;
 #[derive(Debug, PartialEq)]
 enum HelpPage {
     Intro,
-    Parsing,
-    Ebnf,
+    Parsing(Option<ParsingSubPage>),
     CharDef,
     CharEdit,
     Typeset,
     Settings,
     About,
+}
+
+impl HelpPage {
+    fn is_parsing(&self) -> bool {
+        match self {
+            Self::Parsing(_) => true,
+            _ => false,
+        }
+    }
+}
+
+/// Subpages under Parsing, only shown when the parsing page or one of these subpages is open
+#[derive(Debug, PartialEq)]
+enum ParsingSubPage {
+    Ebnf,
+    Script,
 }
 
 /// The state of the help window
@@ -46,8 +61,19 @@ impl HelpWindow {
                     .show_inside(ui, |ui| {
                         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
                             ui.selectable_value(&mut self.page, HelpPage::Intro, "Introduction");
-                            ui.selectable_value(&mut self.page, HelpPage::Parsing, "Parsing");
-                            ui.selectable_value(&mut self.page, HelpPage::Ebnf, "EBNF Rules");
+                            ui.selectable_value(&mut self.page, HelpPage::Parsing(None), "Parsing");
+                            if self.page.is_parsing() {
+                                ui.selectable_value(
+                                    &mut self.page,
+                                    HelpPage::Parsing(Some(ParsingSubPage::Ebnf)),
+                                    "   EBNF Rules"
+                                );
+                                ui.selectable_value(
+                                    &mut self.page,
+                                    HelpPage::Parsing(Some(ParsingSubPage::Script)),
+                                    "   Script Rules"
+                                );
+                            }
                             ui.selectable_value(&mut self.page, HelpPage::CharDef, "Characters");
                             ui.selectable_value(
                                 &mut self.page,
@@ -69,7 +95,7 @@ impl HelpWindow {
                                 "docs/intro.md"
                             );
                         }
-                        HelpPage::Parsing => {
+                        HelpPage::Parsing(None) => {
                             egui_commonmark::commonmark_str!(
                                 "parsing_page",
                                 ui,
@@ -77,12 +103,20 @@ impl HelpWindow {
                                 "docs/parser.md"
                             );
                         }
-                        HelpPage::Ebnf => {
+                        HelpPage::Parsing(Some(ParsingSubPage::Ebnf)) => {
                             egui_commonmark::commonmark_str!(
                                 "ebnf_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/ebnf.md"
+                            );
+                        }
+                        HelpPage::Parsing(Some(ParsingSubPage::Script)) => {
+                            egui_commonmark::commonmark_str!(
+                                "script_page",
+                                ui,
+                                &mut self.cache,
+                                "docs/scripting.md"
                             );
                         }
                         HelpPage::CharDef => {

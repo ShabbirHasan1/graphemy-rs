@@ -37,7 +37,9 @@ pub enum ParseRuleType {
     SubString,
     /// Regular expression rule
     RegEx,
+    /// EBNF rule
     Ebnf,
+    /// Rhai script rule
     Script,
 }
 
@@ -50,6 +52,7 @@ enum ParserRuleInst {
     RegEx(CompiledRegex),
     /// An EBNF rule (see [ebnf])
     Ebnf(EbnfSpecification),
+    /// A Rhai script rule (see [script])
     Script(ScriptParser),
 }
 
@@ -185,6 +188,7 @@ pub enum ParseError {
     /// Asserted when an EBNF rule specification could not be parsed by [ebnf]
     #[error("could not parse EBNF parser specification: {0}")]
     Ebnf(#[from] EbnfParserError),
+    /// Asserted when a Rhai rule script could not be parsed by [script]
     #[error("parsing script error: {0}")]
     Script(#[from] ScriptError),
 }

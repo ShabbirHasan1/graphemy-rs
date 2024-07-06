@@ -252,6 +252,7 @@ fn ebnf_group(input: &str) -> IResult<&str, EbnfElement> {
     )(input)
 }
 
+/// Parses an element delimited by square brackets, which will define a character name.
 fn ebnf_name(input: &str) -> IResult<&str, EbnfElement> {
     map(
         delimited(pair(tag("["), space0), ebnf_element, pair(space0, tag("]"))),
