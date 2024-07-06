@@ -51,6 +51,10 @@ impl SaveLoadState {
             Self::New => {
                 *modified = false;
                 *cur_file = Some(SaveFile::default());
+                *cur_filename = None;
+                typesetter.clear();
+                parser_editor.clear();
+                settings_window.close();
                 *self = Self::Idle;
             }
             Self::SaveOnClose(next) => {
@@ -186,23 +190,33 @@ impl SaveLoadState {
         parser_editor: &mut parser_editor::ParserEditor,
         settings_window: &mut settings_window::SettingsWindow,
     ) {
-        *cur_file = None;
-        *cur_filename = None;
-        typesetter.clear();
-        parser_editor.clear();
-        settings_window.close();
         match next {
             None => *self = Self::Idle,
             Some(NextAction::Load) => {
+                *cur_file = None;
+                *cur_filename = None;
+                typesetter.clear();
+                parser_editor.clear();
+                settings_window.close();
                 let mut dialog = egui_file::FileDialog::open_file(None);
                 dialog.open();
                 *self = Self::Load(dialog)
             }
             Some(NextAction::Exit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Some(NextAction::Close) => {
+                *cur_file = None;
+                *cur_filename = None;
+                typesetter.clear();
+                parser_editor.clear();
+                settings_window.close();
                 *self = Self::Idle;
             }
             Some(NextAction::New) => {
+                *cur_file = None;
+                *cur_filename = None;
+                typesetter.clear();
+                parser_editor.clear();
+                settings_window.close();
                 *self = Self::New;
             }
         }
