@@ -69,11 +69,30 @@ rewind <str>;
 ```
 Replaces `<str>` in the input string and adjusts the parser state accordingly. `<str>` should be the result of the most recent `match` command which was executed, and multiple `rewind` commands should always follow the reverse order of `match` commands. Concatenating a number of match results and rewinding the resulting string will also produce expected results. Using `rewind` in any other way may lead to unpredictable behavior including crashes.
 
+```
+checkpoint <name>;
+```
+Stores the current parser state in a checkpoint accessible by `restore` commands with the name `<name>`.
+
+```
+restore <name>;
+```
+Restores a previous checkpoint created with the same `<name>`.
+
 ### Internals
 
 `match` and `rewind` modify the input string `s` and the consumed character count `chars_used`. These are accessible to the user, allowing direct manipulation if desired, however care must be taken when doing so to ensure a sensible result.
 
 ## Common Patterns
+
+### Mandatory Element Shorthand
+
+When a part of the input string is required to be present, the corresponding match can be directly used as an argument when constructing characters. If the match fails, the entire script will fail.
+
+```
+let ch = new_char(match C);
+ch.add("vowel", match V);
+```
 
 ### Parse Until Character
 

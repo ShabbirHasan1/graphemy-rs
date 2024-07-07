@@ -38,6 +38,8 @@ impl TryFrom<&str> for ScriptParser {
         syntax::register_lookahead(&mut engine)?;
         syntax::register_rewind(&mut engine)?;
         syntax::register_class(&mut engine)?;
+        syntax::register_checkpoint(&mut engine)?;
+        syntax::register_restore(&mut engine)?;
         let compiled = engine.compile(value)?;
         Ok(Self { engine, compiled })
     }

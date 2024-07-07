@@ -164,7 +164,7 @@ fn class_impl(
     let chars_dyn = chars.into_iter().map(|c| Dynamic::from(c)).collect();
     let var_name = inputs[0]
         .get_string_value()
-        .ok_or_else(|| EvalAltResult::from("parser context not available"))?;
+        .ok_or_else(|| EvalAltResult::from("invalid character class specification"))?;
     context
         .scope_mut()
         .push(var_name, Dynamic::from_array(chars_dyn));
@@ -174,5 +174,71 @@ fn class_impl(
 /// Registers [class_impl] as custom syntax `charclass <ident> :: <expr>` to the given Rhai engine.
 pub fn register_class(engine: &mut Engine) -> Result<(), rhai::ParseError> {
     engine.register_custom_syntax(["charclass", "$ident$", "::", "$expr$"], true, class_impl)?;
+    Ok(())
+}
+
+/// Implementation of the checkpoint custom command. This stores the current value of the input string and characters used value
+/// to internal variables named based on the given checkpoint name.
+fn checkpoint_impl(
+    context: &mut EvalContext,
+    inputs: &[Expression],
+) -> Result<Dynamic, Box<EvalAltResult>> {
+    let cp_name = inputs[0]
+        .get_string_value()
+        .ok_or_else(|| EvalAltResult::from("invalid character class specification"))?;
+
+    let input_str = context
+        .scope()
+        .get("s")
+        .ok_or_else(|| EvalAltResult::from("parser context not available"))?
+        .clone();
+    context.scope_mut().push(format!("_{cp_name}_s"), input_str);
+
+    let cu = context
+        .scope()
+        .get("chars_used")
+        .ok_or_else(|| EvalAltResult::from("parser context not available"))?
+        .clone();
+    context.scope_mut().push(format!("_{cp_name}_cu"), cu);
+
+    Ok(Dynamic::UNIT)
+}
+
+/// Registers [checkpoint_impl] as custom syntax `checkpoint <ident>` to the given Rhai engine.
+pub fn register_checkpoint(engine: &mut Engine) -> Result<(), rhai::ParseError> {
+    engine.register_custom_syntax(["checkpoint", "$ident$"], true, checkpoint_impl)?;
+    Ok(())
+}
+
+/// Implementation of the restore custom command. This writes the values of the checkpoint variables back to their sources.
+/// The inverse of [checkpoint_impl].
+fn restore_impl(
+    context: &mut EvalContext,
+    inputs: &[Expression],
+) -> Result<Dynamic, Box<EvalAltResult>> {
+    let cp_name = inputs[0]
+        .get_string_value()
+        .ok_or_else(|| EvalAltResult::from("invalid character class specification"))?;
+
+    let input_str = context
+        .scope()
+        .get(&format!("_{cp_name}_s"))
+        .ok_or_else(|| EvalAltResult::from(format!("checkpoint {cp_name} not available")))?
+        .clone();
+    context.scope_mut().push("s", input_str);
+
+    let cu = context
+        .scope()
+        .get(&format!("_{cp_name}_cu"))
+        .ok_or_else(|| EvalAltResult::from(format!("checkpoint {cp_name} not available")))?
+        .clone();
+    context.scope_mut().push(format!("chars_used"), cu);
+
+    Ok(Dynamic::UNIT)
+}
+
+/// Registers [restore_impl] as custom syntax `restore <ident>` to the given Rhai engine.
+pub fn register_restore(engine: &mut Engine) -> Result<(), rhai::ParseError> {
+    engine.register_custom_syntax(["restore", "$ident$"], true, restore_impl)?;
     Ok(())
 }
