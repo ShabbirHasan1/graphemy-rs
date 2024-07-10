@@ -2,12 +2,14 @@ mod parsed_char;
 pub use parsed_char::*;
 mod explicit_charspec;
 mod regex_preprocess;
-use ebnf::{EbnfParserError, EbnfSpecification};
 use regex_preprocess::{CompiledRegex, RegexPreprocessError};
 mod ebnf;
+use ebnf::{EbnfParserError, EbnfSpecification};
+mod number;
+use number::{NumberParser, NumberParserError};
 mod script;
-
 use script::{ScriptError, ScriptParser};
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use thiserror::Error;
@@ -41,6 +43,8 @@ pub enum ParseRuleType {
     Ebnf,
     /// Rhai script rule
     Script,
+    /// Number parser rule
+    Number,
 }
 
 /// A parser rule
@@ -54,6 +58,8 @@ enum ParserRuleInst {
     Ebnf(EbnfSpecification),
     /// A Rhai script rule (see [script])
     Script(ScriptParser),
+    /// A number parsing rule (see [number])
+    Number(NumberParser),
 }
 
 impl TryFrom<&ParserRule> for ParserRuleInst {
@@ -74,6 +80,7 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
                 Ok(ParserRuleInst::Ebnf(preproc))
             }
             ParseRuleType::Script => Ok(ParserRuleInst::Script(value.spec.as_str().try_into()?)),
+            ParseRuleType::Number => Ok(ParserRuleInst::Number(value.spec.as_str().try_into()?)),
         }
     }
 }
@@ -98,6 +105,7 @@ impl ParserRuleInst {
             Self::RegEx(compiled) => compiled.parse(input, parser, name),
             Self::Ebnf(ebnf_spec) => ebnf_spec.parse(input),
             Self::Script(script) => script.parse(input),
+            Self::Number(np) => np.parse(input),
         }
     }
 }
@@ -191,6 +199,9 @@ pub enum ParseError {
     /// Asserted when a Rhai rule script could not be parsed by [script]
     #[error("parsing script error: {0}")]
     Script(#[from] ScriptError),
+    /// Asserted when a number parser specification could not be parsed by [number]
+    #[error("could not parse number parser specification: {0}")]
+    Number(#[from] NumberParserError),
 }
 
 impl From<nom::Err<nom::error::Error<&str>>> for ParseError {

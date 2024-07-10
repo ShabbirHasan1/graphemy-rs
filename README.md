@@ -9,7 +9,7 @@ It is currently fairly rough but usable. See the example file in `examples` for 
 (in no particular order)
 
 - templates for new files
-- script based parsing (rhai?)
+- ~~script based parsing~~
 - parser syntax highlighting
 - advanced stroke options
 - circle arcs (standalone or as path segments)

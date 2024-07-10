@@ -21,6 +21,12 @@ impl From<Vec<ParsedCharacter>> for ParsedCharacterSlot {
     }
 }
 
+impl From<ParsedCharacter> for ParsedCharacterSlot {
+    fn from(value: ParsedCharacter) -> Self {
+        Self::Single(value)
+    }
+}
+
 /// An abstract parsed character
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParsedCharacter {

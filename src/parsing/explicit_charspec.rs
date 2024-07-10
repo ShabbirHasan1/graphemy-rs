@@ -73,7 +73,7 @@ fn simple_char(input: &str) -> IResult<&str, ParsedCharacter> {
 }
 
 /// Parses a character spec using either [compound_char] or [simple_char]
-fn char(input: &str) -> IResult<&str, ParsedCharacter> {
+pub fn char(input: &str) -> IResult<&str, ParsedCharacter> {
     alt((compound_char, simple_char))(input)
 }
 
@@ -94,9 +94,9 @@ fn escaped(input: &str) -> IResult<&str, char> {
     preceded(tag("\\"), anychar)(input)
 }
 
-/// Parses an identifier, where all characters which have special meaning in the parser (`()[], :\` and newlines) must be escaped
+/// Parses an identifier, where all characters which have special meaning in the parser (`()[], :;\` and newlines) must be escaped
 fn identifier(input: &str) -> IResult<&str, String> {
-    map(many1(alt((none_of("()[], \\\n:"), escaped))), |s| {
+    map(many1(alt((none_of("()[], \\\n:;"), escaped))), |s| {
         s.into_iter().collect()
     })(input)
 }

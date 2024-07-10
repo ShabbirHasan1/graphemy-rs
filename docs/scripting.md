@@ -28,17 +28,19 @@ new_char(<name>)
 Creates a new abstract character with the given name. `<name>` must be a string.
 
 ```
-<ch>.add(<slot_name>, character)
+<ch>.add(<slot_name>, <character>)
 ```
 Adds a sub-character `<character>` to the slot named `<slot_name>` within character `<ch>`.
 `<ch>` must be a character created with `new_char`, `<slot_name>` must be a string and `<character>` may be either a character created with `new_char` or a string.
 
+If the slot is already populated, the new sub-character will be added to it instead of replacing the current contents.
+
 If `character` is a unit type `()` (i.e. the result of a failed match), the script will fail, which may be used as a shorthand for the parser to not match.
 
 ```
-ch.try_add(slot_name, character)
+ch.try_add(<slot_name>, <character>)
 ```
-As `add`, but if `character` is a unit type the operation is ignored. This is useful when filling optional slots.
+As `add`, but if `<character>` is a unit type the operation is ignored. This is useful when filling optional slots.
 
 ## Custom Commands
 

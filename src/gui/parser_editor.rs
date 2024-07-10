@@ -164,6 +164,13 @@ impl ParserEditor {
             {
                 self.new_rule(ParseRuleType::Script, parser, false);
             };
+            if ui
+                .button("n")
+                .on_hover_text("add new number rule")
+                .clicked()
+            {
+                self.new_rule(ParseRuleType::Number, parser, false);
+            };
         });
         ui.horizontal(|ui| {
             if ui.button("^").on_hover_text("move up").clicked() {
@@ -240,6 +247,7 @@ impl ParserEditor {
                             parsing::ParseRuleType::RegEx => "RegEx Rule",
                             parsing::ParseRuleType::Ebnf => "EBNF Rule",
                             parsing::ParseRuleType::Script => "Script Rule",
+                            parsing::ParseRuleType::Number => "Number Rule",
                         });
                         if self.modified {
                             ui.label("*");
@@ -342,7 +350,7 @@ impl ParserEditor {
                 parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();
             *rule_name = name.clone();
             match rule.rule_type {
-                ParseRuleType::Ebnf => {
+                ParseRuleType::Ebnf | ParseRuleType::Number => {
                     if let Some(ch) = display_str.chars().last() {
                         if ch != '\n' {
                             display_str.push('\n')
