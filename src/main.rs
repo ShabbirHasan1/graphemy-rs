@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
 use clap::Parser;
-use resvg::{tiny_skia, usvg};
 
 mod character;
 mod cli;
@@ -65,34 +64,16 @@ fn main() {
                     Some(p) => p,
                 };
 
-                // render image data
-                let resvg_tree =
-                    usvg::Tree::from_str(rendered.to_string().as_str(), &Default::default())
-                        .unwrap();
-                let w = rendered
-                    .get_attributes()
-                    .get("width")
-                    .unwrap()
-                    .parse::<f32>()
-                    .unwrap() as u32;
-                let h = rendered
-                    .get_attributes()
-                    .get("height")
-                    .unwrap()
-                    .parse::<f32>()
-                    .unwrap() as u32;
-                let mut pixmap =
-                    tiny_skia::Pixmap::new(w, h).expect("could not create image buffer");
-                resvg::render(
-                    &resvg_tree,
-                    usvg::Transform::identity(),
-                    &mut pixmap.as_mut(),
-                );
+                let pixmap = text_layout::render_pixels(&rendered);
 
                 // write to png
                 let file =
                     std::fs::File::create(out_filename).expect("could not create output file");
-                let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), w, h);
+                let mut encoder = png::Encoder::new(
+                    std::io::BufWriter::new(file),
+                    pixmap.width(),
+                    pixmap.height(),
+                );
                 encoder.set_color(png::ColorType::Rgba);
                 let mut writer = encoder.write_header().unwrap();
                 writer.write_image_data(&pixmap.data()).unwrap();

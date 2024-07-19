@@ -3,7 +3,9 @@ use crate::{
     parsing, settings, text_layout,
 };
 
-use resvg::{self, tiny_skia, usvg};
+use svg::node::element::SVG;
+
+use super::export::ExportModal;
 
 /// The typesetter window state
 pub struct Typesetter {
@@ -13,6 +15,10 @@ pub struct Typesetter {
     text: String,
     /// A handle to the texture which the text is rendered to
     texture_handle: Option<egui::TextureHandle>,
+    /// A cached SVG typesetting result for the exporter
+    result_cache: Option<SVG>,
+    /// The export dialog
+    exporter: Option<ExportModal>,
     /// Whether the output needs to be redrawn
     needs_redraw: bool,
     /// String to display if parsing or rendering failed
@@ -26,6 +32,8 @@ impl Typesetter {
             open: false,
             text: "".to_string(),
             texture_handle: None,
+            result_cache: None,
+            exporter: None,
             needs_redraw: false,
             err_str: None,
         }
@@ -36,6 +44,7 @@ impl Typesetter {
         self.open = false;
         self.text = "".to_string();
         self.texture_handle = None;
+        self.result_cache = None;
         self.needs_redraw = false;
         self.err_str = None;
     }
@@ -56,35 +65,38 @@ impl Typesetter {
                     if ui.text_edit_multiline(&mut self.text).changed() {
                         self.needs_redraw = true;
                     }
-                    ui.vertical(|ui| {
-                        if ui
-                            .add_sized((80.0, 18.0), egui::Button::new("Redraw"))
-                            .clicked()
-                        {
-                            self.needs_redraw = true;
-                        }
-                        if ui
-                            .add_sized((80.0, 18.0), egui::Button::new("Clear"))
-                            .clicked()
-                        {
-                            self.text = "".to_string();
-                            self.texture_handle = None;
-                            self.err_str = None;
-                        }
-                        if ui
-                            .add_sized((80.0, 18.0), egui::Button::new("Export (NYI)"))
-                            .clicked()
-                        {}
-                    });
+                    ui.with_layout(
+                        egui::Layout::top_down_justified(egui::Align::Center),
+                        |ui| {
+                            if ui.button("Redraw").clicked() {
+                                self.needs_redraw = true;
+                            }
+                            if ui.button("Clear").clicked() {
+                                self.text = "".to_string();
+                                self.texture_handle = None;
+                                self.result_cache = None;
+                                self.err_str = None;
+                            }
+                            if ui
+                                .add_enabled(
+                                    self.result_cache.is_some(),
+                                    egui::Button::new("Export"),
+                                )
+                                .clicked()
+                            {
+                                self.exporter = Some(ExportModal::open(
+                                    self.result_cache.as_ref().unwrap().clone(),
+                                    ctx,
+                                ));
+                                println!("a");
+                            }
+                        },
+                    );
                 });
                 if self.needs_redraw {
                     self.needs_redraw = false;
                     match parser.parse(&mut self.text) {
                         Ok(pchars) => {
-                            println!(
-                                "{:?}",
-                                pchars.iter().map(|pc| pc.to_string()).collect::<Vec<_>>()
-                            );
                             self.err_str = None;
                             let mut context = CharContext::default();
                             context.container_size = pchars.len() as u32;
@@ -100,33 +112,9 @@ impl Typesetter {
                                 settings,
                             ) {
                                 Ok(tree) => {
-                                    let resvg_tree = usvg::Tree::from_str(
-                                        tree.to_string().as_str(),
-                                        &Default::default(),
-                                    )
-                                    .unwrap();
-                                    let w = tree
-                                        .get_attributes()
-                                        .get("width")
-                                        .unwrap()
-                                        .parse::<f32>()
-                                        .unwrap()
-                                        as u32;
-                                    let h = tree
-                                        .get_attributes()
-                                        .get("height")
-                                        .unwrap()
-                                        .parse::<f32>()
-                                        .unwrap()
-                                        as u32;
-                                    let mut pixmap = tiny_skia::Pixmap::new(w, h).unwrap();
-                                    resvg::render(
-                                        &resvg_tree,
-                                        usvg::Transform::identity(),
-                                        &mut pixmap.as_mut(),
-                                    );
+                                    let pixmap = text_layout::render_pixels(&tree);
                                     let image = egui::ColorImage::from_rgba_unmultiplied(
-                                        [w as _, h as _],
+                                        [pixmap.width() as _, pixmap.height() as _],
                                         pixmap.data(),
                                     );
                                     self.texture_handle = Some(ctx.load_texture(
@@ -134,9 +122,11 @@ impl Typesetter {
                                         image,
                                         egui::TextureOptions::default(),
                                     ));
+                                    self.result_cache = Some(tree);
                                 }
                                 Err(e) => {
                                     self.texture_handle = None;
+                                    self.result_cache = None;
                                     self.err_str = Some(format!("layout error: {e:?}"));
                                 }
                             }
@@ -145,6 +135,7 @@ impl Typesetter {
                             println!("{:?}", err);
                             self.err_str = Some(format!("parse error: {err}"));
                             self.texture_handle = None;
+                            self.result_cache = None;
                         }
                     };
                 };
@@ -159,6 +150,7 @@ impl Typesetter {
                     ui.label(s);
                 }
                 ui.allocate_space(ui.available_size());
+                self.exporter.as_mut().map(|e| e.show());
             });
     }
 }

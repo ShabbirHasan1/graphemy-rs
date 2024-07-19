@@ -2,6 +2,9 @@ use crate::character::{self, BoundingBoxResolveError, CharContext};
 use crate::parsing::ParsedCharacter;
 use crate::settings::FileSettings;
 use glam::f32::Affine2;
+use resvg::tiny_skia::{self, Pixmap};
+use resvg::usvg;
+use svg::node::element::SVG;
 use thiserror::Error;
 
 /// Errors in the typesetting engine
@@ -85,4 +88,28 @@ pub fn render(
         .set("width", width)
         .set("height", height);
     Ok(root)
+}
+
+pub fn render_pixels(svg_tree: &SVG) -> Pixmap {
+    let resvg_tree =
+        usvg::Tree::from_str(svg_tree.to_string().as_str(), &Default::default()).unwrap();
+    let w = svg_tree
+        .get_attributes()
+        .get("width")
+        .unwrap()
+        .parse::<f32>()
+        .unwrap() as u32;
+    let h = svg_tree
+        .get_attributes()
+        .get("height")
+        .unwrap()
+        .parse::<f32>()
+        .unwrap() as u32;
+    let mut pixmap = tiny_skia::Pixmap::new(w, h).unwrap();
+    resvg::render(
+        &resvg_tree,
+        usvg::Transform::identity(),
+        &mut pixmap.as_mut(),
+    );
+    pixmap
 }

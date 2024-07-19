@@ -1,4 +1,5 @@
 mod char_editor;
+mod export;
 mod help_window;
 pub(crate) mod main_window;
 mod menu_bar;
