@@ -14,8 +14,10 @@ use nom::combinator::{map, opt};
 use nom::multi::many1;
 use nom::sequence::{pair, preceded, tuple};
 
+/// Characters the digit parser will accept as digit characters (up to base 36)
 const DIGIT_CHARS: &'static str = "0123456789aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStTuUvVwWxXyYzZ";
 
+/// Errors encountered within the digit parser
 #[derive(Debug, Clone, Error)]
 pub enum NumberParserError {
     /// Internal parser error
@@ -37,6 +39,7 @@ impl From<nom::Err<nom::error::Error<&str>>> for NumberParserError {
     }
 }
 
+/// The number parser definition data
 #[derive(Debug)]
 pub(super) struct NumberParser {
     prefix: String,
@@ -111,6 +114,7 @@ impl TryFrom<&str> for NumberParser {
 }
 
 impl NumberParser {
+    /// Attempts to parse a number from the input string
     pub fn parse(&self, input: &str) -> Option<(ParsedCharacter, usize)> {
         let previous = input.len();
         // parse number specification
@@ -166,6 +170,7 @@ impl NumberParser {
     }
 }
 
+/// Representation of a digit, used in both definitions and internally during the conversion process
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
 enum Digit {
     Single(i32, Option<String>),
@@ -173,14 +178,17 @@ enum Digit {
 }
 
 impl Digit {
+    /// Creates a new single digit
     fn new(radix: i32, mapper: Option<String>) -> Self {
         Self::Single(radix, mapper)
     }
 
+    /// Creates a new digit group
     fn new_group(elements: Vec<Digit>, mapper: Option<String>) -> Self {
         Self::Group(elements, mapper)
     }
 
+    /// Reverses the contents of the digit if it is a group
     fn reverse(self) -> Self {
         match self {
             Self::Single(_, _) => self,
@@ -192,6 +200,7 @@ impl Digit {
         }
     }
 
+    /// Removes mapper information to compare it against overrides
     fn without_mapper(self) -> Self {
         match self {
             Self::Single(value, _) => Self::Single(value, None),
@@ -202,6 +211,7 @@ impl Digit {
         }
     }
 
+    /// Extracts a digit or group from the given number using `self` as the specification
     fn convert(&self, number: &mut BigDecimal) -> Digit {
         match self {
             Self::Single(radix, mapper) => {
@@ -217,6 +227,7 @@ impl Digit {
         }
     }
 
+    /// Resolves converted digits into characters
     fn resolve(
         &self,
         mappers: &HashMap<String, DigitMapper>,
@@ -277,6 +288,7 @@ impl Digit {
         }
     }
 
+    /// Removes leading zeroes if possible, returning `true` if it can be removed.
     fn remove_leading_zeroes(
         &mut self,
         done: &mut bool,
@@ -306,6 +318,7 @@ impl Digit {
     }
 }
 
+/// Gets a mapper from the given hashmap if it is of a type suitable for single digits
 fn get_mapper_single<'a>(
     name: &Option<String>,
     mappers: &'a HashMap<String, DigitMapper>,
@@ -318,6 +331,7 @@ fn get_mapper_single<'a>(
     }
 }
 
+/// Gets a mapper from the given hashmap if it is of a type suitable for digit groups
 fn get_mapper_group<'a>(
     name: &Option<String>,
     mappers: &'a HashMap<String, DigitMapper>,
@@ -338,6 +352,7 @@ fn get_mapper_group<'a>(
     }
 }
 
+/// A digit mapper definition
 #[derive(Debug)]
 enum DigitMapper {
     Prefix(String),
@@ -355,6 +370,7 @@ enum DigitMapper {
 }
 
 impl DigitMapper {
+    /// Gets the zero-padding setting for groups, `false` for single character mappers
     fn pad(&self) -> bool {
         match self {
             Self::Container {

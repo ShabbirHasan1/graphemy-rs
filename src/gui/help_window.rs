@@ -26,6 +26,7 @@ impl HelpPage {
 enum ParsingSubPage {
     Ebnf,
     Script,
+    Number,
 }
 
 /// The state of the help window
@@ -73,6 +74,11 @@ impl HelpWindow {
                                     HelpPage::Parsing(Some(ParsingSubPage::Script)),
                                     "   Script Rules"
                                 );
+                                ui.selectable_value(
+                                    &mut self.page,
+                                    HelpPage::Parsing(Some(ParsingSubPage::Number)),
+                                    "   Number Rules"
+                                );
                             }
                             ui.selectable_value(&mut self.page, HelpPage::CharDef, "Characters");
                             ui.selectable_value(
@@ -117,6 +123,14 @@ impl HelpWindow {
                                 ui,
                                 &mut self.cache,
                                 "docs/scripting.md"
+                            );
+                        }
+                        HelpPage::Parsing(Some(ParsingSubPage::Number)) => {
+                            egui_commonmark::commonmark_str!(
+                                "number_page",
+                                ui,
+                                &mut self.cache,
+                                "docs/number_parser.md"
                             );
                         }
                         HelpPage::CharDef => {

@@ -13,6 +13,7 @@ use nom_unicode::complete::{space0, space1};
 
 use super::{Digit, DigitMapper};
 
+/// Elements in the number parser specification produced by the parser
 pub(super) enum NumberParserSpecElement {
     Radix(Vec<Digit>, Option<Vec<Digit>>),
     Mapper(String, DigitMapper),
@@ -22,6 +23,7 @@ pub(super) enum NumberParserSpecElement {
     Comment,
 }
 
+/// Parses a number parser specification
 pub(super) fn number_parser(input: &str) -> IResult<&str, Vec<NumberParserSpecElement>> {
     delimited(
         space0,
@@ -39,6 +41,7 @@ pub(super) fn number_parser(input: &str) -> IResult<&str, Vec<NumberParserSpecEl
     )(input)
 }
 
+/// Parses a prefix specification
 fn prefix_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(
         delimited(
@@ -50,6 +53,7 @@ fn prefix_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
     )(input)
 }
 
+/// Parses a container specification
 fn container_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(
         delimited(
@@ -67,12 +71,14 @@ fn container_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
     )(input)
 }
 
+/// Parses a comment beginning with `#` and ending at a newline
 fn comment(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(tuple((tag("#"), many1(none_of("\n")))), |_| {
         NumberParserSpecElement::Comment
     })(input)
 }
 
+/// Parses a top level radix specification
 fn radix_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(
         delimited(
@@ -90,6 +96,7 @@ fn radix_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
     )(input)
 }
 
+/// Parses a radix group specification delimited by parentheses with an optional mapper specification
 fn radix_group(input: &str) -> IResult<&str, Digit> {
     map(
         pair(
@@ -104,6 +111,7 @@ fn radix_group(input: &str) -> IResult<&str, Digit> {
     )(input)
 }
 
+/// Parses a single digit of a radix specification with an optional mapper specification
 fn radix(input: &str) -> IResult<&str, Digit> {
     map(
         tuple((complete::i32, opt(preceded(space0, mapper_ident)))),
@@ -111,6 +119,7 @@ fn radix(input: &str) -> IResult<&str, Digit> {
     )(input)
 }
 
+/// Parses a mapper definition. Wrapper around [mapper_prefix], [mapper_map], [mapper_override], [mapper_container] and [mapper_multiple].
 fn mapper_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
     alt((
         mapper_prefix,
@@ -121,6 +130,7 @@ fn mapper_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
     ))(input)
 }
 
+/// Parses a prefix mapper definition
 fn mapper_prefix(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(
         tuple((
@@ -138,6 +148,7 @@ fn mapper_prefix(input: &str) -> IResult<&str, NumberParserSpecElement> {
     )(input)
 }
 
+/// Parses a mapping mapper definition
 fn mapper_map(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(
         tuple((
@@ -162,6 +173,7 @@ fn mapper_map(input: &str) -> IResult<&str, NumberParserSpecElement> {
     )(input)
 }
 
+/// Parses a container mapper definition
 fn mapper_container(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(
         tuple((
@@ -189,6 +201,7 @@ fn mapper_container(input: &str) -> IResult<&str, NumberParserSpecElement> {
     )(input)
 }
 
+/// Parses a multiple subcharacter mapper definition
 fn mapper_multiple(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(
         tuple((
@@ -220,6 +233,7 @@ fn mapper_multiple(input: &str) -> IResult<&str, NumberParserSpecElement> {
     )(input)
 }
 
+/// Parses a digit group override
 fn mapper_override(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map(
         tuple((
@@ -241,10 +255,12 @@ fn mapper_override(input: &str) -> IResult<&str, NumberParserSpecElement> {
     )(input)
 }
 
+/// Parses a mapper identifier, i.e. an [identifier] prefixed with `@`
 fn mapper_ident(input: &str) -> IResult<&str, String> {
     preceded(tag("@"), identifier)(input)
 }
 
+/// Parses an identifier for number parsers
 fn identifier(input: &str) -> IResult<&str, String> {
     map(many1(none_of(" @;()\n\t")), |s| s.into_iter().collect())(input)
 }
