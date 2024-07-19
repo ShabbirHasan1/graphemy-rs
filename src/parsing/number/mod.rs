@@ -10,7 +10,7 @@ use thiserror::Error;
 use nom::branch::alt;
 use nom::bytes::complete::tag;
 use nom::character::complete::{digit1, one_of};
-use nom::combinator::{opt, map};
+use nom::combinator::{map, opt};
 use nom::multi::many1;
 use nom::sequence::{pair, preceded, tuple};
 
@@ -28,7 +28,12 @@ pub enum NumberParserError {
 
 impl From<nom::Err<nom::error::Error<&str>>> for NumberParserError {
     fn from(value: nom::Err<nom::error::Error<&str>>) -> Self {
-        Self::Parser(value.to_string())
+        match value {
+            nom::Err::Error(e) | nom::Err::Failure(e) => {
+                Self::Parser(format!("{} ({:?})", e.input.to_string(), e.code))
+            }
+            _ => Self::Parser("incomplete (this should not happen)".to_string()),
+        }
     }
 }
 
@@ -112,7 +117,9 @@ impl NumberParser {
         let (remaining, (integer_part, _frac_part, in_radix, _frac_precision)) = tuple((
             preceded(
                 tag::<&str, &str, nom::error::Error<&str>>(self.prefix.as_str()),
-                map(many1(one_of(DIGIT_CHARS)), |cs| cs.into_iter().collect::<String>())
+                map(many1(one_of(DIGIT_CHARS)), |cs| {
+                    cs.into_iter().collect::<String>()
+                }),
             ),
             opt(preceded(tag("."), many1(one_of(DIGIT_CHARS)))),
             opt(preceded(tag(":"), alt((tag("n"), tag("d"), digit1)))),
@@ -121,7 +128,7 @@ impl NumberParser {
         .ok()?;
         let chars_used = previous - remaining.len();
 
-        // parse integer part value 
+        // parse integer part value
         let mut integer_value = match in_radix {
             Some("d") | None => BigDecimal::from_str_radix(integer_part.as_str(), 10).ok(),
             Some("n") => todo!(),
@@ -130,7 +137,7 @@ impl NumberParser {
         let mut digits = Vec::new();
         let mut digit_iter = self.int_digits.iter();
         let mut next_digit = digit_iter.next().unwrap();
-        while  integer_value > 0.into() {
+        while integer_value > 0.into() {
             digits.push(next_digit.convert(&mut integer_value));
             if let Some(new_digit) = digit_iter.next() {
                 next_digit = new_digit;
@@ -143,12 +150,18 @@ impl NumberParser {
         }
 
         let mut done = false;
-        digits.first_mut().map(|d| d.remove_leading_zeroes(&mut done, &self.mappers));
+        digits
+            .first_mut()
+            .map(|d| d.remove_leading_zeroes(&mut done, &self.mappers));
 
-        let digits_conv: Vec<_> = digits.iter().flat_map(|d| d.resolve(&self.mappers, &self.overrides)).collect();
+        let digits_conv: Vec<_> = digits
+            .iter()
+            .flat_map(|d| d.resolve(&self.mappers, &self.overrides))
+            .collect();
 
         let mut base = self.character.clone();
-        base.content.insert(self.container.clone(), digits_conv.into());
+        base.content
+            .insert(self.container.clone(), digits_conv.into());
         Some((base, chars_used))
     }
 }
@@ -238,7 +251,7 @@ impl Digit {
                     Some(DigitMapper::Container {
                         char,
                         container_name,
-                        pad: _
+                        pad: _,
                     }) => {
                         let mut base = char.clone();
                         base.content
@@ -248,7 +261,7 @@ impl Digit {
                     Some(DigitMapper::Multiple {
                         char,
                         container_names,
-                        pad: _
+                        pad: _,
                     }) => {
                         let mut base = char.clone();
                         for (container, character) in
@@ -264,7 +277,11 @@ impl Digit {
         }
     }
 
-    fn remove_leading_zeroes(&mut self, done: &mut bool, mappers: &HashMap<String, DigitMapper>) -> bool {
+    fn remove_leading_zeroes(
+        &mut self,
+        done: &mut bool,
+        mappers: &HashMap<String, DigitMapper>,
+    ) -> bool {
         match self {
             Self::Single(value, _) => {
                 print!("{value} {done}");
@@ -276,11 +293,15 @@ impl Digit {
                 }
             }
             Self::Group(contents, mapper) => {
-                let pad = get_mapper_group(mapper, mappers).map(|m| m.pad()).unwrap_or(false);
-                if pad {return false;}
+                let pad = get_mapper_group(mapper, mappers)
+                    .map(|m| m.pad())
+                    .unwrap_or(false);
+                if pad {
+                    return false;
+                }
                 contents.retain_mut(|d| !d.remove_leading_zeroes(done, mappers));
                 !*done && contents.is_empty()
-            } 
+            }
         }
     }
 }
@@ -306,7 +327,7 @@ fn get_mapper_group<'a>(
         mp @ DigitMapper::Container {
             char: _,
             container_name: _,
-            pad: _
+            pad: _,
         } => Some(mp),
         mp @ DigitMapper::Multiple {
             char: _,
@@ -336,8 +357,16 @@ enum DigitMapper {
 impl DigitMapper {
     fn pad(&self) -> bool {
         match self {
-            Self::Container { char: _, container_name: _, pad } => *pad,
-            Self::Multiple { char: _, container_names: _, pad } => *pad,
+            Self::Container {
+                char: _,
+                container_name: _,
+                pad,
+            } => *pad,
+            Self::Multiple {
+                char: _,
+                container_names: _,
+                pad,
+            } => *pad,
             _ => false,
         }
     }

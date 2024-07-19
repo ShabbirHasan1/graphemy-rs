@@ -1,12 +1,14 @@
 use crate::parsing::explicit_charspec;
 use crate::parsing::ParsedCharacter;
-use nom::branch::alt;
-use nom::bytes::complete::tag;
-use nom::character::complete::{self, none_of};
-use nom::combinator::{map, opt};
-use nom::multi::{many1, separated_list1};
-use nom::sequence::{delimited, pair, preceded, tuple};
 use nom::IResult;
+use nom::{
+    branch::alt,
+    bytes::complete::tag,
+    character::complete::{self, none_of},
+    combinator::{map, opt},
+    multi::{many1, separated_list1},
+    sequence::{delimited, pair, preceded, tuple},
+};
 use nom_unicode::complete::{space0, space1};
 
 use super::{Digit, DigitMapper};
@@ -76,13 +78,13 @@ fn radix_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
         delimited(
             tuple((tag("radix"), space0, tag("="), space0)),
             pair(
-                separated_list1(space0, alt((radix_group, radix))),
+                separated_list1(space1, alt((radix_group, radix))),
                 opt(preceded(
                     tuple((space0, tag("."), space0)),
-                    separated_list1(space0, alt((radix_group, radix))),
+                    separated_list1(space1, alt((radix_group, radix))),
                 )),
             ),
-            pair(space0, tag(";")),
+            pair(opt(space0), tag(";")),
         ),
         |(int_part, frac_part)| NumberParserSpecElement::Radix(int_part, frac_part),
     )(input)
@@ -93,8 +95,8 @@ fn radix_group(input: &str) -> IResult<&str, Digit> {
         pair(
             delimited(
                 pair(tag("("), space0),
-                separated_list1(space0, alt((radix_group, radix))),
-                pair(space0, tag(")")),
+                separated_list1(space1, alt((radix_group, radix))),
+                pair(opt(space0), tag(")")),
             ),
             opt(preceded(space0, mapper_ident)),
         ),
@@ -180,7 +182,7 @@ fn mapper_container(input: &str) -> IResult<&str, NumberParserSpecElement> {
                 DigitMapper::Container {
                     char: character,
                     container_name,
-                    pad: pad.is_some()
+                    pad: pad.is_some(),
                 },
             )
         },
@@ -211,7 +213,7 @@ fn mapper_multiple(input: &str) -> IResult<&str, NumberParserSpecElement> {
                 DigitMapper::Multiple {
                     char: char_base,
                     container_names,
-                    pad: pad.is_some()
+                    pad: pad.is_some(),
                 },
             )
         },
@@ -244,5 +246,5 @@ fn mapper_ident(input: &str) -> IResult<&str, String> {
 }
 
 fn identifier(input: &str) -> IResult<&str, String> {
-    map(many1(none_of(" @;)\n\t")), |s| s.into_iter().collect())(input)
+    map(many1(none_of(" @;()\n\t")), |s| s.into_iter().collect())(input)
 }
