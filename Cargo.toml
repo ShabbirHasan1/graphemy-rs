@@ -24,3 +24,4 @@ glam = { version = "0.28.0", features = ["serde"] }
 egui-modal = "0.3.6"
 rhai = "1.19.0"
 bigdecimal = "0.4.5"
+png = "0.17.13"

@@ -43,4 +43,7 @@ pub struct TypesetArgs {
     /// specifies the size of the output image
     #[arg(long, default_value_t = 1000)]
     pub size: u32,
+    /// outputs a PNG image instead of SVG
+    #[arg(long)]
+    pub png: bool,
 }
