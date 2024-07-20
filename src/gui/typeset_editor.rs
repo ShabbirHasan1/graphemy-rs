@@ -150,7 +150,7 @@ impl Typesetter {
                     ui.label(s);
                 }
                 ui.allocate_space(ui.available_size());
-                self.exporter.as_mut().map(|e| e.show());
+                self.exporter.as_mut().map(|e| e.show(ctx));
             });
     }
 }
