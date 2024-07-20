@@ -1,6 +1,6 @@
 use crate::save::{LoadError, SaveFile};
 
-use super::{parser_editor, settings_window, typeset_editor};
+use super::{parser_editor, settings_window, typeset_editor, util};
 
 /// The possible states of the save/load dialogs
 pub enum SaveLoadState {
@@ -62,14 +62,12 @@ impl SaveLoadState {
                 let modal = egui_modal::Modal::new(ctx, "confirm_close");
                 modal.show(|ui| {
                     modal.title(ui, "Confirm Close");
-                    ui.horizontal(|ui| {
-                        modal.icon(ui, egui_modal::Icon::Warning);
-                        modal.body(
-                            ui,
-                            "There are unsaved changes in this project, save before closing?",
-                        )
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    modal.body_and_icon(
+                        ui,
+                        "There are unsaved changes in this project, save before closing?",
+                        egui_modal::Icon::Warning,
+                    );
+                    modal.buttons(ui, |ui| {
                         if modal.button(ui, "Save").clicked() {
                             match (&cur_file, &cur_filename) {
                                 (Some(savefile), Some(filename)) => {
@@ -85,7 +83,9 @@ impl SaveLoadState {
                                     );
                                 }
                                 (Some(_), None) => {
-                                    let mut dialog = egui_file::FileDialog::save_file(None);
+                                    let mut dialog = egui_file::FileDialog::save_file(None)
+                                        .keep_on_top(true)
+                                        .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
                                     dialog.open();
                                     *self = Self::SaveAs(dialog, Some(next));
                                 }
@@ -118,12 +118,15 @@ impl SaveLoadState {
                     *modified = false;
                     *self = Self::Idle;
                 } else {
-                    let mut dialog = egui_file::FileDialog::save_file(None);
+                    let mut dialog = egui_file::FileDialog::save_file(None)
+                        .keep_on_top(true)
+                        .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
                     dialog.open();
                     *self = Self::SaveAs(dialog, None);
                 }
             }
             Self::SaveAs(dialog, next) => {
+                util::blackout(ctx);
                 if dialog.show(ctx).selected() {
                     if let Some(filename) = dialog.path() {
                         *cur_filename = Some(filename.to_path_buf());
@@ -142,9 +145,12 @@ impl SaveLoadState {
                     } else {
                         *self = Self::Idle;
                     }
+                } else if !dialog.visible() {
+                    *self = Self::Idle;
                 }
             }
             Self::Load(dialog) => {
+                util::blackout(ctx);
                 if dialog.show(ctx).selected() {
                     if let Some(file) = dialog.path() {
                         *cur_filename = Some(file.to_path_buf());
@@ -155,10 +161,13 @@ impl SaveLoadState {
                                 settings_window.close();
                                 *cur_file = Some(savefile);
                                 *modified = false;
+                                *self = Self::Idle;
                             }
                             Err(e) => *self = Self::LoadFailed(e),
                         }
                     }
+                } else if !dialog.visible() {
+                    *self = Self::Idle;
                 }
             }
             Self::LoadFailed(err) => {
@@ -166,11 +175,14 @@ impl SaveLoadState {
                 let mut close = false;
                 modal.show(|ui| {
                     modal.title(ui, "Load Error");
-                    ui.horizontal(|ui| {
-                        modal.icon(ui, egui_modal::Icon::Error);
-                        modal.body(ui, format!("File could not be opened:\n\n{err}"))
+                    modal.body_and_icon(
+                        ui,
+                        format!("File could not be opened:\n\n{err}"),
+                        egui_modal::Icon::Error,
+                    );
+                    modal.buttons(ui, |ui| {
+                        close = modal.button(ui, "OK").clicked();
                     });
-                    close = modal.button(ui, "OK").clicked();
                 });
                 modal.open();
                 if close {
@@ -198,7 +210,9 @@ impl SaveLoadState {
                 typesetter.clear();
                 parser_editor.clear();
                 settings_window.close();
-                let mut dialog = egui_file::FileDialog::open_file(None);
+                let mut dialog = egui_file::FileDialog::open_file(None)
+                    .keep_on_top(true)
+                    .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
                 dialog.open();
                 *self = Self::Load(dialog)
             }
@@ -243,7 +257,9 @@ impl SaveLoadState {
     }
 
     pub fn save_as(&mut self, cur_name: &Option<std::path::PathBuf>) {
-        let mut dialog = egui_file::FileDialog::save_file(cur_name.clone());
+        let mut dialog = egui_file::FileDialog::save_file(cur_name.clone())
+            .keep_on_top(true)
+            .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
         dialog.open();
         *self = Self::SaveAs(dialog, None);
     }
@@ -256,7 +272,9 @@ impl SaveLoadState {
         if modified {
             *self = Self::SaveOnClose(NextAction::Load)
         } else {
-            let mut dialog = egui_file::FileDialog::open_file(None);
+            let mut dialog = egui_file::FileDialog::open_file(None)
+                .keep_on_top(true)
+                .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
             dialog.open();
             *self = Self::Load(dialog)
         }
