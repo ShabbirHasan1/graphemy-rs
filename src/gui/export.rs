@@ -96,7 +96,11 @@ impl ExportModal {
                             .id("export_select_file")
                             .default_filename(filename)
                             .keep_on_top(true)
-                            .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
+                            .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0))
+                            .show_files_filter(Box::new(|p| {
+                                p.extension().is_some_and(|e| e == "svg")
+                                    || p.extension().is_some_and(|e| e == "png")
+                            }));
                         dialog.open();
                         self.file_dialog = Some(dialog);
                     }
