@@ -83,9 +83,8 @@ impl SaveLoadState {
                                     );
                                 }
                                 (Some(_), None) => {
-                                    let mut dialog = egui_file::FileDialog::save_file(None)
-                                        .keep_on_top(true)
-                                        .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
+                                    let mut dialog =
+                                        egui_file::FileDialog::save_file(None).apply_settings();
                                     dialog.open();
                                     *self = Self::SaveAs(dialog, Some(next));
                                 }
@@ -118,9 +117,7 @@ impl SaveLoadState {
                     *modified = false;
                     *self = Self::Idle;
                 } else {
-                    let mut dialog = egui_file::FileDialog::save_file(None)
-                        .keep_on_top(true)
-                        .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
+                    let mut dialog = egui_file::FileDialog::save_file(None).apply_settings();
                     dialog.open();
                     *self = Self::SaveAs(dialog, None);
                 }
@@ -129,8 +126,10 @@ impl SaveLoadState {
                 util::blackout(ctx);
                 if dialog.show(ctx).selected() {
                     if let Some(filename) = dialog.path() {
-                        *cur_filename = Some(filename.to_path_buf());
-                        let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
+                        let mut filename = filename.to_path_buf();
+                        filename.set_extension("gmy");
+                        *cur_filename = Some(filename.clone());
+                        let _ = cur_file.as_ref().unwrap().save(&filename);
                         *modified = false;
                         let next = next.clone();
                         self.go_next(
@@ -210,9 +209,7 @@ impl SaveLoadState {
                 typesetter.clear();
                 parser_editor.clear();
                 settings_window.close();
-                let mut dialog = egui_file::FileDialog::open_file(None)
-                    .keep_on_top(true)
-                    .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
+                let mut dialog = egui_file::FileDialog::open_file(None).apply_settings();
                 dialog.open();
                 *self = Self::Load(dialog)
             }
@@ -257,9 +254,7 @@ impl SaveLoadState {
     }
 
     pub fn save_as(&mut self, cur_name: &Option<std::path::PathBuf>) {
-        let mut dialog = egui_file::FileDialog::save_file(cur_name.clone())
-            .keep_on_top(true)
-            .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
+        let mut dialog = egui_file::FileDialog::save_file(cur_name.clone()).apply_settings();
         dialog.open();
         *self = Self::SaveAs(dialog, None);
     }
@@ -272,9 +267,7 @@ impl SaveLoadState {
         if modified {
             *self = Self::SaveOnClose(NextAction::Load)
         } else {
-            let mut dialog = egui_file::FileDialog::open_file(None)
-                .keep_on_top(true)
-                .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0));
+            let mut dialog = egui_file::FileDialog::open_file(None).apply_settings();
             dialog.open();
             *self = Self::Load(dialog)
         }
@@ -286,5 +279,21 @@ impl SaveLoadState {
         } else {
             *self = Self::New;
         }
+    }
+}
+
+trait FileDialogCustom {
+    fn apply_settings(self) -> egui_file::FileDialog;
+}
+
+impl FileDialogCustom for egui_file::FileDialog {
+    fn apply_settings(self) -> egui_file::FileDialog {
+        self.keep_on_top(true)
+            .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0))
+            .show_files_filter(Box::new(|p| {
+                p.extension().is_some_and(|e| e == "gmy")
+                    || p.extension().is_some_and(|e| e == "ron")
+                    || p.extension().is_none()
+            }))
     }
 }
