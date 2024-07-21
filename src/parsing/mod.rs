@@ -177,7 +177,12 @@ impl ParserInst {
                 }
             }
         }
-        None
+        // default fallbacks for newlines and spaces
+        match input.chars().next() {
+            Some('\n') => Some((ParsedCharacter::from("__newline"), 1)),
+            Some(' ') | Some('\t') => Some((ParsedCharacter::from("__blank"), 1)),
+            _ => None,
+        }
     }
 }
 
