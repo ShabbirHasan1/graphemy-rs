@@ -1,9 +1,11 @@
 use crate::character::{self, BoundingBoxResolveError, CharContext};
 use crate::parsing::ParsedCharacter;
-use crate::settings::FileSettings;
+use crate::settings::{FileSettings, WritingDirection};
 use glam::f32::Affine2;
+use glam::Vec2;
 use resvg::tiny_skia::{self, Pixmap};
 use resvg::usvg;
+use serde::{Deserialize, Serialize};
 use svg::node::element::SVG;
 use thiserror::Error;
 
@@ -112,4 +114,38 @@ pub fn render_pixels(svg_tree: &SVG) -> Pixmap {
         &mut pixmap.as_mut(),
     );
     pixmap
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LineWrapSettings {
+    trigger: LineWrapTrigger,
+    skip: LineSkip,
+}
+
+impl LineWrapSettings {
+    const OFF: Self = Self {
+        trigger: LineWrapTrigger::Disabled,
+        skip: LineSkip::Auto(WritingDirection::TopDown),
+    };
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+enum LineWrapTrigger {
+    Disabled,
+    Manual,
+    #[default]
+    Auto,
+    AllowedChars(Vec<String>),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+enum LineSkip {
+    Static(Vec2),
+    Auto(WritingDirection),
+}
+
+impl Default for LineSkip {
+    fn default() -> Self {
+        LineSkip::Auto(WritingDirection::TopDown)
+    }
 }
