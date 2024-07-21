@@ -72,10 +72,7 @@ impl ExportModal {
                 ui.horizontal(|ui| {
                     let mut path_str = self.filename.to_string_lossy().to_string();
                     if ui
-                        .add_sized(
-                            (ui.available_width() - 40.0, 18.0),
-                            egui::TextEdit::singleline(&mut path_str),
-                        )
+                        .add_sized((400.0, 18.0), egui::TextEdit::singleline(&mut path_str))
                         .changed()
                     {
                         self.filename = PathBuf::from(path_str)
@@ -107,7 +104,7 @@ impl ExportModal {
                 });
                 ui.horizontal(|ui| {
                     ui.label("Format");
-                    ui.allocate_space((ui.available_width() - 250.0, 0.0).into());
+                    ui.allocate_space((ui.available_width() - 350.0, 0.0).into());
                     if ui
                         .selectable_value(&mut self.format, OutputFormat::Svg, "SVG")
                         .changed()
@@ -120,28 +117,28 @@ impl ExportModal {
                 });
                 ui.horizontal(|ui| {
                     ui.label("Size");
-                    ui.allocate_space((ui.available_width() - 250.0, 0.0).into());
+                    ui.allocate_space((ui.available_width() - 350.0, 0.0).into());
                     if ui
                         .add_sized(
                             (70.0, 18.0),
-                            egui::DragValue::new(&mut self.width).prefix("w"),
+                            egui::DragValue::new(&mut self.width).prefix("w "),
                         )
                         .changed()
                     {
                         self.height = (self.width as f32 / self.aspect) as u32;
                     }
-                    ui.label("x");
+                    ui.label("×");
                     if ui
                         .add_sized(
                             (70.0, 18.0),
-                            egui::DragValue::new(&mut self.height).prefix("h"),
+                            egui::DragValue::new(&mut self.height).prefix("h "),
                         )
                         .changed()
                     {
                         self.width = (self.height as f32 * self.aspect) as u32;
                     }
                 });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                self.modal.buttons(ui, |ui| {
                     if self.modal.button(ui, "Export").clicked() {
                         match self.format {
                             OutputFormat::Svg => {
