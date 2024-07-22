@@ -46,4 +46,7 @@ pub struct TypesetArgs {
     /// outputs a PNG image instead of SVG
     #[arg(long)]
     pub png: bool,
+    /// does not produce an output if there were errors in typesetting
+    #[arg(long)]
+    pub strict: bool,
 }

@@ -44,9 +44,19 @@ fn main() {
 
             // typeset
             let typeset_start_time = std::time::Instant::now();
-            let typeset = text_layout::typeset(&parsed, &lang_file.characters, &Default::default())
-                .expect("could not typeset text");
+            let (typeset, err) =
+                text_layout::typeset(&parsed, &lang_file.characters, &Default::default());
             println!("resolved in {:.2?}", typeset_start_time.elapsed());
+            if err.len() > 0 {
+                println!("{} errors in typesetter:", err.len());
+                for e in err {
+                    println!("   {e}");
+                }
+                if args.strict {
+                    println!("errors encountered in strict mode, exiting");
+                    std::process::exit(1);
+                }
+            }
 
             // generate svg
             let svg_start_time = std::time::Instant::now();

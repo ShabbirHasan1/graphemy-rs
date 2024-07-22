@@ -100,11 +100,16 @@ impl Typesetter {
                             self.err_str = None;
                             let mut context = CharContext::default();
                             context.container_size = pchars.len() as u32;
-                            let chars = text_layout::typeset(&pchars, library, &Default::default())
-                                .unwrap_or_else(|e| {
-                                    self.err_str = Some(format!("could not typeset: {e}"));
-                                    vec![]
-                                });
+                            let (chars, errs) =
+                                text_layout::typeset(&pchars, library, &Default::default());
+                            if errs.len() > 0 {
+                                let err_strs =
+                                    errs.iter().map(|e| format!("{e}")).collect::<Vec<_>>();
+                                self.err_str = Some(format!(
+                                    "errors in typesetting:\n{}",
+                                    err_strs.join("\n")
+                                ));
+                            };
                             match text_layout::render(
                                 chars,
                                 ui.available_width().max(ui.available_height()) * 2.0,
@@ -145,6 +150,12 @@ impl Typesetter {
                             egui::load::SizedTexture::from_handle(&texture),
                         ))
                         .fit_to_fraction((0.95, 0.95).into()),
+                    )
+                    .on_hover_text(
+                        self.err_str
+                            .as_ref()
+                            .map(|s| s.clone())
+                            .unwrap_or("".to_string()),
                     );
                 } else if let Some(s) = self.err_str.as_ref() {
                     ui.label(s);

@@ -25,24 +25,39 @@ pub fn typeset(
     pchars: &Vec<ParsedCharacter>,
     library: &character::CharLibrary,
     container_context: &CharContext,
-) -> Result<Vec<(character::Character, Affine2)>, LayoutError> {
+) -> (Vec<(character::Character, Affine2)>, Vec<LayoutError>) {
     let mut context = container_context.clone();
     context.container_size = pchars.len() as u32;
 
     let mut tf = Affine2::IDENTITY;
-    pchars
-        .iter()
-        .map(|p| {
-            let char_tf = tf.clone();
-            let mut char = character::Character::realize_from(&p, library, &context)?
-                .ok_or(LayoutError::NoCharVariant)?;
-            char.get_bb().map_err(|e| e.first().unwrap().clone())?;
-            let next = char.next(&context).ok_or_else(|| LayoutError::NoCharNext)?;
-            tf = tf * Affine2::from_translation(next);
-            context.incr_pos();
-            Ok((char, char_tf))
-        })
-        .collect()
+
+    let mut characters = Vec::new();
+    let mut errors = Vec::new();
+
+    for pch in pchars {
+        let char_tf = tf.clone();
+        match typeset_one(pch, library, &context) {
+            Ok((ch, next)) => {
+                tf = tf * Affine2::from_translation(next);
+                context.incr_pos();
+                characters.push((ch, char_tf))
+            }
+            Err(e) => errors.push(e),
+        }
+    }
+    (characters, errors)
+}
+
+fn typeset_one(
+    pch: &ParsedCharacter,
+    library: &character::CharLibrary,
+    context: &CharContext,
+) -> Result<(character::Character, Vec2), LayoutError> {
+    let mut ch = character::Character::realize_from(&pch, library, &context)?
+        .ok_or(LayoutError::NoCharVariant)?;
+    ch.get_bb().map_err(|e| e.first().unwrap().clone())?;
+    let next = ch.next(&context).ok_or_else(|| LayoutError::NoCharNext)?;
+    Ok((ch, next))
 }
 
 /// Generates SVG data from a typeset character data produced by [typeset].

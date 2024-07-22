@@ -69,18 +69,16 @@ impl Character {
                                     }
                                 }
                                 ParsedCharacterSlot::Container { contents } => {
-                                    let new_container = text_layout::typeset(
+                                    let (chars, _) = text_layout::typeset(
                                         contents,
                                         char_lib,
                                         context.clone().enter_container(
                                             tag.to_string(),
                                             contents.len() as u32,
                                         ),
-                                    )?;
-                                    subchars.insert(
-                                        tag.to_string(),
-                                        SubCharacter::Container(new_container),
                                     );
+                                    subchars
+                                        .insert(tag.to_string(), SubCharacter::Container(chars));
                                 }
                                 ParsedCharacterSlot::Empty => {
                                     subchars.insert(tag.to_string(), SubCharacter::Empty);
