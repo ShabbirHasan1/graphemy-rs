@@ -252,7 +252,7 @@ impl SettingsWindow {
     fn show_linebreak(&mut self, ui: &mut egui::Ui) {
         let local_state_int = self.local_state.as_mut().unwrap();
         ui.horizontal(|ui| {
-            ui.label("Linebreak Trigger");
+            ui.label("Line Break Trigger");
             ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
             let mut trig_selected = local_state_int.line_wrap.trigger.to_index();
             if egui::ComboBox::new("settings_linebreak_trig", "")
@@ -293,7 +293,7 @@ impl SettingsWindow {
             _ => {}
         }
         ui.horizontal(|ui| {
-            ui.label("Linebreak Offset");
+            ui.label("Line Break Offset");
             ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
             let mut skip_selected = local_state_int.line_wrap.skip.to_index();
             if egui::ComboBox::new("settings_linebreak_offset", "")
