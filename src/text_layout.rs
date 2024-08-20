@@ -39,19 +39,28 @@ pub fn typeset(
     typesetter.finalize(&mut context, settings)
 }
 
+/// The state of the typesetting algorithm
 struct Typesetter {
+    /// The maximum dimension in the main writing direction for the linebreak algorithm
     line_size: f32,
 
+    /// Stores the completed lines
     lines: Vec<Vec<(Character, Affine2)>>,
+    /// The list of typesetting errors that ocurred
     errors: Vec<LayoutError>,
 
+    /// The transform used for the next character in the line buffer
     line_tf: Affine2,
+    /// The characters in the line currently being typeset
     line_buf: Vec<(Character, Affine2)>,
+    /// The transform used for the next character in the word buffer
     word_tf: Affine2,
+    /// The characters in the word currently being typeset
     word_buf: Vec<(ParsedCharacter, Character, Affine2)>,
 }
 
 impl Typesetter {
+    /// Initializes the typesetter state
     fn new(line_size: f32) -> Self {
         Self {
             line_size,
@@ -64,12 +73,14 @@ impl Typesetter {
         }
     }
 
+    /// Commits the current line to the primary typesetting buffer, clearing the line buffer
     fn commit_line(&mut self, context: &mut CharContext) {
         self.lines.push(self.line_buf.drain(0..).collect());
         self.line_tf = Affine2::IDENTITY;
         context.incr_line();
     }
 
+    /// Commits the current word to the line buffer, clearing the word buffer
     fn commit_word(&mut self) {
         self.line_buf.extend(
             self.word_buf
@@ -80,6 +91,7 @@ impl Typesetter {
         self.word_tf = Affine2::IDENTITY;
     }
 
+    /// Appends a character to the typesetter
     fn append(
         &mut self,
         pch: &ParsedCharacter,
@@ -136,6 +148,7 @@ impl Typesetter {
         }
     }
 
+    /// Finalizes the typesetting results, laying out the lines using the configured line offset mode
     fn finalize(
         mut self,
         context: &mut CharContext,
@@ -194,6 +207,7 @@ impl Typesetter {
     }
 }
 
+/// Resolves one character and its next character
 fn typeset_one(
     pch: &ParsedCharacter,
     library: &character::CharLibrary,
@@ -254,6 +268,7 @@ pub fn render(
     Ok(root)
 }
 
+/// Renders the SVG data to a raster image
 pub fn render_pixels(svg_tree: &SVG) -> Pixmap {
     let resvg_tree =
         usvg::Tree::from_str(svg_tree.to_string().as_str(), &Default::default()).unwrap();
@@ -278,22 +293,29 @@ pub fn render_pixels(svg_tree: &SVG) -> Pixmap {
     pixmap
 }
 
+/// Settings for the line breaking algorithm
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LineWrapSettings {
     pub trigger: LineWrapTrigger,
     pub skip: LineSkip,
 }
 
+/// When to trigger a line break
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub enum LineWrapTrigger {
+    /// Never breaks, even on newlines
     Disabled,
+    /// Only breaks on explicit newlines
     Manual,
+    /// Breaks on newlines and spaces
     #[default]
     Auto,
+    /// Breaks after any character from a list
     AllowedChars(Vec<String>),
 }
 
 impl LineWrapTrigger {
+    /// Returns `true` if an automatic linebreak can be placed after the given character
     fn can_break(&self, char_name: &str) -> bool {
         match self {
             Self::Disabled => false,
@@ -309,6 +331,7 @@ impl LineWrapTrigger {
         }
     }
 
+    /// Initializes a trigger setting from a combo box list index
     pub fn from_index(idx: usize) -> Self {
         match idx {
             0 => Self::Disabled,
@@ -319,6 +342,7 @@ impl LineWrapTrigger {
         }
     }
 
+    /// Returns the index in the settings combo box
     pub fn to_index(&self) -> usize {
         match self {
             Self::Disabled => 0,
@@ -329,9 +353,12 @@ impl LineWrapTrigger {
     }
 }
 
+/// Settings for determining the position of the next line
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum LineSkip {
+    /// Offsets each line by the given constant amount
     Static(Vec2),
+    /// Determines the offset automatically based on the extents of the bounding boxes in the given direction
     Auto(WritingDirection, f32),
 }
 
@@ -342,6 +369,7 @@ impl Default for LineSkip {
 }
 
 impl LineSkip {
+    /// Initializes a lineskip setting from a combo box list index
     pub fn from_index(idx: usize) -> Self {
         match idx {
             0 => Self::Static((0.0, 0.0).into()),
@@ -350,6 +378,7 @@ impl LineSkip {
         }
     }
 
+    /// Returns the index in the settings combo box
     pub fn to_index(&self) -> usize {
         match self {
             Self::Static(_) => 0,

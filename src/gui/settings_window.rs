@@ -248,6 +248,7 @@ impl SettingsWindow {
         });
     }
 
+    /// Shows the line break settings tab
     fn show_linebreak(&mut self, ui: &mut egui::Ui) {
         let local_state_int = self.local_state.as_mut().unwrap();
         ui.horizontal(|ui| {
