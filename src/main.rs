@@ -44,8 +44,13 @@ fn main() {
 
             // typeset
             let typeset_start_time = std::time::Instant::now();
-            let (typeset, err) =
-                text_layout::typeset(&parsed, &lang_file.characters, &Default::default());
+            let (typeset, err) = text_layout::typeset(
+                &parsed,
+                &lang_file.characters,
+                &Default::default(),
+                &lang_file.settings,
+                100.0,
+            );
             println!("resolved in {:.2?}", typeset_start_time.elapsed());
             if err.len() > 0 {
                 println!("{} errors in typesetter:", err.len());

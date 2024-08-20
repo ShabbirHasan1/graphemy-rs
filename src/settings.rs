@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use glam::f32::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -117,5 +118,25 @@ impl WritingDirection {
             _ => -1.0,
         };
         (x_sign, y_sign)
+    }
+
+    pub fn opposite(&self) -> WritingDirection {
+        match self {
+            Self::LeftRight => Self::RightLeft,
+            Self::RightLeft => Self::LeftRight,
+            Self::TopDown => Self::BottomUp,
+            Self::BottomUp => Self::TopDown,
+            Self::Custom(_) => todo!("custom writing direction opposite"),
+        }
+    }
+
+    pub fn to_vec(&self) -> Vec2 {
+        match self {
+            Self::LeftRight => Vec2::new(1.0, 0.0),
+            Self::RightLeft => Vec2::new(-1.0, 0.0),
+            Self::TopDown => Vec2::new(0.0, 1.0),
+            Self::BottomUp => Vec2::new(0.0, -1.0),
+            Self::Custom(_) => Vec2::ZERO,
+        }
     }
 }

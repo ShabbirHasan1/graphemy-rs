@@ -100,8 +100,13 @@ impl Typesetter {
                             self.err_str = None;
                             let mut context = CharContext::default();
                             context.container_size = pchars.len() as u32;
-                            let (chars, errs) =
-                                text_layout::typeset(&pchars, library, &Default::default());
+                            let (chars, errs) = text_layout::typeset(
+                                &pchars,
+                                library,
+                                &Default::default(),
+                                &settings,
+                                100.0,
+                            );
                             if errs.len() > 0 {
                                 let err_strs =
                                     errs.iter().map(|e| format!("{e}")).collect::<Vec<_>>();

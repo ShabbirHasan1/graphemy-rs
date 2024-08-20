@@ -9,6 +9,7 @@ pub struct CharContext {
     pub container_size: u32,
     /// The depth of hierarchy the character is being instantiated into.
     pub container_depth: u32,
+    pub line_number: u32,
 }
 
 impl CharContext {
@@ -26,6 +27,11 @@ impl CharContext {
         self.container_pos += 1;
         self
     }
+
+    pub fn incr_line(&mut self) -> &mut Self {
+        self.line_number += 1;
+        self
+    }
 }
 
 impl Default for CharContext {
@@ -35,6 +41,7 @@ impl Default for CharContext {
             container_pos: 0,
             container_size: 1,
             container_depth: 0,
+            line_number: 0,
         }
     }
 }

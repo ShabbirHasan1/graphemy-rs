@@ -1,6 +1,7 @@
 use crate::{
     character::{LineCap, LineJoin, StrokeSettings},
     settings::{FileSettings, WritingDirection},
+    text_layout::{LineSkip, LineWrapTrigger},
 };
 
 /// The settings window state
@@ -11,32 +12,18 @@ pub struct SettingsWindow {
     local_state: Option<FileSettings>,
     /// The local copy of the stroke settings
     strokes_local: Vec<(String, StrokeSettings)>,
+    /// A local copy of the line break trigger characters
+    linebreak_allowed_local: String,
     /// The currently active tab
     active_tab: SettingsTab,
 }
 
+#[derive(Debug, PartialEq)]
 /// The available tabs in the settings window
 enum SettingsTab {
     General,
     Stroke,
-}
-
-impl SettingsTab {
-    /// Returns `true` if the general tab is selected
-    pub fn is_general(&self) -> bool {
-        match self {
-            Self::General => true,
-            _ => false,
-        }
-    }
-
-    /// Returns `true` if the stroke tab is selected
-    pub fn is_stroke(&self) -> bool {
-        match self {
-            Self::Stroke => true,
-            _ => false,
-        }
-    }
+    LineBreak,
 }
 
 impl SettingsWindow {
@@ -46,6 +33,7 @@ impl SettingsWindow {
             open: false,
             local_state: None,
             strokes_local: Vec::new(),
+            linebreak_allowed_local: "".to_string(),
             active_tab: SettingsTab::General,
         }
     }
@@ -59,6 +47,10 @@ impl SettingsWindow {
             .iter()
             .map(|(name, stroke)| (name.clone(), stroke.clone()))
             .collect();
+        self.linebreak_allowed_local = match &settings.line_wrap.trigger {
+            LineWrapTrigger::AllowedChars(chars) => chars.join("\n"),
+            _ => "".to_string(),
+        }
     }
 
     /// Closes the settings window
@@ -79,16 +71,25 @@ impl SettingsWindow {
                 egui::TopBottomPanel::top("settings_tab_panel").show_inside(ui, |ui| {
                     ui.horizontal(|ui| {
                         if ui
-                            .selectable_label(self.active_tab.is_general(), "General")
+                            .selectable_label(self.active_tab == SettingsTab::General, "General")
                             .clicked()
                         {
                             self.active_tab = SettingsTab::General;
                         }
                         if ui
-                            .selectable_label(self.active_tab.is_stroke(), "Stroke")
+                            .selectable_label(self.active_tab == SettingsTab::Stroke, "Stroke")
                             .clicked()
                         {
                             self.active_tab = SettingsTab::Stroke;
+                        }
+                        if ui
+                            .selectable_label(
+                                self.active_tab == SettingsTab::LineBreak,
+                                "Line Break",
+                            )
+                            .clicked()
+                        {
+                            self.active_tab = SettingsTab::LineBreak;
                         }
                     })
                 });
@@ -111,6 +112,7 @@ impl SettingsWindow {
                 match self.active_tab {
                     SettingsTab::General => self.show_general(ui),
                     SettingsTab::Stroke => self.show_stroke(ui),
+                    SettingsTab::LineBreak => self.show_linebreak(ui),
                 }
             });
         self.open = open & open_window;
@@ -243,6 +245,95 @@ impl SettingsWindow {
                     };
                 });
             ui.allocate_space(ui.available_size());
+        });
+    }
+
+    fn show_linebreak(&mut self, ui: &mut egui::Ui) {
+        let local_state_int = self.local_state.as_mut().unwrap();
+        ui.horizontal(|ui| {
+            ui.label("Linebreak Trigger");
+            ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+            let mut trig_selected = local_state_int.line_wrap.trigger.to_index();
+            if egui::ComboBox::new("settings_linebreak_trig", "")
+                .show_index(ui, &mut trig_selected, 4, |idx| match idx {
+                    0 => "Disabled",
+                    1 => "Manual",
+                    2 => "Automatic",
+                    3 => "On Characters",
+                    _ => "???",
+                })
+                .changed()
+            {
+                local_state_int.line_wrap.trigger = LineWrapTrigger::from_index(trig_selected);
+                match &local_state_int.line_wrap.trigger {
+                    LineWrapTrigger::AllowedChars(chars) => {
+                        self.linebreak_allowed_local = chars.join("\n");
+                    }
+                    _ => {}
+                }
+            }
+        });
+        match &mut local_state_int.line_wrap.trigger {
+            LineWrapTrigger::AllowedChars(chars) => {
+                ui.horizontal(|ui| {
+                    ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+                    if ui
+                        .text_edit_multiline(&mut self.linebreak_allowed_local)
+                        .changed()
+                    {
+                        *chars = self
+                            .linebreak_allowed_local
+                            .split_whitespace()
+                            .map(|s| s.to_string())
+                            .collect();
+                    };
+                });
+            }
+            _ => {}
+        }
+        ui.horizontal(|ui| {
+            ui.label("Linebreak Offset");
+            ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+            let mut skip_selected = local_state_int.line_wrap.skip.to_index();
+            if egui::ComboBox::new("settings_linebreak_offset", "")
+                .show_index(ui, &mut skip_selected, 2, |idx| match idx {
+                    0 => "Static",
+                    1 => "Dynamic",
+                    _ => "???",
+                })
+                .changed()
+            {
+                local_state_int.line_wrap.skip = LineSkip::from_index(skip_selected);
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+            match &mut local_state_int.line_wrap.skip {
+                LineSkip::Static(v) => {
+                    ui.add(egui::DragValue::new(&mut v.x).prefix("x "));
+                    ui.add(egui::DragValue::new(&mut v.y).prefix("y "));
+                }
+                LineSkip::Auto(dir, offset) => {
+                    let mut dir_sel = dir.list_index();
+                    egui::ComboBox::new("settings_writing_dir", "").show_index(
+                        ui,
+                        &mut dir_sel,
+                        5,
+                        |idx| match idx {
+                            0 => "Left to Right",
+                            1 => "Right to Left",
+                            2 => "Top Down",
+                            3 => "Bottom Up",
+                            4 => "Custom",
+                            _ => "???",
+                        },
+                    );
+                    if dir_sel != dir.list_index() {
+                        *dir = WritingDirection::from_index(dir_sel);
+                    }
+                    ui.add(egui::DragValue::new(offset).prefix("offset "));
+                }
+            }
         });
     }
 }

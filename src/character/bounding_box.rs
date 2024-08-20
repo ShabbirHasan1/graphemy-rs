@@ -120,4 +120,14 @@ impl BoundingBox {
         self.top += vec.1;
         self.bottom += vec.1;
     }
+
+    pub fn in_direction(&self, dir: &WritingDirection) -> f32 {
+        match dir {
+            WritingDirection::LeftRight => self.right,
+            WritingDirection::RightLeft => self.left,
+            WritingDirection::TopDown => self.bottom,
+            WritingDirection::BottomUp => self.top,
+            WritingDirection::Custom(_) => 0.0,
+        }
+    }
 }

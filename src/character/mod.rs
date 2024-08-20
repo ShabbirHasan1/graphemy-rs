@@ -38,6 +38,7 @@ impl Character {
         spec: &ParsedCharacter,
         char_lib: &CharLibrary,
         context: &CharContext,
+        settings: &FileSettings,
     ) -> Result<Option<Character>, LayoutError> {
         let mut subchars: HashMap<String, SubCharacter> = HashMap::new();
         if let Some(structure) = char_lib
@@ -58,6 +59,7 @@ impl Character {
                                         pchar,
                                         char_lib,
                                         context.clone().enter_container(tag.to_string(), 1),
+                                        settings,
                                     )? {
                                         subchars.insert(
                                             tag.to_string(),
@@ -76,6 +78,8 @@ impl Character {
                                             tag.to_string(),
                                             contents.len() as u32,
                                         ),
+                                        settings,
+                                        0.0,
                                     );
                                     subchars
                                         .insert(tag.to_string(), SubCharacter::Container(chars));
@@ -90,6 +94,7 @@ impl Character {
                                         pchar,
                                         char_lib,
                                         context.clone().enter_container(tag.to_string(), 1),
+                                        settings,
                                     )? {
                                         subchars.insert(
                                             tag.to_string(),
