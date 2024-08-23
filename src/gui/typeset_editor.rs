@@ -23,6 +23,10 @@ pub struct Typesetter {
     needs_redraw: bool,
     /// String to display if parsing or rendering failed
     err_str: Option<String>,
+    /// The size used for automatic linebreaks
+    line_size: f32,
+    /// The SVG comment to insert into the exported document
+    svg_comment: String,
 }
 
 impl Typesetter {
@@ -36,6 +40,8 @@ impl Typesetter {
             exporter: None,
             needs_redraw: false,
             err_str: None,
+            line_size: 100.0,
+            svg_comment: "".to_string(),
         }
     }
 
@@ -65,33 +71,69 @@ impl Typesetter {
                     if ui.text_edit_multiline(&mut self.text).changed() {
                         self.needs_redraw = true;
                     }
-                    ui.with_layout(
-                        egui::Layout::top_down_justified(egui::Align::Center),
-                        |ui| {
-                            if ui.button("Redraw").clicked() {
-                                self.needs_redraw = true;
-                            }
-                            if ui.button("Clear").clicked() {
-                                self.text = "".to_string();
-                                self.texture_handle = None;
-                                self.result_cache = None;
-                                self.err_str = None;
-                            }
-                            if ui
-                                .add_enabled(
-                                    self.result_cache.is_some(),
-                                    egui::Button::new("Export"),
-                                )
-                                .clicked()
-                            {
-                                self.exporter = Some(ExportModal::open(
-                                    self.result_cache.as_ref().unwrap().clone(),
-                                    ctx,
-                                ));
-                                println!("a");
-                            }
-                        },
-                    );
+                    ui.vertical(|ui| {
+                        if ui.button("↻").on_hover_text("Redraw").clicked() {
+                            self.needs_redraw = true;
+                        }
+                        ui.menu_button("⚙", |ui| {
+                            ui.allocate_space((300.0, 0.0).into());
+                            ui.horizontal(|ui| {
+                                ui.label("Line Size");
+                                ui.allocate_space((ui.available_width() - 200.0, 0.0).into());
+                                if ui
+                                    .add_sized(
+                                        (50.0, 18.0),
+                                        egui::DragValue::new(&mut self.line_size),
+                                    )
+                                    .changed()
+                                {
+                                    self.needs_redraw = true;
+                                }
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label("SVG Comment");
+                                if ui
+                                    .small_button(">")
+                                    .on_hover_text("insert input text")
+                                    .clicked()
+                                {
+                                    self.svg_comment = self.text.clone();
+                                    self.needs_redraw = true;
+                                };
+                                ui.allocate_space((ui.available_width() - 200.0, 0.0).into());
+                                if ui
+                                    .add_sized(
+                                        (ui.available_width(), 60.0),
+                                        egui::TextEdit::multiline(&mut self.svg_comment)
+                                            .code_editor(),
+                                    )
+                                    .changed()
+                                {
+                                    self.needs_redraw = true;
+                                }
+                            });
+                        })
+                        .response
+                        .on_hover_text("Typeset Settings");
+                        if ui.button("🗑").on_hover_text("Clear Text").clicked() {
+                            self.text = "".to_string();
+                            self.texture_handle = None;
+                            self.result_cache = None;
+                            self.err_str = None;
+                        }
+                    });
+                    if ui
+                        .add_enabled(
+                            self.result_cache.is_some(),
+                            egui::Button::new("Export").min_size((70.0, 60.0).into()),
+                        )
+                        .clicked()
+                    {
+                        self.exporter = Some(ExportModal::open(
+                            self.result_cache.as_ref().unwrap().clone(),
+                            ctx,
+                        ));
+                    }
                 });
                 if self.needs_redraw {
                     self.needs_redraw = false;
@@ -105,7 +147,7 @@ impl Typesetter {
                                 library,
                                 &Default::default(),
                                 &settings,
-                                100.0,
+                                self.line_size,
                             );
                             if errs.len() > 0 {
                                 let err_strs =
@@ -118,7 +160,7 @@ impl Typesetter {
                             match text_layout::render(
                                 chars,
                                 ui.available_width().max(ui.available_height()) * 2.0,
-                                "",
+                                &self.svg_comment,
                                 settings,
                             ) {
                                 Ok(tree) => {
