@@ -301,6 +301,8 @@ enum EbnfElement {
     Recognize(Box<EbnfElement>),
     /// An element determining the name of the parsed character
     Name(Box<EbnfElement>),
+    /// Matches the end of the input string
+    Eof,
 }
 
 /// Types of [EbnfElement::Repeat] elements
@@ -413,6 +415,9 @@ impl EbnfElement {
                 |inp| inner.parse(inp, spec),
                 |elem| EbnfParseResult::Name(Box::new(elem)),
             )(input),
+            Self::Eof => {
+                nom::combinator::map(nom::combinator::eof, |_| EbnfParseResult::Empty)(input)
+            }
         }
     }
 

@@ -96,6 +96,7 @@ fn ebnf_element(input: &str) -> IResult<&str, EbnfElement> {
         ebnf_recognize,
         ebnf_group,
         ebnf_name,
+        ebnf_eof,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
@@ -112,6 +113,7 @@ fn ebnf_element_low_precedence(input: &str) -> IResult<&str, EbnfElement> {
         ebnf_recognize,
         ebnf_group,
         ebnf_name,
+        ebnf_eof,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
@@ -127,6 +129,7 @@ fn ebnf_element_mid_precedence(input: &str) -> IResult<&str, EbnfElement> {
         ebnf_recognize,
         ebnf_group,
         ebnf_name,
+        ebnf_eof,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
@@ -139,6 +142,7 @@ fn ebnf_element_high_precedence(input: &str) -> IResult<&str, EbnfElement> {
     alt((
         ebnf_group,
         ebnf_name,
+        ebnf_eof,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
@@ -280,6 +284,10 @@ fn escaped(input: &str) -> IResult<&str, char> {
         map(tag("\\n"), |_| '\n'),
         map(tag("\\t"), |_| '\t'),
     ))(input)
+}
+
+fn ebnf_eof(input: &str) -> IResult<&str, EbnfElement> {
+    map(alt((tag("\\Z"), tag("\\z"))), |_| EbnfElement::Eof)(input)
 }
 
 #[cfg(test)]

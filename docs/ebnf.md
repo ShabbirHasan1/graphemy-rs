@@ -82,6 +82,10 @@ Literals are enclosed by double quotes and match the exact string they contain w
 literal = "any string, escaping \"" ;
 ```
 
+### End of Input
+
+The special token `\Z` (optionally `\z`) matches the end of the input.
+
 ### Alternatives
 
 To match one of several elements, list them separated by the `|` character. Additional whitespace is optional. The first listed element which matches will be used.
@@ -107,7 +111,7 @@ To group elements, enclose them in parentheses.
 
 Operations have the following precedence order:
 
-1. Grouping, Literal, Placeholder
+1. Grouping, Literal, Placeholder, End of Input
 2. Repetition, Lookahead, Raw
 3. Mapping
 4. Concatenation, Alternatives
