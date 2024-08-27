@@ -38,6 +38,9 @@ pub struct TypesetArgs {
     /// specifies the output filename
     #[arg(short, long)]
     out: Option<PathBuf>,
+    /// specifies the line size used by the typesetter
+    #[arg(long, default_value_t = 100.0)]
+    line: f32,
     /// specifies the size of the output image
     #[arg(long, default_value_t = 1000)]
     size: u32,
@@ -79,7 +82,7 @@ impl TypesetArgs {
                 &lang_file.characters,
                 &Default::default(),
                 &lang_file.settings,
-                100.0,
+                self.line,
             );
             println!("resolved in {:.2?}", typeset_start_time.elapsed());
             if err.len() > 0 {
