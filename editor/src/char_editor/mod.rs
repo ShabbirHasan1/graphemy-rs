@@ -6,8 +6,8 @@ mod variant_panel;
 
 use structure_edit::StructureEditor;
 
-use crate::character::*;
-use crate::settings::FileSettings;
+use graphemy::character::*;
+use graphemy::settings::FileSettings;
 
 /// Representation of a component selection used by component panel and details panel
 #[derive(PartialEq)]

@@ -1,5 +1,5 @@
 use super::cond_panel;
-use crate::character::*;
+use graphemy::character::*;
 
 /// Renders the variant options panel
 pub(super) fn show_options(

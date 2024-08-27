@@ -1,7 +1,7 @@
 use glam::f32::{Affine2, Vec2};
 
-use crate::character::*;
-use crate::settings::FileSettings;
+use graphemy::character::*;
+use graphemy::settings::FileSettings;
 
 use super::{
     comp_panel::{CompPanelCommand, CreateCommand},

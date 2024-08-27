@@ -1,4 +1,4 @@
-use crate::parsing::{self, ParseRuleType};
+use graphemy::parsing::{self, ParseRuleType};
 
 /// The parser editor window state
 pub struct ParserEditor {

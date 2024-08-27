@@ -1,4 +1,4 @@
-use crate::{
+use graphemy::{
     character::{self, CharContext},
     parsing, settings, text_layout,
 };

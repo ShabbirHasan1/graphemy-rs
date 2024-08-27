@@ -1,12 +1,12 @@
 use std::path;
 
-use crate::save;
+use graphemy::SaveFile;
 
 use super::{help_window, parser_editor, save_load, settings_window, typeset_editor};
 
 /// Renders the top menu bar
 pub fn show(
-    cur_file: &mut Option<save::SaveFile>,
+    cur_file: &mut Option<SaveFile>,
     cur_filename: &mut Option<path::PathBuf>,
     modified: bool,
     save_load: &mut save_load::SaveLoadState,

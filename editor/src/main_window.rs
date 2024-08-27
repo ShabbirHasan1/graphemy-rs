@@ -5,12 +5,12 @@ use super::{
     char_editor, help_window, menu_bar, parser_editor, save_load, settings_window, side_bar,
     typeset_editor,
 };
-use crate::save;
+use graphemy::SaveFile;
 
 /// The main window data, this contains all the state data used by the graphemy GUI
 pub struct MainWindow {
     /// The currently opened file, if any
-    cur_file: Option<save::SaveFile>,
+    cur_file: Option<SaveFile>,
     /// The name of the current file, if it is not a new file
     cur_filename: Option<path::PathBuf>,
     /// The save/load state of the program

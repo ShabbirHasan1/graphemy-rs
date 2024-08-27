@@ -1,6 +1,6 @@
 use glam::f32::{Affine2, Vec2};
 
-use crate::settings::FileSettings;
+use graphemy::settings::FileSettings;
 
 /// Draws a grid in `painter` using the given `settings`
 pub(super) fn draw_grid(painter: &egui::Painter, transform: &Affine2, settings: &FileSettings) {

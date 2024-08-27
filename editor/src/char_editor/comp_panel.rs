@@ -1,5 +1,5 @@
 use super::SelComponent;
-use crate::character::*;
+use graphemy::character::*;
 
 /// A command spawned by the components panel
 pub(super) enum CompPanelCommand {

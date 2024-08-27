@@ -1,4 +1,4 @@
-use crate::character::*;
+use graphemy::character::*;
 
 /// Shows the condition editing panel
 pub(super) fn show(

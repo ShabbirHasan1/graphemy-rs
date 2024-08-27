@@ -1,4 +1,4 @@
-use crate::{
+use graphemy::{
     character::{LineCap, LineJoin, StrokeSettings},
     settings::{FileSettings, WritingDirection},
     text_layout::{LineSkip, LineWrapTrigger},

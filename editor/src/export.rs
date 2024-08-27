@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use svg::node::element::SVG;
 
-use crate::text_layout;
+use graphemy::text_layout;
 
 use super::util;
 

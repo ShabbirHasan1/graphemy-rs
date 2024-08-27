@@ -1,4 +1,4 @@
-use crate::character::CharLibrary;
+use graphemy::character::CharLibrary;
 
 /// Command for opening a new character editor video created by the side bar
 #[derive(Debug)]

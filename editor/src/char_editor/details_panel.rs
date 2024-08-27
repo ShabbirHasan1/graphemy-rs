@@ -1,5 +1,5 @@
 use super::{cond_panel, SelComponent};
-use crate::{character::*, settings::FileSettings};
+use graphemy::{character::*, settings::FileSettings};
 
 /// A wrapping around a component within the details panel
 pub enum DetailsComponent<'a> {

@@ -3,7 +3,9 @@ use crate::parsing::ParsedCharacter;
 use crate::settings::{FileSettings, WritingDirection};
 use glam::f32::Affine2;
 use glam::Vec2;
+#[cfg(feature = "render")]
 use resvg::tiny_skia::{self, Pixmap};
+#[cfg(feature = "render")]
 use resvg::usvg;
 use serde::{Deserialize, Serialize};
 use svg::node::element::SVG;
@@ -268,6 +270,7 @@ pub fn render(
     Ok(root)
 }
 
+#[cfg(feature = "render")]
 /// Renders the SVG data to a raster image
 pub fn render_pixels(svg_tree: &SVG) -> Pixmap {
     let resvg_tree =
