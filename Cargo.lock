@@ -1742,7 +1742,7 @@ dependencies = [
 
 [[package]]
 name = "graphemy"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bigdecimal",
  "glam",
@@ -1759,7 +1759,7 @@ dependencies = [
 
 [[package]]
 name = "graphemy_cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "graphemy",
@@ -1771,7 +1771,7 @@ dependencies = [
 
 [[package]]
 name = "graphemy_editor"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "eframe",
