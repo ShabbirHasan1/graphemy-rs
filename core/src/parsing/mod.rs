@@ -132,7 +132,7 @@ impl Default for CharParser {
 }
 
 /// A compiled parser instance which can parse text
-struct ParserInst {
+pub(crate) struct ParserInst {
     rules: Vec<(String, ParserRuleInst)>,
 }
 
@@ -153,7 +153,7 @@ impl TryFrom<&CharParser> for ParserInst {
 
 impl ParserInst {
     /// Parses the given input string by repeatedly applying [ParserInst::parse_one].
-    pub fn parse(&self, input: &mut str, parent: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
+    pub fn parse(&self, input: &str, parent: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let mut res = Vec::new();
         let mut input_int = input;
         while input_int.len() > 0 {
@@ -161,7 +161,7 @@ impl ParserInst {
                 .parse_one(input_int, parent)
                 .ok_or(ParseError::Input(input_int.to_string()))?;
             res.push(ch);
-            input_int = &mut input_int[num_parsed..];
+            input_int = &input_int[num_parsed..];
         }
         Ok(res)
     }

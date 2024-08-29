@@ -55,93 +55,62 @@ pub struct TypesetArgs {
 impl TypesetArgs {
     pub fn run(&self) {
         let start_time = std::time::Instant::now();
-            // load language file
-            let lang_file =
-                graphemy::SaveFile::load(&self.lang).expect("could not open specified language file");
-            println!("language loaded in {:.2?}", start_time.elapsed());
+        // load language file
+        let engine =
+            graphemy::Engine::try_from(&self.lang).expect("could not instantiate graphemy engine");
+        println!("language loaded in {:.2?}", start_time.elapsed());
 
-            // parse input
-            let input = match &self.mode {
-                SourceMode::FromArg { text } => text.clone(),
-                SourceMode::FromFile { file } => {
-                    std::fs::read_to_string(file).expect("could not read specified input file")
-                }
-                SourceMode::Stdin => todo!("stdin input"),
+        // parse input
+        let input = match &self.mode {
+            SourceMode::FromArg { text } => text.clone(),
+            SourceMode::FromFile { file } => {
+                std::fs::read_to_string(file).expect("could not read specified input file")
+            }
+            SourceMode::Stdin => todo!("stdin input"),
+        };
+        let gen_start_time = std::time::Instant::now();
+
+        if self.png {
+            let out_filename = match &self.out {
+                None => PathBuf::from("out.png"),
+                Some(p) => p.to_path_buf(),
             };
-            let parse_start_time = std::time::Instant::now();
-            let parsed = lang_file
-                .parser
-                .parse(&input)
-                .expect("could not parse input string");
-            println!("parsed in {:.2?}", parse_start_time.elapsed());
 
-            // typeset
-            let typeset_start_time = std::time::Instant::now();
-            let (typeset, err) = graphemy::text_layout::typeset(
-                &parsed,
-                &lang_file.characters,
-                &Default::default(),
-                &lang_file.settings,
-                self.line,
+            let pixmap = engine
+                .render_pixels(&input, self.size as f32, self.line, None)
+                .expect("could not typeset the given input string");
+
+            // write to png
+            let file = std::fs::File::create(out_filename).expect("could not create output file");
+            let mut encoder = png::Encoder::new(
+                std::io::BufWriter::new(file),
+                pixmap.width(),
+                pixmap.height(),
             );
-            println!("resolved in {:.2?}", typeset_start_time.elapsed());
-            if err.len() > 0 {
-                println!("{} errors in typesetter:", err.len());
-                for e in err {
-                    println!("   {e}");
-                }
-                if self.strict {
-                    println!("errors encountered in strict mode, exiting");
-                    std::process::exit(1);
-                }
-            }
+            encoder.set_color(png::ColorType::Rgba);
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&pixmap.data()).unwrap();
+            println!(
+                "png generated in {:.2?}, total {:.2?}",
+                gen_start_time.elapsed(),
+                start_time.elapsed()
+            );
+        } else {
+            let rendered = engine
+                .render(&input, self.size as f32, self.line, None)
+                .expect("could not typeset the given input string");
 
-            // generate svg
-            let svg_start_time = std::time::Instant::now();
-            let rendered = graphemy::text_layout::render(
-                typeset,
-                self.size as f32,
-                &format!("input text: {}", input),
-                &lang_file.settings,
-            )
-            .expect("could not render text");
-
-            if self.png {
-                let out_filename = match &self.out {
-                    None => PathBuf::from("out.png"),
-                    Some(p) => p.to_path_buf(),
-                };
-
-                let pixmap = graphemy::text_layout::render_pixels(&rendered);
-
-                // write to png
-                let file =
-                    std::fs::File::create(out_filename).expect("could not create output file");
-                let mut encoder = png::Encoder::new(
-                    std::io::BufWriter::new(file),
-                    pixmap.width(),
-                    pixmap.height(),
-                );
-                encoder.set_color(png::ColorType::Rgba);
-                let mut writer = encoder.write_header().unwrap();
-                writer.write_image_data(&pixmap.data()).unwrap();
-                println!(
-                    "png generated in {:.2?}, total {:.2?}",
-                    svg_start_time.elapsed(),
-                    start_time.elapsed()
-                );
-            } else {
-                // output as svg
-                let out_filename = match &self.out {
-                    None => PathBuf::from("out.svg"),
-                    Some(p) => p.to_path_buf(),
-                };
-                svg::save(out_filename, &rendered).expect("could not write output file");
-                println!(
-                    "svg generated in {:.2?}, total {:.2?}",
-                    svg_start_time.elapsed(),
-                    start_time.elapsed()
-                );
-            }
+            // output as svg
+            let out_filename = match &self.out {
+                None => PathBuf::from("out.svg"),
+                Some(p) => p.to_path_buf(),
+            };
+            svg::save(out_filename, &rendered).expect("could not write output file");
+            println!(
+                "svg generated in {:.2?}, total {:.2?}",
+                gen_start_time.elapsed(),
+                start_time.elapsed()
+            );
+        }
     }
 }

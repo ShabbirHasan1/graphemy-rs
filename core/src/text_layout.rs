@@ -12,7 +12,7 @@ use svg::node::element::SVG;
 use thiserror::Error;
 
 /// Errors in the typesetting engine
-#[derive(Debug, Error)]
+#[derive(Debug, Error, Clone)]
 pub enum LayoutError {
     #[error("no matching character variant")]
     NoCharVariant,

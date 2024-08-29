@@ -10,8 +10,7 @@ mod side_bar;
 mod typeset_editor;
 mod util;
 
-
-fn main () {
+fn main() {
     eframe::run_native(
         "graphemy",
         eframe::NativeOptions::default(),
