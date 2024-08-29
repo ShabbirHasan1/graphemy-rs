@@ -1764,7 +1764,6 @@ dependencies = [
  "clap",
  "graphemy",
  "png",
- "resvg",
  "svg",
  "thiserror",
 ]
