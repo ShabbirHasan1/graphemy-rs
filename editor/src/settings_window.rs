@@ -1,7 +1,7 @@
 use graphemy::{
     character::{LineCap, LineJoin, StrokeSettings},
+    layout::linebreak::{LineSkip, LineWrapTrigger},
     settings::{FileSettings, WritingDirection},
-    text_layout::{LineSkip, LineWrapTrigger},
 };
 
 /// The settings window state

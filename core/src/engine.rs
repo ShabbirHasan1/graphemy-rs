@@ -2,15 +2,13 @@ use thiserror::Error;
 
 use crate::{
     character::{BoundingBoxResolveError, CharContext, CharLibrary},
+    layout::{render, typeset::typeset, LayoutError},
     parsing::{ParseError, ParserInst},
     save::LoadError,
     settings::FileSettings,
-    text_layout::{render, typeset, LayoutError},
     SaveFile,
 };
 
-#[cfg(feature = "render")]
-use crate::text_layout::render_pixels;
 #[cfg(feature = "render")]
 use resvg::tiny_skia::Pixmap;
 
@@ -78,7 +76,7 @@ impl Engine {
             Err(e)?;
         }
         let comment_int = if let Some(cmt) = comment { cmt } else { input };
-        Ok(render(typeset, size, comment_int, &self.settings)
+        Ok(render::svg(typeset, size, comment_int, &self.settings)
             .map_err(|e| e.first().unwrap().clone())?)
     }
 
@@ -92,6 +90,6 @@ impl Engine {
         comment: Option<&str>,
     ) -> Result<Pixmap, EngineError> {
         let render_svg = self.render(input, size, line_size, comment)?;
-        Ok(render_pixels(&render_svg))
+        Ok(render::pixels(&render_svg))
     }
 }

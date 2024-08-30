@@ -13,9 +13,9 @@ pub use condition::*;
 mod stroke_settings;
 pub use stroke_settings::*;
 
+use crate::layout::{typeset::typeset, LayoutError};
+use crate::parsing::*;
 use crate::settings::FileSettings;
-use crate::text_layout::LayoutError;
-use crate::{parsing::*, text_layout};
 
 use glam::f32::{Affine2, Vec2};
 use std::collections::HashMap;
@@ -71,7 +71,7 @@ impl Character {
                                     }
                                 }
                                 ParsedCharacterSlot::Container { contents } => {
-                                    let (chars, _) = text_layout::typeset(
+                                    let (chars, _) = typeset(
                                         contents,
                                         char_lib,
                                         context.clone().enter_container(

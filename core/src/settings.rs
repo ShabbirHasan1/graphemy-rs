@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     character::{self, BoundingBoxAnchor},
-    text_layout::LineWrapSettings,
+    layout::linebreak::LineWrapSettings,
 };
 
 /// General file settings not contained in the character library or parser.

@@ -1,35 +1,19 @@
-use crate::character::{self, BoundingBox, BoundingBoxResolveError, CharContext, Character};
+use crate::character::{BoundingBox, CharContext, CharLibrary, Character};
 use crate::parsing::ParsedCharacter;
-use crate::settings::{FileSettings, WritingDirection};
-use glam::f32::Affine2;
-use glam::Vec2;
-#[cfg(feature = "render")]
-use resvg::tiny_skia::{self, Pixmap};
-#[cfg(feature = "render")]
-use resvg::usvg;
-use serde::{Deserialize, Serialize};
-use svg::node::element::SVG;
-use thiserror::Error;
+use crate::settings::FileSettings;
 
-/// Errors in the typesetting engine
-#[derive(Debug, Error, Clone)]
-pub enum LayoutError {
-    #[error("no matching character variant")]
-    NoCharVariant,
-    #[error("no next character position")]
-    NoCharNext,
-    #[error("could not resolve bounding box: {0}")]
-    BoundingBox(#[from] BoundingBoxResolveError),
-}
+use glam::f32::{Affine2, Vec2};
+
+use super::{linebreak::*, LayoutError};
 
 /// Resolves and sets the given characters.
 pub fn typeset(
     pchars: &Vec<ParsedCharacter>,
-    library: &character::CharLibrary,
+    library: &CharLibrary,
     container_context: &CharContext,
     settings: &FileSettings,
     line_size: f32,
-) -> (Vec<(character::Character, Affine2)>, Vec<LayoutError>) {
+) -> (Vec<(Character, Affine2)>, Vec<LayoutError>) {
     let mut context = container_context.clone();
     context.container_size = pchars.len() as u32;
 
@@ -97,7 +81,7 @@ impl Typesetter {
     fn append(
         &mut self,
         pch: &ParsedCharacter,
-        library: &character::CharLibrary,
+        library: &CharLibrary,
         context: &mut CharContext,
         settings: &FileSettings,
     ) {
@@ -155,7 +139,7 @@ impl Typesetter {
         mut self,
         context: &mut CharContext,
         settings: &FileSettings,
-    ) -> (Vec<(character::Character, Affine2)>, Vec<LayoutError>) {
+    ) -> (Vec<(Character, Affine2)>, Vec<LayoutError>) {
         self.commit_word();
         self.commit_line(context);
         match &settings.line_wrap.skip {
@@ -212,180 +196,13 @@ impl Typesetter {
 /// Resolves one character and its next character
 fn typeset_one(
     pch: &ParsedCharacter,
-    library: &character::CharLibrary,
+    library: &CharLibrary,
     context: &CharContext,
     settings: &FileSettings,
-) -> Result<(character::Character, Vec2), LayoutError> {
-    let mut ch = character::Character::realize_from(&pch, library, &context, settings)?
+) -> Result<(Character, Vec2), LayoutError> {
+    let mut ch = Character::realize_from(&pch, library, &context, settings)?
         .ok_or(LayoutError::NoCharVariant)?;
     ch.get_bb().map_err(|e| e.first().unwrap().clone())?;
     let next = ch.next(&context).ok_or_else(|| LayoutError::NoCharNext)?;
     Ok((ch, next))
-}
-
-/// Generates SVG data from a typeset character data produced by [typeset].
-pub fn render(
-    input: Vec<(character::Character, Affine2)>,
-    size: f32,
-    comment: &str,
-    settings: &FileSettings,
-) -> Result<svg::Document, Vec<character::BoundingBoxResolveError>> {
-    let mut root = svg::Document::new();
-
-    let mut bbox = character::BoundingBox::default();
-
-    for (mut char, tf) in input {
-        let bb = char.get_bb()?;
-        bbox = bbox.max(&bb.transform(&tf));
-        match char.draw(&tf, settings) {
-            Ok(char_node) => {
-                root = root.add(char_node);
-            }
-            Err(e) => {
-                println!("{e}");
-            }
-        }
-    }
-
-    let bb_with_margin = bbox.expand(5.0);
-    let bb_size = bb_with_margin.size();
-    let scale = (size / bb_size.0).min(size / bb_size.1);
-    let width = bb_with_margin.size().0 * scale;
-    let height = bb_with_margin.size().1 * scale;
-
-    root = root
-        .add(svg::node::Comment::new("rendered by graphemy"))
-        .add(svg::node::Comment::new(comment))
-        .set(
-            "viewBox",
-            (
-                bb_with_margin.left,
-                bb_with_margin.top,
-                bb_with_margin.right - bb_with_margin.left,
-                bb_with_margin.bottom - bb_with_margin.top,
-            ),
-        )
-        .set("width", width)
-        .set("height", height);
-    Ok(root)
-}
-
-#[cfg(feature = "render")]
-/// Renders the SVG data to a raster image
-pub fn render_pixels(svg_tree: &SVG) -> Pixmap {
-    let resvg_tree =
-        usvg::Tree::from_str(svg_tree.to_string().as_str(), &Default::default()).unwrap();
-    let w = svg_tree
-        .get_attributes()
-        .get("width")
-        .unwrap()
-        .parse::<f32>()
-        .unwrap() as u32;
-    let h = svg_tree
-        .get_attributes()
-        .get("height")
-        .unwrap()
-        .parse::<f32>()
-        .unwrap() as u32;
-    let mut pixmap = tiny_skia::Pixmap::new(w, h).unwrap();
-    resvg::render(
-        &resvg_tree,
-        usvg::Transform::identity(),
-        &mut pixmap.as_mut(),
-    );
-    pixmap
-}
-
-/// Settings for the line breaking algorithm
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct LineWrapSettings {
-    pub trigger: LineWrapTrigger,
-    pub skip: LineSkip,
-}
-
-/// When to trigger a line break
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub enum LineWrapTrigger {
-    /// Never breaks, even on newlines
-    Disabled,
-    /// Only breaks on explicit newlines
-    Manual,
-    /// Breaks on newlines and spaces
-    #[default]
-    Auto,
-    /// Breaks after any character from a list
-    AllowedChars(Vec<String>),
-}
-
-impl LineWrapTrigger {
-    /// Returns `true` if an automatic linebreak can be placed after the given character
-    fn can_break(&self, char_name: &str) -> bool {
-        match self {
-            Self::Disabled => false,
-            Self::Manual => char_name == "__newline",
-            Self::Auto => char_name == "__newline" || char_name == "__blank",
-            Self::AllowedChars(chars) => {
-                chars
-                    .iter()
-                    .map(|s| s == char_name)
-                    .fold(false, |a, b| a || b)
-                    || char_name == "__newline"
-            }
-        }
-    }
-
-    /// Initializes a trigger setting from a combo box list index
-    pub fn from_index(idx: usize) -> Self {
-        match idx {
-            0 => Self::Disabled,
-            1 => Self::Manual,
-            2 => Self::Auto,
-            3 => Self::AllowedChars(vec!["__blank".to_string(), "__newline".to_string()]),
-            _ => Self::Disabled,
-        }
-    }
-
-    /// Returns the index in the settings combo box
-    pub fn to_index(&self) -> usize {
-        match self {
-            Self::Disabled => 0,
-            Self::Manual => 1,
-            Self::Auto => 2,
-            Self::AllowedChars(_) => 3,
-        }
-    }
-}
-
-/// Settings for determining the position of the next line
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum LineSkip {
-    /// Offsets each line by the given constant amount
-    Static(Vec2),
-    /// Determines the offset automatically based on the extents of the bounding boxes in the given direction
-    Auto(WritingDirection, f32),
-}
-
-impl Default for LineSkip {
-    fn default() -> Self {
-        LineSkip::Auto(WritingDirection::TopDown, 2.0)
-    }
-}
-
-impl LineSkip {
-    /// Initializes a lineskip setting from a combo box list index
-    pub fn from_index(idx: usize) -> Self {
-        match idx {
-            0 => Self::Static((0.0, 0.0).into()),
-            1 => Self::Auto(WritingDirection::TopDown, 2.0),
-            _ => Self::Static((0.0, 0.0).into()),
-        }
-    }
-
-    /// Returns the index in the settings combo box
-    pub fn to_index(&self) -> usize {
-        match self {
-            Self::Static(_) => 0,
-            Self::Auto(_, _) => 1,
-        }
-    }
 }

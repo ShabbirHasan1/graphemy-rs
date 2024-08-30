@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use svg::node::element::SVG;
 
-use graphemy::text_layout;
+use graphemy::layout;
 
 use super::util;
 
@@ -150,7 +150,7 @@ impl ExportModal {
                                     .clone()
                                     .set("height", self.height)
                                     .set("width", self.width);
-                                let pixmap = text_layout::render_pixels(&resized);
+                                let pixmap = layout::render::pixels(&resized);
                                 let file = std::fs::File::create(self.filename.clone()).unwrap();
                                 let mut encoder = png::Encoder::new(
                                     std::io::BufWriter::new(file),
