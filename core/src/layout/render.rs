@@ -11,7 +11,7 @@ use resvg::{
 };
 use svg::Document;
 
-/// Generates SVG data from a typeset character data produced by [typeset].
+/// Generates SVG data from a typeset character data produced by [super::typeset::typeset].
 pub fn svg(
     input: Vec<(Character, Affine2)>,
     size: f32,

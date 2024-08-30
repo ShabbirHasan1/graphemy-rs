@@ -64,7 +64,8 @@ impl From<(String, HashMap<String, ParsedCharacterSlot>)> for ParsedCharacter {
 }
 
 impl ToString for ParsedCharacter {
-    /// Generates a string representation of the parsed character. The generated output is in the same format parsed by [super::explicit_charspec].
+    /// Generates a string representation of the parsed character.
+    /// The generated output is in the standard hierarchical character representation.
     fn to_string(&self) -> String {
         let content_str = self
             .content

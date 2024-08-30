@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use thiserror::Error;
 
-/// A parser rule definition, stored as the original string and a type to interpret it as. The actual processing is handled by
-/// [ParserRuleInst], which this type is converted to when parsing text.
+/// A parser rule definition, stored as the original string and a type to interpret it as. For processing, rules are parsed
+/// and internal representations constructed which are used for the actual parsing.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParserRule {
     pub spec: String,
@@ -117,7 +117,8 @@ pub struct CharParser {
 }
 
 impl CharParser {
-    /// Parses the given input with this parser. The parser is first compiled into a [ParserInst].
+    /// Parses the given input with this parser. The parser is first compiled, which incurs some performance penalty.
+    /// Should only be used if interaction with the parsed result is required, otherwise use [crate::Engine].
     pub fn parse(&self, input: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let instance = ParserInst::try_from(self)?;
         let mut input_int = input.to_string().clone();
@@ -192,19 +193,19 @@ pub enum ParseError {
     /// Asserted when the input could not be parsed by any of the parser's rules
     #[error("invalid input: {0}")]
     Input(String),
-    /// Asserted when a regex rule could not be preprocessed by [regex_preprocess].
+    /// Asserted when a regex rule could not be preprocessed.
     #[error("could not process regex parser specification: {0}")]
     Regex(#[from] RegexPreprocessError),
-    /// Asserted when a substring rule could not be parsed by [explicit_charspec].
+    /// Asserted when a substring rule could not be parsed.
     #[error("could not parse explicit character structure specification: {0}")]
     CharSpec(String),
-    /// Asserted when an EBNF rule specification could not be parsed by [ebnf]
+    /// Asserted when an EBNF rule specification could not be parsed.
     #[error("could not parse EBNF parser specification: {0}")]
     Ebnf(#[from] EbnfParserError),
-    /// Asserted when a Rhai rule script could not be parsed by [script]
+    /// Asserted when a Rhai rule script could not be parsed.
     #[error("parsing script error: {0}")]
     Script(#[from] ScriptError),
-    /// Asserted when a number parser specification could not be parsed by [number]
+    /// Asserted when a number parser specification could not be parsed.
     #[error("could not parse number parser specification: {0}")]
     Number(#[from] NumberParserError),
 }
