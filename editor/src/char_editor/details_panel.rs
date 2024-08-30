@@ -439,25 +439,23 @@ fn path_segments(
             if can_delete {
                 let seg = segments.remove(idx);
                 if seg.is_move() {
-                    segments.get_mut(0).map(|seg| match seg {
-                        PathSegment::Line(to) => {
-                            *seg = PathSegment::Move(to.clone());
+                    if let Some(seg) = segments.get_mut(0) {
+                        match seg {
+                            PathSegment::Line(to) => {
+                                *seg = PathSegment::Move(to.clone());
+                            }
+                            PathSegment::Bezier(pos) => {
+                                *seg = PathSegment::Move(pos[2].clone());
+                            }
+                            _ => {}
                         }
-                        PathSegment::Bezier(pos) => {
-                            *seg = PathSegment::Move(pos[2].clone());
-                        }
-                        _ => {}
-                    });
+                    }
                 }
                 *modified = true;
             }
         }
         Some(PathEditCommand::SplitSeg(idx)) => {
-            let prev_pos = segments
-                .get(idx - 1)
-                .map(|s| s.last_pos())
-                .flatten()
-                .map(|p| p.clone());
+            let prev_pos = segments.get(idx - 1).and_then(|s| s.last_pos()).cloned();
             match segments.get_mut(idx) {
                 Some(PathSegment::Line(pos)) => {
                     let prev_pos = prev_pos.unwrap_or_else(|| pos.clone());
@@ -494,9 +492,8 @@ fn path_segments(
         Some(PathEditCommand::SplitPath(idx)) => {
             let pos = segments
                 .get(idx)
-                .map(|s| s.last_pos())
-                .flatten()
-                .map(|p| p.clone())
+                .and_then(|s| s.last_pos())
+                .cloned()
                 .unwrap_or_default();
             if idx < segments.len() {
                 segments.insert(idx + 1, PathSegment::Move(pos))
@@ -505,9 +502,8 @@ fn path_segments(
         Some(PathEditCommand::Close(idx)) => {
             let pos = segments
                 .get(idx)
-                .map(|s| s.last_pos())
-                .flatten()
-                .map(|p| p.clone())
+                .and_then(|s| s.last_pos())
+                .cloned()
                 .unwrap_or_default();
             let next_is_normal = segments
                 .get(idx + 1)
@@ -521,16 +517,16 @@ fn path_segments(
             }
         }
         Some(PathEditCommand::ToLine(idx)) => {
-            segments.get_mut(idx).map(|s| s.to_line());
+            if let Some(s) = segments.get_mut(idx) {
+                s.to_line();
+            }
         }
         Some(PathEditCommand::ToBezier(idx)) => {
-            let prev_pos = segments
-                .get(idx - 1)
-                .map(|s| s.last_pos())
-                .flatten()
-                .map(|p| p.clone());
+            let prev_pos = segments.get(idx - 1).and_then(|s| s.last_pos()).cloned();
             if let Some(prev) = prev_pos {
-                segments.get_mut(idx).map(|s| s.to_bezier(prev.offset));
+                if let Some(s) = segments.get_mut(idx) {
+                    s.to_bezier(prev.offset);
+                }
             }
         }
         _ => {}

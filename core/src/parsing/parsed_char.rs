@@ -85,7 +85,7 @@ impl ToString for ParsedCharacter {
             .collect::<Vec<_>>()
             .join(", ");
 
-        if content_str.len() == 0 {
+        if content_str.is_empty() {
             self.name.clone()
         } else {
             format!("{}({})", self.name, content_str)

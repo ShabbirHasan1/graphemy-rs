@@ -88,16 +88,22 @@ impl<'a> CharPreview<'a> {
     pub fn draw_anchor(&self, painter: &egui::Painter, reference: &SelectPosRef) {
         match reference {
             SelectPosRef::Component(idx) | SelectPosRef::Next(idx) => {
-                self.components.get(*idx).map(|c| c.draw_anchor(painter));
+                if let Some(c) = self.components.get(*idx) {
+                    c.draw_anchor(painter);
+                }
             }
             SelectPosRef::Path { comp, seg } => {
                 if let Some(ComponentPreview::Path(segs)) = self.components.get(*comp) {
-                    segs.get(*seg).map(|s| s.draw_anchor(painter, 0));
+                    if let Some(s) = segs.get(*seg) {
+                        s.draw_anchor(painter, 0);
+                    }
                 }
             }
             SelectPosRef::Bezier { comp, seg, point } => {
                 if let Some(ComponentPreview::Path(segs)) = self.components.get(*comp) {
-                    segs.get(*seg).map(|s| s.draw_anchor(painter, *point));
+                    if let Some(s) = segs.get(*seg) {
+                        s.draw_anchor(painter, *point);
+                    }
                 }
             }
         }
@@ -116,9 +122,7 @@ impl<'a> CharPreview<'a> {
     /// Gets a resolved position on a path
     pub fn get_path_pos(&self, cidx: usize, sidx: usize, pidx: usize) -> Option<Vec2> {
         match self.components.get(cidx) {
-            Some(ComponentPreview::Path(segs)) => {
-                segs.get(sidx).map(|seg| seg.get_pos(pidx)).flatten()
-            }
+            Some(ComponentPreview::Path(segs)) => segs.get(sidx).and_then(|seg| seg.get_pos(pidx)),
             _ => None,
         }
     }
@@ -272,12 +276,12 @@ impl<'a> ComponentPreview<'a> {
     ) -> Self {
         let resolved_pos = comp
             .pos
-            .resolve(&transform, &partially_resolved, false)
+            .resolve(transform, partially_resolved, false)
             .unwrap();
         let anchor = if !comp.pos.anchor.is_origin() {
             Some(
                 comp.pos
-                    .resolve(&transform, &partially_resolved, true)
+                    .resolve(transform, partially_resolved, true)
                     .unwrap(),
             )
         } else {
@@ -308,11 +312,9 @@ impl<'a> ComponentPreview<'a> {
         transform: &Affine2,
         partially_resolved: &PartiallyResolvedChar,
     ) -> Self {
-        let resolved_pos = next
-            .resolve(&transform, &partially_resolved, false)
-            .unwrap();
+        let resolved_pos = next.resolve(transform, partially_resolved, false).unwrap();
         let anchor = if !next.anchor.is_origin() {
-            Some(next.resolve(&transform, &partially_resolved, true).unwrap())
+            Some(next.resolve(transform, partially_resolved, true).unwrap())
         } else {
             None
         };
@@ -380,9 +382,9 @@ impl<'a> PathSegPreview<'a> {
     ) -> Self {
         match seg {
             PathSegment::Move(pos) => {
-                let resolved_pos = pos.resolve(&transform, partially_resolved, false).unwrap();
+                let resolved_pos = pos.resolve(transform, partially_resolved, false).unwrap();
                 let anchor = if !pos.anchor.is_origin() {
-                    Some(pos.resolve(&transform, &partially_resolved, true).unwrap())
+                    Some(pos.resolve(transform, partially_resolved, true).unwrap())
                 } else {
                     None
                 };
@@ -393,9 +395,9 @@ impl<'a> PathSegPreview<'a> {
                 })
             }
             PathSegment::Line(pos) => {
-                let resolved_pos = pos.resolve(&transform, partially_resolved, false).unwrap();
+                let resolved_pos = pos.resolve(transform, partially_resolved, false).unwrap();
                 let anchor = if !pos.anchor.is_origin() {
-                    Some(pos.resolve(&transform, &partially_resolved, true).unwrap())
+                    Some(pos.resolve(transform, partially_resolved, true).unwrap())
                 } else {
                     None
                 };
@@ -407,9 +409,9 @@ impl<'a> PathSegPreview<'a> {
             }
             PathSegment::Bezier(pos) => {
                 let mut res_iter = pos.iter_mut().map(|p| {
-                    let resolved_pos = p.resolve(&transform, partially_resolved, false).unwrap();
+                    let resolved_pos = p.resolve(transform, partially_resolved, false).unwrap();
                     let anchor = if !p.anchor.is_origin() {
-                        Some(p.resolve(&transform, &partially_resolved, true).unwrap())
+                        Some(p.resolve(transform, partially_resolved, true).unwrap())
                     } else {
                         None
                     };
@@ -490,7 +492,7 @@ impl<'a> PathSegPreview<'a> {
                     [prev_pos.to_egui(), pos.to_egui()],
                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                 );
-                pos.clone()
+                *pos
             }
         }
     }
@@ -548,11 +550,11 @@ fn path_preview<'a>(
     let components = PathSegment::to_components(path);
     let segs = components.into_iter().flat_map(|comp| {
         let first = comp
-            .get(0)
+            .first()
             .map(|c| {
                 c.last_pos()
                     .map(|pos| {
-                        pos.resolve(transform, &partially_resolved, false)
+                        pos.resolve(transform, partially_resolved, false)
                             .unwrap_or_default()
                     })
                     .unwrap_or_default()

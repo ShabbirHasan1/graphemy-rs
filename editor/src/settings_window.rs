@@ -266,31 +266,25 @@ impl SettingsWindow {
                 .changed()
             {
                 local_state_int.line_wrap.trigger = LineWrapTrigger::from_index(trig_selected);
-                match &local_state_int.line_wrap.trigger {
-                    LineWrapTrigger::AllowedChars(chars) => {
-                        self.linebreak_allowed_local = chars.join("\n");
-                    }
-                    _ => {}
+                if let LineWrapTrigger::AllowedChars(chars) = &local_state_int.line_wrap.trigger {
+                    self.linebreak_allowed_local = chars.join("\n");
                 }
             }
         });
-        match &mut local_state_int.line_wrap.trigger {
-            LineWrapTrigger::AllowedChars(chars) => {
-                ui.horizontal(|ui| {
-                    ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
-                    if ui
-                        .text_edit_multiline(&mut self.linebreak_allowed_local)
-                        .changed()
-                    {
-                        *chars = self
-                            .linebreak_allowed_local
-                            .split_whitespace()
-                            .map(|s| s.to_string())
-                            .collect();
-                    };
-                });
-            }
-            _ => {}
+        if let LineWrapTrigger::AllowedChars(chars) = &mut local_state_int.line_wrap.trigger {
+            ui.horizontal(|ui| {
+                ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+                if ui
+                    .text_edit_multiline(&mut self.linebreak_allowed_local)
+                    .changed()
+                {
+                    *chars = self
+                        .linebreak_allowed_local
+                        .split_whitespace()
+                        .map(|s| s.to_string())
+                        .collect();
+                };
+            });
         }
         ui.horizontal(|ui| {
             ui.label("Line Break Offset");

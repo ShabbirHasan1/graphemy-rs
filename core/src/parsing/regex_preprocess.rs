@@ -117,14 +117,14 @@ impl RegexContent {
 
     /// Returns true if the instance is a [RegexContent::NamedGroup]
     fn is_named_group(&self) -> bool {
-        match self {
+        matches!(
+            self,
             Self::NamedGroup {
                 name: _,
                 content: _,
-                repeat: _,
-            } => true,
-            _ => false,
-        }
+                repeat: _
+            }
+        )
     }
 
     /// Returns true if any of the groups within the expression contain a [RegexContent::NamedGroup]
@@ -209,7 +209,7 @@ fn unnamed_group(input: &str) -> IResult<&str, RegexContent> {
 
 /// Parses any non-group regular expression content into [RegexContent::Normal]
 fn base_content(input: &str) -> IResult<&str, RegexContent> {
-    map(regex_text, |c| RegexContent::Normal(c))(input)
+    map(regex_text, RegexContent::Normal)(input)
 }
 
 /// Parses regex content.
@@ -323,7 +323,7 @@ impl CompiledRegex {
             .sub
             .iter()
             .filter_map(|(tag, sub_regex)| {
-                if let Some(sub) = cap.name(&tag) {
+                if let Some(sub) = cap.name(tag) {
                     let mut matches = sub_regex
                         .find_iter(sub.as_str())
                         .map(|m| m.as_str().to_string())

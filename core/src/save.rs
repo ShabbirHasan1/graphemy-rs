@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::fs::File;
 use std::io::BufReader;
 use std::io::Read;
@@ -9,11 +8,10 @@ use thiserror::Error;
 
 use crate::character;
 use crate::parsing;
-use crate::parsing::CharParser;
 use crate::settings;
 
 /// The data contained in a graphemy writing system file.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Default)]
 pub struct SaveFile {
     pub settings: settings::FileSettings,
     pub characters: character::CharLibrary,
@@ -35,7 +33,7 @@ impl SaveFile {
     pub fn save(&self, filename: &path::PathBuf) -> ron::error::Result<()> {
         let mut f = File::create(filename)?;
 
-        f.write("graphemy save v1\n".as_bytes())?;
+        f.write_all("graphemy save v1\n".as_bytes())?;
 
         ron::ser::to_writer(f, self) //, ron::ser::PrettyConfig::new())
     }
@@ -55,15 +53,5 @@ impl SaveFile {
         let res = ron::de::from_reader(reader)?;
 
         Ok(res)
-    }
-}
-
-impl Default for SaveFile {
-    fn default() -> Self {
-        SaveFile {
-            settings: settings::FileSettings::default(),
-            characters: HashMap::new(),
-            parser: CharParser::default(),
-        }
     }
 }

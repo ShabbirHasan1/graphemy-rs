@@ -32,11 +32,7 @@ impl LineWrapTrigger {
             Self::Manual => char_name == "__newline",
             Self::Auto => char_name == "__newline" || char_name == "__blank",
             Self::AllowedChars(chars) => {
-                chars
-                    .iter()
-                    .map(|s| s == char_name)
-                    .fold(false, |a, b| a || b)
-                    || char_name == "__newline"
+                chars.iter().map(|s| s == char_name).any(|b| b) || char_name == "__newline"
             }
         }
     }

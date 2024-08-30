@@ -87,10 +87,9 @@ impl App for MainWindow {
                             if let Some(ed) = self
                                 .open_editors
                                 .iter_mut()
-                                .filter(|ed| ed.char_name() == name)
-                                .next()
+                                .find(|ed| ed.char_name() == name)
                             {
-                                ed.to_top(ctx);
+                                ed.move_to_top(ctx);
                             } else if let Some(ed) = char_editor::CharEditor::with_char(
                                 &name,
                                 &savefile.characters,
@@ -147,7 +146,7 @@ impl App for MainWindow {
                     ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
                         ui.heading("no file open");
                         if ui.button("New").clicked() {
-                            self.save_load.new(self.modified);
+                            self.save_load.create(self.modified);
                         }
                         if ui.button("Open").clicked() {
                             self.save_load.load(false);

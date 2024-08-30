@@ -70,18 +70,12 @@ impl PathSegment {
 
     /// Returns true if the segment is a [PathSegment::Move] segment
     pub fn is_move(&self) -> bool {
-        match self {
-            Self::Move(_) => true,
-            _ => false,
-        }
+        matches!(self, Self::Move(_))
     }
 
     /// Returns true if the segment is a [PathSegment::Close] segment
     pub fn is_close(&self) -> bool {
-        match self {
-            Self::Close => true,
-            _ => false,
-        }
+        matches!(self, Self::Close)
     }
 
     /// Converts the segment to a bezier segment
@@ -129,26 +123,20 @@ impl PathSegment {
 
 /// Merges paths, removing the first node of the second segment if it is a move node and matches the last position of the first segment
 pub fn merge_paths(first: &mut Vec<PathSegment>, second: Vec<PathSegment>) {
-    let first_endpoint = first
-        .last()
-        .map(|seg| {
-            if seg.is_normal() {
-                seg.last_pos().map(|p| p.clone())
-            } else {
-                None
-            }
-        })
-        .flatten();
-    let second_startpoint = second
-        .first()
-        .map(|seg| {
-            if seg.is_move() {
-                seg.last_pos().map(|p| p.clone())
-            } else {
-                None
-            }
-        })
-        .flatten();
+    let first_endpoint = first.last().and_then(|seg| {
+        if seg.is_normal() {
+            seg.last_pos().cloned()
+        } else {
+            None
+        }
+    });
+    let second_startpoint = second.first().and_then(|seg| {
+        if seg.is_move() {
+            seg.last_pos().cloned()
+        } else {
+            None
+        }
+    });
     let mut second_it = second.into_iter();
     if let (Some(endpoint), Some(startpoint)) = (first_endpoint, second_startpoint) {
         if endpoint == startpoint {
@@ -240,14 +228,14 @@ impl CharComponentSpec {
 
     /// Returns `true` for [CharComponent::Path]. Currently this is the invers of [Self::has_inner], however this may change in the future.
     pub fn is_path(&self) -> bool {
-        match self.comp {
+        matches!(
+            self.comp,
             CharComponent::Path {
                 segments: _,
                 fill: _,
-                stroke: _,
-            } => true,
-            _ => false,
-        }
+                stroke: _
+            }
+        )
     }
 
     /// Gets the component's bounding box, either for editor display when `realization` is `None` or for typesetting otherwise.

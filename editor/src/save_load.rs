@@ -131,7 +131,7 @@ impl SaveLoadState {
                         *cur_filename = Some(filename.clone());
                         let _ = cur_file.as_ref().unwrap().save(&filename);
                         *modified = false;
-                        let next = next.clone();
+                        let next = *next;
                         self.go_next(
                             next,
                             ctx,
@@ -273,7 +273,7 @@ impl SaveLoadState {
         }
     }
 
-    pub fn new(&mut self, modified: bool) {
+    pub fn create(&mut self, modified: bool) {
         if modified {
             *self = Self::SaveOnClose(NextAction::New);
         } else {

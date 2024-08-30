@@ -82,8 +82,7 @@ impl ExportModal {
                         println!("{path_abs:?}");
                         let filename = path_abs
                             .file_name()
-                            .map(|f| f.to_str())
-                            .flatten()
+                            .and_then(|f| f.to_str())
                             .unwrap_or("out");
                         let dir = path_abs
                             .parent()
@@ -159,7 +158,7 @@ impl ExportModal {
                                 );
                                 encoder.set_color(png::ColorType::Rgba);
                                 let mut writer = encoder.write_header().unwrap();
-                                writer.write_image_data(&pixmap.data()).unwrap();
+                                writer.write_image_data(pixmap.data()).unwrap();
                             }
                         }
                     }

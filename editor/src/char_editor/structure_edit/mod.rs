@@ -205,7 +205,7 @@ impl StructureEditor {
                         let prev_pos = structure
                             .components
                             .get(idx)
-                            .map(|spec| match &spec.comp {
+                            .and_then(|spec| match &spec.comp {
                                 CharComponent::Path {
                                     segments,
                                     fill: _,
@@ -213,7 +213,6 @@ impl StructureEditor {
                                 } => segments.last().map(|seg| seg.last_pos().cloned()),
                                 _ => None,
                             })
-                            .flatten()
                             .flatten()
                             .unwrap_or_default();
                         let path = vec![
@@ -384,19 +383,16 @@ impl StructureEditor {
                     snapped_hover_pos.unwrap_or_default(),
                 );
                 if path_draw.is_done() {
-                    structure
-                        .components
-                        .get_mut(*idx)
-                        .map(|comp| match &mut comp.comp {
-                            CharComponent::Path {
-                                segments,
-                                fill: _,
-                                stroke: _,
-                            } => {
-                                merge_paths(segments, path_draw.finalize());
-                            }
-                            _ => {}
-                        });
+                    if let Some(comp) = structure.components.get_mut(*idx) {
+                        if let CharComponent::Path {
+                            segments,
+                            fill: _,
+                            stroke: _,
+                        } = &mut comp.comp
+                        {
+                            merge_paths(segments, path_draw.finalize());
+                        }
+                    };
                     self.edit_state = EditState::Idle;
                 } else if focused
                     && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))

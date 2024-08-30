@@ -50,14 +50,12 @@ fn match_impl(
                 .get("chars_used")
                 .ok_or_else(|| EvalAltResult::from("parser context not available"))?
                 .as_int()?;
-            context
-                .scope_mut()
-                .get_mut("chars_used")
-                .map(|chars| *chars = Dynamic::from(cu + ch.len() as i64));
-            context
-                .scope_mut()
-                .get_mut("s")
-                .map(|inp| *inp = Dynamic::from(input_str[ch.len()..].to_string()));
+            if let Some(chars) = context.scope_mut().get_mut("chars_used") {
+                *chars = Dynamic::from(cu + ch.len() as i64);
+            }
+            if let Some(inp) = context.scope_mut().get_mut("s") {
+                *inp = Dynamic::from(input_str[ch.len()..].to_string());
+            }
             Ok(ch.into())
         }
         None => Ok(Dynamic::UNIT),
@@ -127,19 +125,17 @@ fn rewind_impl(
         .ok_or_else(|| EvalAltResult::from("parser context not available"))?
         .clone()
         .into_string()?;
-    context
-        .scope_mut()
-        .get_mut("s")
-        .map(|inp| *inp = Dynamic::from(to_restore + input_str.as_str()));
+    if let Some(inp) = context.scope_mut().get_mut("s") {
+        *inp = Dynamic::from(to_restore + input_str.as_str());
+    }
     let cu = context
         .scope()
         .get("chars_used")
         .ok_or_else(|| EvalAltResult::from("parser context not available"))?
         .as_int()?;
-    context
-        .scope_mut()
-        .get_mut("chars_used")
-        .map(|chars| *chars = Dynamic::from(cu - restore_len as i64));
+    if let Some(chars) = context.scope_mut().get_mut("chars_used") {
+        *chars = Dynamic::from(cu - restore_len as i64);
+    }
     Ok(Dynamic::UNIT)
 }
 
@@ -160,8 +156,8 @@ fn class_impl(
         .into_iter()
         .map(|c| c.into_string())
         .collect::<Result<Vec<_>, _>>()?;
-    chars.sort_by(|a, b| b.len().cmp(&a.len()));
-    let chars_dyn = chars.into_iter().map(|c| Dynamic::from(c)).collect();
+    chars.sort_by_key(|a| std::cmp::Reverse(a.len()));
+    let chars_dyn = chars.into_iter().map(Dynamic::from).collect();
     let var_name = inputs[0]
         .get_string_value()
         .ok_or_else(|| EvalAltResult::from("invalid character class specification"))?;
@@ -232,7 +228,7 @@ fn restore_impl(
         .get(&format!("_{cp_name}_cu"))
         .ok_or_else(|| EvalAltResult::from(format!("checkpoint {cp_name} not available")))?
         .clone();
-    context.scope_mut().push(format!("chars_used"), cu);
+    context.scope_mut().push("chars_used".to_string(), cu);
 
     Ok(Dynamic::UNIT)
 }

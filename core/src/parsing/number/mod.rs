@@ -15,7 +15,7 @@ use nom::multi::many1;
 use nom::sequence::{pair, preceded, tuple};
 
 /// Characters the digit parser will accept as digit characters (up to base 36)
-const DIGIT_CHARS: &'static str = "0123456789aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStTuUvVwWxXyYzZ";
+const DIGIT_CHARS: &str = "0123456789aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStTuUvVwWxXyYzZ";
 
 /// Errors encountered within the digit parser
 #[derive(Debug, Clone, Error)]
@@ -32,7 +32,7 @@ impl From<nom::Err<nom::error::Error<&str>>> for NumberParserError {
     fn from(value: nom::Err<nom::error::Error<&str>>) -> Self {
         match value {
             nom::Err::Error(e) | nom::Err::Failure(e) => {
-                Self::Parser(format!("{} ({:?})", e.input.to_string(), e.code))
+                Self::Parser(format!("{} ({:?})", e.input, e.code))
             }
             _ => Self::Parser("incomplete (this should not happen)".to_string()),
         }
@@ -239,7 +239,7 @@ impl Digit {
                     vec![ParsedCharacter::from(format!("{pfx}{value}"))]
                 }
                 Some(DigitMapper::Map(mapping)) => {
-                    if let Some(name) = mapping.get(&value) {
+                    if let Some(name) = mapping.get(value) {
                         vec![ParsedCharacter::from(name.as_str())]
                     } else {
                         vec![ParsedCharacter::from(value.to_string())]

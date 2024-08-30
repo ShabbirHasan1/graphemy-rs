@@ -58,7 +58,7 @@ impl CharEditor {
         id: i32,
     ) -> Option<Self> {
         let character = library.get(name)?;
-        let variant = character.variants.get(0)?;
+        let variant = character.variants.first()?;
         let initial_bb = if let Ok(resolved) = variant.structure.resolve_bb(None) {
             let with_base = resolved.bb.max(&BoundingBox::from_settings(
                 &settings.main_direction,
@@ -216,21 +216,15 @@ impl CharEditor {
                 .collect();
 
             let details_component = match self.sel_component {
-                Some(SelComponent::Component(idx)) => {
-                    if let Some(comp) = self
-                        .character
-                        .variants
-                        .get_mut(self.sel_variant)
-                        .unwrap()
-                        .structure
-                        .components
-                        .get_mut(idx)
-                    {
-                        Some(details_panel::DetailsComponent::Component(comp))
-                    } else {
-                        None
-                    }
-                }
+                Some(SelComponent::Component(idx)) => self
+                    .character
+                    .variants
+                    .get_mut(self.sel_variant)
+                    .unwrap()
+                    .structure
+                    .components
+                    .get_mut(idx)
+                    .map(details_panel::DetailsComponent::Component),
                 Some(SelComponent::Next(idx)) => {
                     if let Some(next) = self
                         .character
@@ -273,7 +267,7 @@ impl CharEditor {
                     .unwrap()
                     .structure,
                 &mut self.sel_component,
-                &settings,
+                settings,
                 focused,
                 &mut self.modified,
             );
@@ -333,10 +327,8 @@ impl CharEditor {
                         self.try_close = false;
                         self.try_save = false;
                     }
-                    if self.try_close {
-                        if modal.caution_button(ui, "Discard").clicked() {
-                            open = false;
-                        }
+                    if self.try_close && modal.caution_button(ui, "Discard").clicked() {
+                        open = false;
                     }
                 });
             });
@@ -374,7 +366,7 @@ impl CharEditor {
     }
 
     /// Sets the `to_top` flag
-    pub fn to_top(&mut self, ctx: &egui::Context) {
+    pub fn move_to_top(&mut self, ctx: &egui::Context) {
         let gui_id = egui::Id::new(format!("editor_window_{}", self.id));
         ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, gui_id));
     }

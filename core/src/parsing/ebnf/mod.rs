@@ -61,7 +61,7 @@ impl TryFrom<&str> for EbnfSpecification {
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let parsed = match parse::ebnf_spec(value) {
             Ok((remaining, parsed)) => {
-                if remaining.len() > 0 {
+                if !remaining.is_empty() {
                     return Err(EbnfParserError::RuleParse(
                         remaining
                             .split_whitespace()
@@ -92,7 +92,7 @@ impl TryFrom<&str> for EbnfSpecification {
         parsed.into_iter().for_each(|statement| match statement {
             EbnfStatement::CharacterClass { name, characters } => {
                 let mut chars = characters;
-                chars.sort_by(|a, b| b.len().cmp(&a.len()));
+                chars.sort_by_key(|a| std::cmp::Reverse(a.len()));
                 classes.insert(name, chars);
             }
             EbnfStatement::Rule {
@@ -191,10 +191,7 @@ impl EbnfParseResult {
                 let final_data = if has_mapping {
                     flattened
                         .into_iter()
-                        .filter(|res| match res {
-                            Self::Mapping(_, _) => true,
-                            _ => false,
-                        })
+                        .filter(|res| matches!(res, Self::Mapping(_, _)))
                         .collect()
                 } else {
                     flattened
@@ -221,16 +218,13 @@ impl EbnfParseResult {
             Self::List(v) => {
                 let mut mappings: HashMap<String, Vec<ParsedCharacter>> = HashMap::new();
                 for res in v {
-                    match res {
-                        Self::Mapping(slot_res, name) => {
-                            let mut contents = slot_res.resolve_slot();
-                            if let Some(existing) = mappings.get_mut(&name) {
-                                existing.append(&mut contents)
-                            } else {
-                                mappings.insert(name, contents);
-                            }
+                    if let Self::Mapping(slot_res, name) = res {
+                        let mut contents = slot_res.resolve_slot();
+                        if let Some(existing) = mappings.get_mut(&name) {
+                            existing.append(&mut contents)
+                        } else {
+                            mappings.insert(name, contents);
                         }
-                        _ => {}
                     }
                 }
                 let slots = mappings
@@ -372,7 +366,7 @@ impl EbnfElement {
                 }
                 RepeatType::Between(min, max) => nom::combinator::map(
                     nom::multi::many_m_n(*min, *max, |inp| inner.parse(inp, spec)),
-                    |a| EbnfParseResult::List(a),
+                    EbnfParseResult::List,
                 )(input),
             },
             Self::Group(inner) => inner.parse(input, spec),

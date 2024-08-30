@@ -22,11 +22,9 @@ fn comp_slot(input: &str) -> IResult<&str, ParsedCharacterSlot> {
                 separated_list1(pair(tag(","), space0), char),
                 tag("]"),
             ),
-            |r| ParsedCharacterSlot::Container {
-                contents: Vec::from(r),
-            },
+            |r| ParsedCharacterSlot::Container { contents: r },
         ),
-        map(char, |r| ParsedCharacterSlot::Single(r)),
+        map(char, ParsedCharacterSlot::Single),
     ))(input)
 }
 
@@ -59,7 +57,7 @@ pub fn compound_char(input: &str) -> IResult<&str, ParsedCharacter> {
         ),
         |(n, c)| ParsedCharacter {
             name: n,
-            content: HashMap::from_iter(c.into_iter()),
+            content: HashMap::from_iter(c),
         },
     )(input)
 }

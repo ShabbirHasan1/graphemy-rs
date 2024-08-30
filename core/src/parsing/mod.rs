@@ -111,7 +111,7 @@ impl ParserRuleInst {
 }
 
 /// The character parser definition is a list of parser rules
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CharParser {
     pub rules: Vec<(String, ParserRule)>,
 }
@@ -121,14 +121,7 @@ impl CharParser {
     /// Should only be used if interaction with the parsed result is required, otherwise use [crate::Engine].
     pub fn parse(&self, input: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let instance = ParserInst::try_from(self)?;
-        let mut input_int = input.to_string().clone();
-        instance.parse(&mut input_int, "")
-    }
-}
-
-impl Default for CharParser {
-    fn default() -> Self {
-        CharParser { rules: Vec::new() }
+        instance.parse(input, "")
     }
 }
 
@@ -157,7 +150,7 @@ impl ParserInst {
     pub fn parse(&self, input: &str, parent: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let mut res = Vec::new();
         let mut input_int = input;
-        while input_int.len() > 0 {
+        while !input_int.is_empty() {
             let (ch, num_parsed) = self
                 .parse_one(input_int, parent)
                 .ok_or(ParseError::Input(input_int.to_string()))?;

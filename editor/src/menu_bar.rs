@@ -22,7 +22,7 @@ pub fn show(
         ui.horizontal(|ui| {
             ui.menu_button("File", |ui| {
                 if ui.small_button("New").clicked() {
-                    save_load.new(modified);
+                    save_load.create(modified);
                     ui.close_menu();
                 }
                 if ui.small_button("Open").clicked() {
@@ -45,10 +45,10 @@ pub fn show(
                         ui.close_menu();
                     }
                 });
-                if ui.small_button("Exit").clicked() {
-                    if save_load.try_close(modified, cur_filename, true) {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                    }
+                if ui.small_button("Exit").clicked()
+                    && save_load.try_close(modified, cur_filename, true)
+                {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
 

@@ -79,11 +79,11 @@ impl PathDraw {
                 if response.drag_started_by(egui::PointerButton::Primary)
                     || response.drag_started_by(egui::PointerButton::Secondary)
                 {
-                    self.path.get_mut(path_len - 1).map(|seg| {
+                    if let Some(seg) = self.path.get_mut(path_len - 1) {
                         if let PathSegment::Line(_) = seg {
                             seg.to_bezier(prev_pos)
                         }
-                    });
+                    };
                     self.state = PathDrawState::ExtendBezier(pos)
                 } else if !response.is_pointer_button_down_on() {
                     if response.clicked_by(egui::PointerButton::Secondary) {
@@ -124,10 +124,7 @@ impl PathDraw {
 
     /// Returns `true` if the state of the operation is [PathDrawState::Done]
     pub fn is_done(&self) -> bool {
-        match self.state {
-            PathDrawState::Done => true,
-            _ => false,
-        }
+        matches!(self.state, PathDrawState::Done)
     }
 
     /// Moves all the segments of the path being drawn out to be instantiated into a new path component

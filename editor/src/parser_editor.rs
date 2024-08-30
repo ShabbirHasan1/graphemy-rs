@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use graphemy::parsing::{self, ParseRuleType};
 
 /// The parser editor window state
@@ -70,8 +72,7 @@ impl ParserEditor {
             self.action = Some(ParserEditAction::Select(idx))
         } else {
             if let Some((name, rule)) = parser.rules.get(idx) {
-                self.display_rule =
-                    Some((name.to_string(), rule.spec.clone(), rule.rule_type.clone()));
+                self.display_rule = Some((name.to_string(), rule.spec.clone(), rule.rule_type));
                 self.sel_rule = Some(idx);
             } else {
                 self.display_rule = None;
@@ -275,28 +276,33 @@ impl ParserEditor {
             });
         if let Some(del_idx) = schedule_delete {
             if let Some(sel_idx) = self.sel_rule {
-                if sel_idx == del_idx {
-                    self.sel_rule = None;
-                    self.display_rule = None;
-                    self.modified = false;
-                } else if sel_idx > del_idx {
-                    self.sel_rule = Some(sel_idx - 1);
-                }
+                match sel_idx.cmp(&del_idx) {
+                    Ordering::Equal => {
+                        self.sel_rule = None;
+                        self.display_rule = None;
+                        self.modified = false;
+                    }
+                    Ordering::Greater => {
+                        self.sel_rule = Some(sel_idx - 1);
+                    }
+                    _ => {}
+                };
                 parser.rules.remove(del_idx);
             }
         }
 
         let gui_id = egui::Id::new("Parsing");
         let focused = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, gui_id));
-        if focused && self.modified {
-            if ctx.input_mut(|i| {
+        if focused
+            && self.modified
+            && ctx.input_mut(|i| {
                 i.consume_shortcut(&egui::KeyboardShortcut::new(
                     egui::Modifiers::COMMAND,
                     egui::Key::S,
                 ))
-            }) {
-                self.save(parser, project_modified);
-            }
+            })
+        {
+            self.save(parser, project_modified);
         }
 
         let modal = egui_modal::Modal::new(ctx, "parser_edit_confirm");

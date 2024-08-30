@@ -89,7 +89,7 @@ impl Selection {
 
     /// Checks if `pos` is in the selection
     pub fn contains(&mut self, pos: &SelectPos) -> bool {
-        self.points.contains(&pos)
+        self.points.contains(pos)
     }
 
     /// Discards all points in the selection except the one nearest to `target_pos`
@@ -196,14 +196,14 @@ impl Selection {
         bezier_move: &BezierMoveMode,
     ) {
         for pos in &self.points {
-            preview.move_pos(&pos, amount, bezier_move)
+            preview.move_pos(pos, amount, bezier_move)
         }
     }
 
     /// Moves all points in the selection to the given position in the character coordinate space.
     pub fn move_to(&mut self, preview: &mut CharPreview, new_pos: Vec2) {
         for pos in &self.points {
-            preview.move_pos_to(&pos, new_pos)
+            preview.move_pos_to(pos, new_pos)
         }
     }
 

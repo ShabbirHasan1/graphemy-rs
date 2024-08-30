@@ -141,7 +141,7 @@ impl From<RhaiParsedCharacter> for ParsedCharacter {
                         slot_name,
                         content
                             .into_iter()
-                            .map(|c| ParsedCharacter::from(c))
+                            .map(ParsedCharacter::from)
                             .collect::<Vec<_>>()
                             .into(),
                     )

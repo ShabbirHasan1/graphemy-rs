@@ -138,19 +138,21 @@ impl Typesetter {
                 });
                 if self.needs_redraw {
                     self.needs_redraw = false;
-                    match parser.parse(&mut self.text) {
+                    match parser.parse(&self.text) {
                         Ok(pchars) => {
                             self.err_str = None;
-                            let mut context = CharContext::default();
-                            context.container_size = pchars.len() as u32;
+                            let context = CharContext {
+                                container_size: pchars.len() as u32,
+                                ..CharContext::default()
+                            };
                             let (chars, errs) = layout::typeset::typeset(
                                 &pchars,
                                 library,
-                                &Default::default(),
-                                &settings,
+                                &context,
+                                settings,
                                 self.line_size,
                             );
-                            if errs.len() > 0 {
+                            if !errs.is_empty() {
                                 let err_strs =
                                     errs.iter().map(|e| format!("{e}")).collect::<Vec<_>>();
                                 self.err_str = Some(format!(
@@ -199,21 +201,18 @@ impl Typesetter {
                 if let Some(texture) = self.texture_handle.as_ref() {
                     ui.add(
                         egui::Image::new(egui::ImageSource::Texture(
-                            egui::load::SizedTexture::from_handle(&texture),
+                            egui::load::SizedTexture::from_handle(texture),
                         ))
                         .fit_to_fraction((0.95, 0.95).into()),
                     )
-                    .on_hover_text(
-                        self.err_str
-                            .as_ref()
-                            .map(|s| s.clone())
-                            .unwrap_or("".to_string()),
-                    );
+                    .on_hover_text(self.err_str.as_ref().cloned().unwrap_or("".to_string()));
                 } else if let Some(s) = self.err_str.as_ref() {
                     ui.label(s);
                 }
                 ui.allocate_space(ui.available_size());
-                self.exporter.as_mut().map(|e| e.show(ctx));
+                if let Some(e) = self.exporter.as_mut() {
+                    e.show(ctx)
+                };
             });
     }
 }

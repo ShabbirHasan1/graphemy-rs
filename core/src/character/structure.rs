@@ -94,7 +94,7 @@ impl CharStructure {
             components_local.retain(|comp| {
                 match comp.get_bb(
                     &resolver_state,
-                    realization.as_mut().map(|r| r.get_mut(&comp.tag)).flatten(),
+                    realization.as_mut().and_then(|r| r.get_mut(&comp.tag)),
                 ) {
                     Ok(bb) => {
                         resolver_state.components.insert(comp.tag.clone(), bb);
@@ -121,7 +121,7 @@ impl CharStructure {
             components_local.retain(|comp| {
                 match comp.get_bb(
                     &resolver_state,
-                    realization.as_mut().map(|r| r.get_mut(&comp.tag)).flatten(),
+                    realization.as_mut().and_then(|r| r.get_mut(&comp.tag)),
                 ) {
                     Ok(bb) => {
                         resolver_state.components.insert(comp.tag.clone(), bb);
@@ -132,7 +132,7 @@ impl CharStructure {
             })
         }
 
-        if components_local.len() == 0 {
+        if components_local.is_empty() {
             Ok(resolver_state.into())
         } else {
             Err(components_local
@@ -142,7 +142,7 @@ impl CharStructure {
                         comp.tag.clone(),
                         comp.get_bb(
                             &resolver_state,
-                            realization.as_mut().map(|r| r.get_mut(&comp.tag)).flatten(),
+                            realization.as_mut().and_then(|r| r.get_mut(&comp.tag)),
                         )
                         .err()
                         .unwrap_or(PosResolveError::InvalidSpec("unknown error".to_string())),
@@ -174,21 +174,12 @@ impl CharStructure {
 
 /// Used to store the state of the resolution process. Essentially a [ResolvedChar] which may not have a bounding box and may have
 /// missing components.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct PartiallyResolvedChar {
     /// The character bounding box, if it has been calculated
     pub bb: Option<BoundingBox>,
     /// Bounding boxes of the components which have already been resolved
     pub components: HashMap<String, (Affine2, BoundingBox)>,
-}
-
-impl Default for PartiallyResolvedChar {
-    fn default() -> Self {
-        Self {
-            bb: None,
-            components: HashMap::new(),
-        }
-    }
 }
 
 impl From<ResolvedChar> for PartiallyResolvedChar {
@@ -241,15 +232,11 @@ impl CharVariant {
 
     /// Checks if the variant can be used in the given context
     pub fn check(&self, context: &CharContext) -> bool {
-        match self
-            .conditions
+        self.conditions
             .iter()
             .map(|cond| cond.check(context))
             .reduce(|a, b| a & b)
-        {
-            Some(b) => b,
-            None => true,
-        }
+            .unwrap_or(true)
     }
 }
 
@@ -290,8 +277,7 @@ impl CharDefinition {
     pub fn get_structure(&self, context: &CharContext) -> Option<CharStructure> {
         self.variants
             .iter()
-            .filter(|var| var.check(context))
-            .next()
+            .find(|var| var.check(context))
             .map(|var| var.structure.clone())
     }
 }

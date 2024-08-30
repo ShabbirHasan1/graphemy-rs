@@ -53,7 +53,7 @@ impl TryFrom<SaveFile> for Engine {
     fn try_from(value: SaveFile) -> Result<Self, Self::Error> {
         Ok(Self {
             library: value.characters,
-            parser: ParserInst::try_from(&value.parser).map_err(|e| EngineError::Compile(e))?,
+            parser: ParserInst::try_from(&value.parser).map_err(EngineError::Compile)?,
             settings: value.settings,
         })
     }

@@ -10,11 +10,13 @@ mod side_bar;
 mod typeset_editor;
 mod util;
 
+use main_window::MainWindow;
+
 fn main() {
     eframe::run_native(
         "graphemy",
         eframe::NativeOptions::default(),
-        Box::new(|_cc| Box::new(main_window::MainWindow::default())),
+        Box::new(|_cc| Box::<MainWindow>::default()),
     )
     .expect("egui exploded");
 }

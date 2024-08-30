@@ -14,10 +14,7 @@ enum HelpPage {
 
 impl HelpPage {
     fn is_parsing(&self) -> bool {
-        match self {
-            Self::Parsing(_) => true,
-            _ => false,
-        }
+        matches!(self, Self::Parsing(_))
     }
 }
 

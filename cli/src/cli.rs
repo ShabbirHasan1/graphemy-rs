@@ -130,7 +130,7 @@ impl TypesetArgs {
             );
             encoder.set_color(png::ColorType::Rgba);
             let mut writer = encoder.write_header().unwrap();
-            writer.write_image_data(&pixmap.data()).unwrap();
+            writer.write_image_data(pixmap.data()).unwrap();
             println!(
                 "png generated in {:.2?}, total {:.2?}",
                 gen_start_time.elapsed(),

@@ -100,7 +100,7 @@ fn ebnf_element(input: &str) -> IResult<&str, EbnfElement> {
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
-        map(placeholder, |p| EbnfElement::Placeholder(p)),
+        map(placeholder, EbnfElement::Placeholder),
     ))(input)
 }
 
@@ -117,7 +117,7 @@ fn ebnf_element_low_precedence(input: &str) -> IResult<&str, EbnfElement> {
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
-        map(placeholder, |p| EbnfElement::Placeholder(p)),
+        map(placeholder, EbnfElement::Placeholder),
     ))(input)
 }
 
@@ -133,7 +133,7 @@ fn ebnf_element_mid_precedence(input: &str) -> IResult<&str, EbnfElement> {
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
-        map(placeholder, |p| EbnfElement::Placeholder(p)),
+        map(placeholder, EbnfElement::Placeholder),
     ))(input)
 }
 
@@ -146,7 +146,7 @@ fn ebnf_element_high_precedence(input: &str) -> IResult<&str, EbnfElement> {
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
-        map(placeholder, |p| EbnfElement::Placeholder(p)),
+        map(placeholder, EbnfElement::Placeholder),
     ))(input)
 }
 

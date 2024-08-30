@@ -88,10 +88,7 @@ pub enum CharPositionAnchor {
 impl CharPositionAnchor {
     /// Returns `true` if the anchor is an `Origin` anchor
     pub fn is_origin(&self) -> bool {
-        match self {
-            Self::Origin => true,
-            _ => false,
-        }
+        matches!(self, Self::Origin)
     }
 }
 

@@ -49,7 +49,7 @@ fn prefix_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
             identifier,
             pair(space0, tag(";")),
         ),
-        |name| NumberParserSpecElement::Prefix(name),
+        NumberParserSpecElement::Prefix,
     )(input)
 }
 

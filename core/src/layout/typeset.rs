@@ -86,10 +86,10 @@ impl Typesetter {
         settings: &FileSettings,
     ) {
         if !["__blank", "__newline"].contains(&pch.name.as_str()) {
-            let char_tf = self.word_tf.clone();
-            match typeset_one(pch, library, &context, settings) {
+            let char_tf = self.word_tf;
+            match typeset_one(pch, library, context, settings) {
                 Ok((ch, next)) => {
-                    self.word_tf = self.word_tf * Affine2::from_translation(next);
+                    self.word_tf *= Affine2::from_translation(next);
                     context.incr_pos();
                     self.word_buf.push((pch.clone(), ch, char_tf))
                 }
@@ -111,10 +111,10 @@ impl Typesetter {
                     .word_buf
                     .iter_mut()
                     .filter_map(|(pch, _, _)| {
-                        let char_tf = self.word_tf.clone();
-                        match typeset_one(&pch, library, &context, settings) {
+                        let char_tf = self.word_tf;
+                        match typeset_one(pch, library, context, settings) {
                             Ok((ch, next)) => {
-                                self.word_tf = self.word_tf * Affine2::from_translation(next);
+                                self.word_tf *= Affine2::from_translation(next);
                                 context.incr_pos();
                                 Some((pch.clone(), ch, char_tf))
                             }
@@ -200,9 +200,9 @@ fn typeset_one(
     context: &CharContext,
     settings: &FileSettings,
 ) -> Result<(Character, Vec2), LayoutError> {
-    let mut ch = Character::realize_from(&pch, library, &context, settings)?
+    let mut ch = Character::realize_from(pch, library, context, settings)?
         .ok_or(LayoutError::NoCharVariant)?;
     ch.get_bb().map_err(|e| e.first().unwrap().clone())?;
-    let next = ch.next(&context).ok_or_else(|| LayoutError::NoCharNext)?;
+    let next = ch.next(context).ok_or(LayoutError::NoCharNext)?;
     Ok((ch, next))
 }

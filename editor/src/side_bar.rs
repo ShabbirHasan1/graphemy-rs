@@ -8,13 +8,9 @@ pub enum OpenCharCmd {
     Copy(String),
     Delete(String),
 }
-pub struct SideBar {}
 
-impl Default for SideBar {
-    fn default() -> Self {
-        SideBar {}
-    }
-}
+#[derive(Debug, Default)]
+pub struct SideBar {}
 
 impl SideBar {
     /// Renders the character selection side bar, returning a command if applicable

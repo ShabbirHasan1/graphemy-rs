@@ -43,8 +43,7 @@ impl Character {
         let mut subchars: HashMap<String, SubCharacter> = HashMap::new();
         if let Some(structure) = char_lib
             .get(&spec.name)
-            .map(|d| d.get_structure(context))
-            .flatten()
+            .and_then(|d| d.get_structure(context))
         {
             structure
                 .components
