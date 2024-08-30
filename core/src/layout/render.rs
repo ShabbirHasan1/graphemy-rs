@@ -15,6 +15,7 @@ pub struct RenderSettings {
     pub size: OutputSize,
     pub margin: f32,
     pub comment: Option<String>,
+    pub css_mode: bool,
 }
 
 impl RenderSettings {
@@ -45,13 +46,18 @@ pub fn svg(
     file_settings: &FileSettings,
 ) -> Result<Document, Vec<BoundingBoxResolveError>> {
     let mut root = Document::new();
+    if settings.css_mode {
+        root = root.add(svg::node::element::Style::new(
+            "svg { --gmy-text-color: var(--graphemy-color-override, rgb(255, 255, 255)) }",
+        ));
+    }
 
     let mut bbox = BoundingBox::default();
 
     for (mut char, tf) in input {
         let bb = char.get_bb()?;
         bbox = bbox.max(&bb.transform(&tf));
-        match char.draw(&tf, file_settings) {
+        match char.draw(&tf, file_settings, settings.css_mode) {
             Ok(char_node) => {
                 root = root.add(char_node);
             }

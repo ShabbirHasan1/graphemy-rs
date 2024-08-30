@@ -132,6 +132,7 @@ impl Character {
         &self,
         at: &Affine2,
         settings: &FileSettings,
+        css_mode: bool,
     ) -> Result<svg::node::element::Group, PosResolveError> {
         let mut node = svg::node::element::Group::new();
 
@@ -183,10 +184,15 @@ impl Character {
                     }
 
                     let mut final_path = svg::node::element::Path::new();
-                    let fgcolor = format!(
-                        "rgb({},{},{})",
-                        settings.fgcolor.0, settings.fgcolor.1, settings.fgcolor.2
-                    );
+                    // let fgcolor = "currentColor".to_string();
+                    let fgcolor = if css_mode {
+                        "var(--gmy-text-color)".to_string()
+                    } else {
+                        format!(
+                            "rgb({},{},{})",
+                            settings.fgcolor.0, settings.fgcolor.1, settings.fgcolor.2
+                        )
+                    };
 
                     if let Some(stroke_name) = stroke {
                         if let Some(stroke_setting) = settings.stroke_settings.get(stroke_name) {
@@ -206,7 +212,7 @@ impl Character {
                     if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {
                         chs.iter()
                             .map(|(ch, tf)| {
-                                let new_child = ch.draw(&(comp_tf * *tf), settings)?;
+                                let new_child = ch.draw(&(comp_tf * *tf), settings, css_mode)?;
                                 node.append(new_child);
                                 Ok(())
                             })
@@ -217,7 +223,7 @@ impl Character {
                 }
                 CharComponent::Reference => {
                     if let Some(SubCharacter::Single(ch)) = self.sub.get(&comp.tag) {
-                        node.append(ch.draw(&comp_tf, settings)?)
+                        node.append(ch.draw(&comp_tf, settings, css_mode)?)
                     }
                 }
             }

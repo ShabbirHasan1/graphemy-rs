@@ -165,6 +165,7 @@ impl Typesetter {
                                 ),
                                 margin: 5.0,
                                 comment: Some(self.svg_comment.clone()),
+                                css_mode: false,
                             };
                             match layout::render::svg(chars, render_settings, settings) {
                                 Ok(tree) => {

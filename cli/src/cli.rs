@@ -108,6 +108,7 @@ impl TypesetArgs {
             size: out_size,
             margin: self.margin,
             comment: self.comment,
+            css_mode: !self.png,
         };
 
         if self.png {
