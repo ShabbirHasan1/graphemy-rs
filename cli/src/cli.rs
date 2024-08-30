@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
+use graphemy::layout::render::{OutputSize, RenderSettings};
 
 /// graphemy command line interface
 #[derive(Parser)]
@@ -41,9 +42,35 @@ pub struct TypesetArgs {
     /// specifies the line size used by the typesetter
     #[arg(long, default_value_t = 100.0)]
     line: f32,
-    /// specifies the size of the output image
-    #[arg(long, default_value_t = 1000)]
+    /// specifies the size of the larger dimension of the output image; --size 1000 is used as fallback if no other size specification is present
+    #[arg(
+        long,
+        default_value_t = 1000,
+        conflicts_with = "scale",
+        conflicts_with = "width",
+        conflicts_with = "height"
+    )]
     size: u32,
+    /// specifies the width of a rectangle which the output image must fit into
+    #[arg(long, conflicts_with = "size", conflicts_with = "scale")]
+    width: Option<u32>,
+    /// specifies the height of a rectangle which the output image must fit into
+    #[arg(long, conflicts_with = "size", conflicts_with = "scale")]
+    height: Option<u32>,
+    /// specifies the factor to scale the output image by from the coordinates used in the character definitions
+    #[arg(
+        long,
+        conflicts_with = "size",
+        conflicts_with = "width",
+        conflicts_with = "height"
+    )]
+    scale: Option<f32>,
+    /// specifies the margin around the characters added by the typesetter
+    #[arg(long, default_value_t = 5.0)]
+    margin: f32,
+    /// specifies the comment to insert into the SVG output; if not specified, the input is used
+    #[arg(long)]
+    comment: Option<String>,
     /// outputs a PNG image instead of SVG
     #[arg(long)]
     png: bool,
@@ -53,7 +80,7 @@ pub struct TypesetArgs {
 }
 
 impl TypesetArgs {
-    pub fn run(&self) {
+    pub fn run(self) {
         let start_time = std::time::Instant::now();
         // load language file
         let engine =
@@ -70,6 +97,19 @@ impl TypesetArgs {
         };
         let gen_start_time = std::time::Instant::now();
 
+        let out_size = match (self.size, self.width, self.height, self.scale) {
+            (_, Some(w), Some(h), _) => OutputSize::MaxRect(w as f32, h as f32),
+            (_, Some(w), _, _) => OutputSize::MaxWidth(w as f32),
+            (_, _, Some(h), _) => OutputSize::MaxHeight(h as f32),
+            (_, _, _, Some(scale)) => OutputSize::Scale(scale),
+            (size, _, _, _) => OutputSize::MaxDimension(size as f32),
+        };
+        let render_settings = RenderSettings {
+            size: out_size,
+            margin: self.margin,
+            comment: self.comment,
+        };
+
         if self.png {
             let out_filename = match &self.out {
                 None => PathBuf::from("out.png"),
@@ -77,7 +117,7 @@ impl TypesetArgs {
             };
 
             let pixmap = engine
-                .render_pixels(&input, self.size as f32, self.line, None)
+                .render_pixels(&input, self.line, render_settings)
                 .expect("could not typeset the given input string");
 
             // write to png
@@ -97,7 +137,7 @@ impl TypesetArgs {
             );
         } else {
             let rendered = engine
-                .render(&input, self.size as f32, self.line, None)
+                .render(&input, self.line, render_settings)
                 .expect("could not typeset the given input string");
 
             // output as svg

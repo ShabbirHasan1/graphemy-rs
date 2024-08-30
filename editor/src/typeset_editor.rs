@@ -1,6 +1,7 @@
 use graphemy::{
     character::{self, CharContext},
-    layout, parsing, settings,
+    layout::{self, render::RenderSettings},
+    parsing, settings,
 };
 
 use svg::node::element::SVG;
@@ -157,12 +158,15 @@ impl Typesetter {
                                     err_strs.join("\n")
                                 ));
                             };
-                            match layout::render::svg(
-                                chars,
-                                ui.available_width().max(ui.available_height()) * 2.0,
-                                &self.svg_comment,
-                                settings,
-                            ) {
+                            let render_settings = RenderSettings {
+                                size: layout::render::OutputSize::MaxRect(
+                                    ui.available_width(),
+                                    ui.available_width(),
+                                ),
+                                margin: 5.0,
+                                comment: Some(self.svg_comment.clone()),
+                            };
+                            match layout::render::svg(chars, render_settings, settings) {
                                 Ok(tree) => {
                                     let pixmap = layout::render::pixels(&tree);
                                     let image = egui::ColorImage::from_rgba_unmultiplied(

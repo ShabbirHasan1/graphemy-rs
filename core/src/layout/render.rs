@@ -11,12 +11,38 @@ use resvg::{
 };
 use svg::Document;
 
-/// Generates SVG data from a typeset character data produced by [super::typeset::typeset].
+pub struct RenderSettings {
+    pub size: OutputSize,
+    pub margin: f32,
+    pub comment: Option<String>,
+}
+
+impl RenderSettings {
+    pub fn fallback_comment(self, comment: String) -> Self {
+        if self.comment.is_some() {
+            self
+        } else {
+            Self {
+                comment: Some(comment),
+                ..self
+            }
+        }
+    }
+}
+
+pub enum OutputSize {
+    MaxDimension(f32),
+    MaxRect(f32, f32),
+    MaxWidth(f32),
+    MaxHeight(f32),
+    Scale(f32),
+}
+
+/// Generates SVG data from typeset character data produced by [super::typeset::typeset].
 pub fn svg(
     input: Vec<(Character, Affine2)>,
-    size: f32,
-    comment: &str,
-    settings: &FileSettings,
+    settings: RenderSettings,
+    file_settings: &FileSettings,
 ) -> Result<Document, Vec<BoundingBoxResolveError>> {
     let mut root = Document::new();
 
@@ -25,7 +51,7 @@ pub fn svg(
     for (mut char, tf) in input {
         let bb = char.get_bb()?;
         bbox = bbox.max(&bb.transform(&tf));
-        match char.draw(&tf, settings) {
+        match char.draw(&tf, file_settings) {
             Ok(char_node) => {
                 root = root.add(char_node);
             }
@@ -37,9 +63,17 @@ pub fn svg(
 
     let bb_with_margin = bbox.expand(5.0);
     let bb_size = bb_with_margin.size();
-    let scale = (size / bb_size.0).min(size / bb_size.1);
+    let scale = match settings.size {
+        OutputSize::MaxDimension(size) => (size / bb_size.0).min(size / bb_size.1),
+        OutputSize::MaxRect(w, h) => (w / bb_size.0).min(h / bb_size.1),
+        OutputSize::MaxWidth(w) => w / bb_size.0,
+        OutputSize::MaxHeight(h) => h / bb_size.1,
+        OutputSize::Scale(scale) => scale,
+    };
     let width = bb_with_margin.size().0 * scale;
     let height = bb_with_margin.size().1 * scale;
+
+    let comment = settings.comment.unwrap_or("".to_string());
 
     root = root
         .add(svg::node::Comment::new("rendered by graphemy"))

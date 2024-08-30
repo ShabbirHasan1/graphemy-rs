@@ -2,7 +2,11 @@ use thiserror::Error;
 
 use crate::{
     character::{BoundingBoxResolveError, CharContext, CharLibrary},
-    layout::{render, typeset::typeset, LayoutError},
+    layout::{
+        render::{self, RenderSettings},
+        typeset::typeset,
+        LayoutError,
+    },
     parsing::{ParseError, ParserInst},
     save::LoadError,
     settings::FileSettings,
@@ -60,9 +64,8 @@ impl Engine {
     pub fn render(
         &self,
         input: &str,
-        size: f32,
         line_size: f32,
-        comment: Option<&str>,
+        settings: RenderSettings,
     ) -> Result<svg::Document, EngineError> {
         let parsed = self.parser.parse(input, "")?;
         let (typeset, typeset_err) = typeset(
@@ -75,9 +78,12 @@ impl Engine {
         if let Some(e) = typeset_err.into_iter().next() {
             Err(e)?;
         }
-        let comment_int = if let Some(cmt) = comment { cmt } else { input };
-        Ok(render::svg(typeset, size, comment_int, &self.settings)
-            .map_err(|e| e.first().unwrap().clone())?)
+        Ok(render::svg(
+            typeset,
+            settings.fallback_comment(input.to_string()),
+            &self.settings,
+        )
+        .map_err(|e| e.first().unwrap().clone())?)
     }
 
     /// Renders the specified input text to a raster image
@@ -85,11 +91,10 @@ impl Engine {
     pub fn render_pixels(
         &self,
         input: &str,
-        size: f32,
         line_size: f32,
-        comment: Option<&str>,
+        settings: RenderSettings,
     ) -> Result<Pixmap, EngineError> {
-        let render_svg = self.render(input, size, line_size, comment)?;
+        let render_svg = self.render(input, line_size, settings)?;
         Ok(render::pixels(&render_svg))
     }
 }
