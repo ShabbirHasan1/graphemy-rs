@@ -4,6 +4,7 @@ use std::io::BufReader;
 use std::io::Read;
 use std::io::Write;
 use std::path;
+use std::str::FromStr;
 use thiserror::Error;
 
 use crate::character;
@@ -44,6 +45,10 @@ impl SaveFile {
 
         let mut reader = BufReader::new(f);
 
+        Self::load_reader(&mut reader)
+    }
+
+    fn load_reader<R: Read>(reader: &mut R) -> Result<Self, LoadError> {
         let mut buf = [0_u8; 17];
         reader.read_exact(&mut buf)?;
         if buf != "graphemy save v1\n".as_bytes() {
@@ -53,5 +58,13 @@ impl SaveFile {
         let res = ron::de::from_reader(reader)?;
 
         Ok(res)
+    }
+}
+
+impl FromStr for SaveFile {
+    type Err = LoadError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let mut reader = s.as_bytes();
+        Self::load_reader(&mut reader)
     }
 }
