@@ -8,6 +8,7 @@ edition = "2021"
 [dependencies]
 graphemy = { path = "../core", features = ["render"]}
 clap = { version = "4.5.7", features = ["derive"] }
+nom = "7.1.3"
 thiserror = "1.0.61"
 svg = "0.17.0"
 png = "0.17.13"

@@ -31,11 +31,16 @@ impl RenderSettings {
     }
 }
 
+#[derive(Debug, Clone)]
 pub enum OutputSize {
     MaxDimension(f32),
+    MinDimension(f32),
     MaxRect(f32, f32),
+    MinRect(f32, f32),
     MaxWidth(f32),
+    MinWidth(f32),
     MaxHeight(f32),
+    MinHeight(f32),
     Scale(f32),
 }
 
@@ -71,9 +76,11 @@ pub fn svg(
     let bb_size = bb_with_margin.size();
     let scale = match settings.size {
         OutputSize::MaxDimension(size) => (size / bb_size.0).min(size / bb_size.1),
+        OutputSize::MinDimension(size) => (size / bb_size.0).max(size / bb_size.1),
         OutputSize::MaxRect(w, h) => (w / bb_size.0).min(h / bb_size.1),
-        OutputSize::MaxWidth(w) => w / bb_size.0,
-        OutputSize::MaxHeight(h) => h / bb_size.1,
+        OutputSize::MinRect(w, h) => (w / bb_size.0).max(h / bb_size.1),
+        OutputSize::MaxWidth(w) | OutputSize::MinWidth(w) => w / bb_size.0,
+        OutputSize::MaxHeight(h) | OutputSize::MinHeight(h) => h / bb_size.1,
         OutputSize::Scale(scale) => scale,
     };
     let width = bb_with_margin.size().0 * scale;

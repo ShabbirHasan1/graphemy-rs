@@ -161,7 +161,7 @@ impl Typesetter {
                                 ));
                             };
                             let render_settings = RenderSettings {
-                                size: layout::render::OutputSize::MaxRect(
+                                size: layout::size_spec::OutputSize::MaxRect(
                                     ui.available_width(),
                                     ui.available_width(),
                                 ),

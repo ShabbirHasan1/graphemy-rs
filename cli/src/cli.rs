@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use graphemy::layout::render::{OutputSize, RenderSettings};
+use graphemy::layout::render::RenderSettings;
+
+use crate::size_spec::SizeSpec;
 
 /// graphemy command line interface
 #[derive(Parser)]
@@ -42,29 +44,21 @@ pub struct TypesetArgs {
     /// specifies the line size used by the typesetter
     #[arg(long, default_value_t = 100.0)]
     line: f32,
-    /// specifies the size of the larger dimension of the output image; --size 1000 is used as fallback if no other size specification is present
-    #[arg(
-        long,
-        default_value_t = 1000,
-        conflicts_with = "scale",
-        conflicts_with = "width",
-        conflicts_with = "height"
-    )]
-    size: u32,
-    /// specifies the width of a rectangle which the output image must fit into
-    #[arg(long, conflicts_with = "size", conflicts_with = "scale")]
-    width: Option<u32>,
-    /// specifies the height of a rectangle which the output image must fit into
-    #[arg(long, conflicts_with = "size", conflicts_with = "scale")]
-    height: Option<u32>,
-    /// specifies the factor to scale the output image by from the coordinates used in the character definitions
-    #[arg(
-        long,
-        conflicts_with = "size",
-        conflicts_with = "width",
-        conflicts_with = "height"
-    )]
-    scale: Option<f32>,
+    /// specifies the size of the output image, using one of the following formats:
+    ///
+    /// <value> | max=<value> | min=<value> :
+    ///     scales the output so that the maximum of the minimum dimension or vice versa has the specified value
+    ///
+    /// w=<value> | h=<value> :
+    ///     scales the output to have the specified width or height
+    ///
+    /// maxw=<width>,maxh=<height> | minw=<width>,minh=<height> :
+    ///     scales the output to fit within the specified rectangle or be the smallest scale larger than the specified rectangle
+    ///
+    /// s=<value> :
+    ///     scales the output by the specified amount from the coordinates used in the script file
+    #[arg(long, value_parser = clap::value_parser!(SizeSpec))]
+    size: Option<SizeSpec>,
     /// specifies the margin around the characters added by the typesetter
     #[arg(long, default_value_t = 5.0)]
     margin: f32,
@@ -97,15 +91,10 @@ impl TypesetArgs {
         };
         let gen_start_time = std::time::Instant::now();
 
-        let out_size = match (self.size, self.width, self.height, self.scale) {
-            (_, Some(w), Some(h), _) => OutputSize::MaxRect(w as f32, h as f32),
-            (_, Some(w), _, _) => OutputSize::MaxWidth(w as f32),
-            (_, _, Some(h), _) => OutputSize::MaxHeight(h as f32),
-            (_, _, _, Some(scale)) => OutputSize::Scale(scale),
-            (size, _, _, _) => OutputSize::MaxDimension(size as f32),
-        };
+        println!("{:?}", self.size);
+
         let render_settings = RenderSettings {
-            size: out_size,
+            size: self.size.unwrap_or_default().0,
             margin: self.margin,
             comment: self.comment,
             css_mode: !self.png,
