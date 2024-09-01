@@ -330,5 +330,12 @@ impl SettingsWindow {
                 }
             }
         });
+        ui.horizontal(|ui| {
+            ui.label("Default Line Size");
+            ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+            ui.add(egui::DragValue::new(
+                &mut local_state_int.line_wrap.default_size,
+            ));
+        });
     }
 }

@@ -4,10 +4,26 @@ use serde::{Deserialize, Serialize};
 use crate::settings::WritingDirection;
 
 /// Settings for the line breaking algorithm
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LineWrapSettings {
     pub trigger: LineWrapTrigger,
     pub skip: LineSkip,
+    #[serde(default = "default_default_size")]
+    pub default_size: f32,
+}
+
+fn default_default_size() -> f32 {
+    100.0
+}
+
+impl Default for LineWrapSettings {
+    fn default() -> Self {
+        Self {
+            trigger: Default::default(),
+            skip: Default::default(),
+            default_size: default_default_size(),
+        }
+    }
 }
 
 /// When to trigger a line break

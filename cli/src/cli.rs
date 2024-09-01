@@ -42,8 +42,8 @@ pub struct TypesetArgs {
     #[arg(short, long)]
     out: Option<PathBuf>,
     /// specifies the line size used by the typesetter
-    #[arg(long, default_value_t = 100.0)]
-    line: f32,
+    #[arg(long)]
+    line: Option<f32>,
     /// specifies the size of the output image, using one of the following formats:
     ///
     /// <value> | max=<value> | min=<value> :
@@ -107,7 +107,12 @@ impl TypesetArgs {
             };
 
             let pixmap = engine
-                .render_pixels(&input, self.line, render_settings)
+                .render_pixels(
+                    &input,
+                    self.line
+                        .unwrap_or(engine.settings().line_wrap.default_size),
+                    render_settings,
+                )
                 .expect("could not typeset the given input string");
 
             // write to png
@@ -127,7 +132,12 @@ impl TypesetArgs {
             );
         } else {
             let rendered = engine
-                .render(&input, self.line, render_settings)
+                .render(
+                    &input,
+                    self.line
+                        .unwrap_or(engine.settings().line_wrap.default_size),
+                    render_settings,
+                )
                 .expect("could not typeset the given input string");
 
             // output as svg

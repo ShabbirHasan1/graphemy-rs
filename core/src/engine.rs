@@ -60,6 +60,11 @@ impl TryFrom<SaveFile> for Engine {
 }
 
 impl Engine {
+    /// Accesses the file settings of the loaded savefile
+    pub fn settings(&self) -> &FileSettings {
+        &self.settings
+    }
+
     /// Renders the specified input text to SVG
     pub fn render(
         &self,

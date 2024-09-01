@@ -1,7 +1,8 @@
 use graphemy::{
     character::{self, CharContext},
     layout::{self, render::RenderSettings},
-    parsing, settings,
+    parsing,
+    settings::{self, FileSettings},
 };
 
 use svg::node::element::SVG;
@@ -11,7 +12,7 @@ use super::export::ExportModal;
 /// The typesetter window state
 pub struct Typesetter {
     /// Whether the window is currently open
-    pub open: bool,
+    open: bool,
     /// The text entered to typeset
     text: String,
     /// A handle to the texture which the text is rendered to
@@ -56,6 +57,11 @@ impl Typesetter {
         self.err_str = None;
     }
 
+    pub fn open(&mut self, settings: &FileSettings) {
+        self.open = true;
+        self.line_size = settings.line_wrap.default_size;
+    }
+
     /// Renders the typesetter window
     pub fn show(
         &mut self,
@@ -88,6 +94,10 @@ impl Typesetter {
                                     )
                                     .changed()
                                 {
+                                    self.needs_redraw = true;
+                                }
+                                if ui.button("↻").on_hover_text("Reset to Default").clicked() {
+                                    self.line_size = settings.line_wrap.default_size;
                                     self.needs_redraw = true;
                                 }
                             });

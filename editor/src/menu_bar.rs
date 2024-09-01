@@ -54,7 +54,7 @@ pub fn show(
 
             ui.add_enabled_ui(file_active, |ui| {
                 if ui.button("Typeset").clicked() {
-                    typesetter.open = true;
+                    typesetter.open(&cur_file.as_ref().unwrap().settings);
                     ctx.move_to_top(egui::LayerId::new(
                         egui::Order::Middle,
                         egui::Id::from("Typeset"),
