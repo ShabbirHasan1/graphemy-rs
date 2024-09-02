@@ -52,7 +52,7 @@ pub struct TypesetArgs {
     /// w=<value> | h=<value> :
     ///     scales the output to have the specified width or height
     ///
-    /// maxw=<width>,maxh=<height> | minw=<width>,minh=<height> :
+    /// maxw=<width>,h=<height> | minw=<width>,h=<height> :
     ///     scales the output to fit within the specified rectangle or be the smallest scale larger than the specified rectangle
     ///
     /// s=<value> :
@@ -91,10 +91,8 @@ impl TypesetArgs {
         };
         let gen_start_time = std::time::Instant::now();
 
-        println!("{:?}", self.size);
-
         let render_settings = RenderSettings {
-            size: self.size.unwrap_or_default().0,
+            size: self.size.unwrap_or_default().into(),
             margin: self.margin,
             comment: self.comment,
             css_mode: !self.png,

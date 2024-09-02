@@ -37,10 +37,8 @@ pub enum OutputSize {
     MinDimension(f32),
     MaxRect(f32, f32),
     MinRect(f32, f32),
-    MaxWidth(f32),
-    MinWidth(f32),
-    MaxHeight(f32),
-    MinHeight(f32),
+    Width(f32),
+    Height(f32),
     Scale(f32),
 }
 
@@ -79,8 +77,8 @@ pub fn svg(
         OutputSize::MinDimension(size) => (size / bb_size.0).max(size / bb_size.1),
         OutputSize::MaxRect(w, h) => (w / bb_size.0).min(h / bb_size.1),
         OutputSize::MinRect(w, h) => (w / bb_size.0).max(h / bb_size.1),
-        OutputSize::MaxWidth(w) | OutputSize::MinWidth(w) => w / bb_size.0,
-        OutputSize::MaxHeight(h) | OutputSize::MinHeight(h) => h / bb_size.1,
+        OutputSize::Width(w) => w / bb_size.0,
+        OutputSize::Height(h) => h / bb_size.1,
         OutputSize::Scale(scale) => scale,
     };
     let width = bb_with_margin.size().0 * scale;

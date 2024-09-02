@@ -10,7 +10,13 @@ use nom::{
 use std::str::FromStr;
 
 #[derive(Debug, Clone)]
-pub struct SizeSpec(pub OutputSize);
+pub struct SizeSpec(OutputSize);
+
+impl From<SizeSpec> for OutputSize {
+    fn from(value: SizeSpec) -> Self {
+        value.0
+    }
+}
 
 impl Default for SizeSpec {
     fn default() -> Self {
@@ -53,17 +59,10 @@ fn parse_dim_spec(input: &str) -> IResult<&str, OutputSize> {
 
 fn parse_dir_spec(input: &str) -> IResult<&str, OutputSize> {
     map(
-        tuple((
-            opt(alt((tag("min"), tag("max")))),
-            one_of("wh"),
-            tag("="),
-            u32,
-        )),
-        |(dir, dim, _, value)| match (dim, dir) {
-            ('w', Some("max")) | ('w', None) => OutputSize::MaxWidth(value as f32),
-            ('w', Some("min")) => OutputSize::MinWidth(value as f32),
-            ('h', Some("max")) | ('h', None) => OutputSize::MaxHeight(value as f32),
-            ('h', Some("min")) => OutputSize::MinHeight(value as f32),
+        tuple((one_of("wh"), tag("="), u32)),
+        |(dir, _, value)| match dir {
+            'w' => OutputSize::Width(value as f32),
+            'h' => OutputSize::Height(value as f32),
             _ => unreachable!(),
         },
     )(input)
@@ -71,16 +70,10 @@ fn parse_dir_spec(input: &str) -> IResult<&str, OutputSize> {
 
 fn parse_rect_spec(input: &str) -> IResult<&str, Option<OutputSize>> {
     map(
-        tuple((parse_dir_spec, tag(","), parse_dir_spec, eof)),
-        |(a, _, b, _)| match (a, b) {
-            (OutputSize::MinHeight(h), OutputSize::MinWidth(w))
-            | (OutputSize::MinWidth(w), OutputSize::MinHeight(h)) => {
-                Some(OutputSize::MinRect(w, h))
-            }
-            (OutputSize::MaxHeight(h), OutputSize::MaxWidth(w))
-            | (OutputSize::MaxWidth(w), OutputSize::MaxHeight(h)) => {
-                Some(OutputSize::MaxRect(w, h))
-            }
+        tuple((alt((tag("min"), tag("max"))), parse_dir_spec, tag(","), parse_dir_spec, eof)),
+        |(dir, a, _, b, _)| match (dir, a, b) {
+            ("min", OutputSize::Width(w), OutputSize::Height(h)) | ("min", OutputSize::Height(h), OutputSize::Width(w)) => Some(OutputSize::MinRect(w, h)),
+            ("max", OutputSize::Width(w), OutputSize::Height(h)) | ("max", OutputSize::Height(h), OutputSize::Width(w)) => Some(OutputSize::MaxRect(w, h)),
             _ => None,
         },
     )(input)
