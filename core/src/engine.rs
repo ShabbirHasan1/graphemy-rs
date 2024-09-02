@@ -65,6 +65,11 @@ impl Engine {
         &self.settings
     }
 
+    /// Parses the input text to graphemy's hierarchical character representation
+    pub fn parse(&self, input: &str) -> Result<Vec<crate::parsing::ParsedCharacter>, EngineError> {
+        self.parser.parse(input, "").map_err(|e| e.into())
+    }
+
     /// Renders the specified input text to SVG
     pub fn render(
         &self,
