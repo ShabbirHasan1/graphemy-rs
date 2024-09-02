@@ -68,3 +68,10 @@ impl FromStr for SaveFile {
         Self::load_reader(&mut reader)
     }
 }
+
+impl TryFrom<SaveFile> for String {
+    type Error = ron::Error;
+    fn try_from(value: SaveFile) -> Result<Self, Self::Error> {
+        Ok("graphemy save v1\n".to_string() + ron::ser::to_string(&value)?.as_str())
+    }
+}
