@@ -1623,14 +1623,14 @@ version = "0.3.0"
 dependencies = [
  "bigdecimal",
  "glam",
- "nom 8.0.0",
+ "nom",
  "nom-unicode",
  "regex",
  "resvg",
  "rhai",
  "ron",
  "serde",
- "svg 0.18.0",
+ "svg",
  "thiserror 2.0.11",
 ]
 
@@ -1640,10 +1640,10 @@ version = "0.3.0"
 dependencies = [
  "clap",
  "graphemy",
- "nom 7.1.3",
+ "nom",
  "png",
- "svg 0.17.0",
- "thiserror 1.0.69",
+ "svg",
+ "thiserror 2.0.11",
 ]
 
 [[package]]
@@ -1660,7 +1660,7 @@ dependencies = [
  "glam",
  "graphemy",
  "png",
- "svg 0.18.0",
+ "svg",
  "thiserror 2.0.11",
 ]
 
@@ -1978,12 +1978,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "minimal-lexical"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
-
-[[package]]
 name = "miniz_oxide"
 version = "0.7.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2074,16 +2068,6 @@ checksum = "2bf50223579dc7cdcfb3bfcacf7069ff68243f8c363f62ffa99cf000a6b9c451"
 
 [[package]]
 name = "nom"
-version = "7.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a"
-dependencies = [
- "memchr",
- "minimal-lexical",
-]
-
-[[package]]
-name = "nom"
 version = "8.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405"
@@ -2097,7 +2081,7 @@ version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00dea06b6b61609274f105c468f1ea996d2f7226bfa528b4de79c05eabf5f759"
 dependencies = [
- "nom 8.0.0",
+ "nom",
 ]
 
 [[package]]
@@ -3028,12 +3012,6 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
-
-[[package]]
-name = "svg"
-version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "700efb40f3f559c23c18b446e8ed62b08b56b2bb3197b36d57e0470b4102779e"
 
 [[package]]
 name = "svg"

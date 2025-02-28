@@ -4,8 +4,8 @@ use nom::{
     bytes::complete::tag,
     character::complete::{one_of, u32},
     combinator::{eof, map, opt, recognize, verify},
-    sequence::{pair, preceded, terminated, tuple},
-    Finish, IResult,
+    sequence::{pair, preceded, terminated},
+    Finish, IResult, Parser
 };
 use std::str::FromStr;
 
@@ -43,40 +43,40 @@ fn parse_size_spec(input: &str) -> IResult<&str, OutputSize> {
         terminated(parse_dir_spec, eof),
         parse_scale_spec,
         map(verify(parse_rect_spec, |s| s.is_some()), |s| s.unwrap()),
-    ))(input)
+    )).parse(input)
 }
 
 fn parse_dim_spec(input: &str) -> IResult<&str, OutputSize> {
     map(
-        tuple((opt(alt((tag("min="), tag("max=")))), u32, eof)),
+        (opt(alt((tag("min="), tag("max=")))), u32, eof),
         |(dir, value, _)| match dir {
             None | Some("max=") => OutputSize::MaxDimension(value as f32),
             Some("min=") => OutputSize::MinDimension(value as f32),
             _ => unreachable!(),
         },
-    )(input)
+    ).parse(input)
 }
 
 fn parse_dir_spec(input: &str) -> IResult<&str, OutputSize> {
     map(
-        tuple((one_of("wh"), tag("="), u32)),
+        (one_of("wh"), tag("="), u32),
         |(dir, _, value)| match dir {
             'w' => OutputSize::Width(value as f32),
             'h' => OutputSize::Height(value as f32),
             _ => unreachable!(),
         },
-    )(input)
+    ).parse(input)
 }
 
 fn parse_rect_spec(input: &str) -> IResult<&str, Option<OutputSize>> {
     map(
-        tuple((alt((tag("min"), tag("max"))), parse_dir_spec, tag(","), parse_dir_spec, eof)),
+        (alt((tag("min"), tag("max"))), parse_dir_spec, tag(","), parse_dir_spec, eof),
         |(dir, a, _, b, _)| match (dir, a, b) {
             ("min", OutputSize::Width(w), OutputSize::Height(h)) | ("min", OutputSize::Height(h), OutputSize::Width(w)) => Some(OutputSize::MinRect(w, h)),
             ("max", OutputSize::Width(w), OutputSize::Height(h)) | ("max", OutputSize::Height(h), OutputSize::Width(w)) => Some(OutputSize::MaxRect(w, h)),
             _ => None,
         },
-    )(input)
+    ).parse(input)
 }
 
 fn parse_scale_spec(input: &str) -> IResult<&str, OutputSize> {
@@ -96,5 +96,5 @@ fn parse_scale_spec(input: &str) -> IResult<&str, OutputSize> {
                         / 10u32.pow(frac_value.len() as u32) as f32),
             ),
         },
-    )(input)
+    ).parse(input)
 }
