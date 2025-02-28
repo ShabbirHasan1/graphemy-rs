@@ -6,25 +6,25 @@ use nom::{
     character::complete::{digit1, none_of},
     combinator::{map, opt},
     multi::{many1, separated_list1},
-    sequence::{delimited, pair, tuple},
+    sequence::{delimited, pair},
     IResult,
 };
 use nom_unicode::complete::{space0, space1};
 
 /// Parses an EBNF specification consisting of a list of [EbnfStatement]s.
 pub(super) fn ebnf_spec(input: &str) -> IResult<&str, Vec<EbnfStatement>> {
-    delimited(space0, separated_list1(space0, ebnf_statement), space0)(input)
+    delimited(space0, separated_list1(space0, ebnf_statement), space0).parse(input)
 }
 
 /// Parses a single [EbnfStatement]
 fn ebnf_statement(input: &str) -> IResult<&str, EbnfStatement> {
-    alt((char_class_def, ebnf_rule_def, ebnf_comment))(input)
+    alt((char_class_def, ebnf_rule_def, ebnf_comment)).parse(input)
 }
 
 /// Parses a character class definition
 fn char_class_def(input: &str) -> IResult<&str, EbnfStatement> {
     map(
-        tuple((
+        (
             placeholder,
             space0,
             tag("::"),
@@ -32,18 +32,18 @@ fn char_class_def(input: &str) -> IResult<&str, EbnfStatement> {
             separated_list1(space1, alt((literal, many1(none_of("\n\t ;"))))),
             space0,
             tag(";"),
-        )),
+        ),
         |(name, _, _, _, chars, _, _)| EbnfStatement::CharacterClass {
             name,
             characters: chars.into_iter().map(|c| c.into_iter().collect()).collect(),
         },
-    )(input)
+    ).parse(input)
 }
 
 /// Parses a rule definition
 fn ebnf_rule_def(input: &str) -> IResult<&str, EbnfStatement> {
     map(
-        tuple((
+        (
             placeholder,
             space0,
             opt(delimited(
@@ -57,19 +57,19 @@ fn ebnf_rule_def(input: &str) -> IResult<&str, EbnfStatement> {
             ebnf_element,
             space0,
             tag(";"),
-        )),
+        ),
         |(name, _, char_name, _, _, _, rule, _, _)| EbnfStatement::Rule {
             name,
             char_name,
             rule,
         },
-    )(input)
+    ).parse(input)
 }
 
 fn ebnf_comment(input: &str) -> IResult<&str, EbnfStatement> {
-    map(tuple((tag("#"), many1(none_of("\n")))), |(_, _)| {
+    map((tag("#"), many1(none_of("\n"))), |(_, _)| {
         EbnfStatement::Comment
-    })(input)
+    }).parse(input)
 }
 
 /// Parses an element.
@@ -101,7 +101,7 @@ fn ebnf_element(input: &str) -> IResult<&str, EbnfElement> {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
         map(placeholder, EbnfElement::Placeholder),
-    ))(input)
+    )).parse(input)
 }
 
 /// Parses an element. See [ebnf_element]
@@ -118,7 +118,7 @@ fn ebnf_element_low_precedence(input: &str) -> IResult<&str, EbnfElement> {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
         map(placeholder, EbnfElement::Placeholder),
-    ))(input)
+    )).parse(input)
 }
 
 /// Parses an element. See [ebnf_element]
@@ -134,7 +134,7 @@ fn ebnf_element_mid_precedence(input: &str) -> IResult<&str, EbnfElement> {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
         map(placeholder, EbnfElement::Placeholder),
-    ))(input)
+    )).parse(input)
 }
 
 /// Parses an element. See [ebnf_element]
@@ -147,62 +147,62 @@ fn ebnf_element_high_precedence(input: &str) -> IResult<&str, EbnfElement> {
             EbnfElement::Literal(lit.into_iter().collect())
         }),
         map(placeholder, EbnfElement::Placeholder),
-    ))(input)
+    )).parse(input)
 }
 
 /// Parses a mapping of the format `element -> mapping_name`
 fn ebnf_mapping(input: &str) -> IResult<&str, EbnfElement> {
     map(
-        tuple((
+        (
             ebnf_element_mid_precedence,
             space0,
             tag("->"),
             space0,
             placeholder,
-        )),
+        ),
         |(elem, _, _, _, name)| EbnfElement::Mapping(Box::new(elem), name),
-    )(input)
+    ).parse(input)
 }
 
 /// Parses a concatenation consisting of a whitespace-separated list of elements
 fn ebnf_concat(input: &str) -> IResult<&str, EbnfElement> {
     map(
-        tuple((
+        (
             ebnf_element_low_precedence,
             space1,
             separated_list1(space1, ebnf_element_low_precedence),
-        )),
+        ),
         |(first, _, mut elems)| {
             elems.insert(0, first);
             EbnfElement::Concat(elems)
         },
-    )(input)
+    ).parse(input)
 }
 
 /// Parses a `|`- separated list of alternatives
 fn ebnf_alternative(input: &str) -> IResult<&str, EbnfElement> {
     map(
-        tuple((
+        (
             ebnf_element_low_precedence,
-            tuple((space0, tag("|"), space0)),
+            ((space0, tag("|"), space0)),
             separated_list1(
-                tuple((space0, tag("|"), space0)),
+                (space0, tag("|"), space0),
                 ebnf_element_low_precedence,
             ),
-        )),
+        ),
         |(first, _, mut elems)| {
             elems.insert(0, first);
             EbnfElement::Alternative(elems)
         },
-    )(input)
+    ).parse(input)
 }
 
 /// Parses a repetition specified as an element followed by [ebnf_repeat_spec]
 fn ebnf_repeat(input: &str) -> IResult<&str, EbnfElement> {
     map(
-        tuple((ebnf_element_high_precedence, ebnf_repeat_spec)),
+        (ebnf_element_high_precedence, ebnf_repeat_spec),
         |(elem, rep)| EbnfElement::Repeat(Box::new(elem), rep),
-    )(input)
+    ).parse(input)
 }
 
 /// Parses a repetition specification, `*`, `+`, `?`, or `{m,n}`
@@ -212,7 +212,7 @@ fn ebnf_repeat_spec(input: &str) -> IResult<&str, RepeatType> {
         map(tag("+"), |_| RepeatType::AtLeastOne),
         map(tag("?"), |_| RepeatType::Between(0, 1)),
         map(
-            tuple((
+            (
                 tag("{"),
                 digit1::<&str, _>,
                 space0,
@@ -221,7 +221,7 @@ fn ebnf_repeat_spec(input: &str) -> IResult<&str, RepeatType> {
                 digit1,
                 space0,
                 tag("}"),
-            )),
+            ),
             |(_, min, _, _, _, max, _, _)| {
                 RepeatType::Between(
                     min.parse().unwrap_or_default(),
@@ -229,23 +229,23 @@ fn ebnf_repeat_spec(input: &str) -> IResult<&str, RepeatType> {
                 )
             },
         ),
-    ))(input)
+    )).parse(input)
 }
 
 /// Parses a lookahead, specified as `>>element`
 fn ebnf_lookahead(input: &str) -> IResult<&str, EbnfElement> {
     map(
-        tuple((tag(">>"), ebnf_element_high_precedence)),
+        (tag(">>"), ebnf_element_high_precedence),
         |(_, elem)| EbnfElement::Lookahead(Box::new(elem)),
-    )(input)
+    ).parse(input)
 }
 
 /// Parses a raw string match, specified as `#element`
 fn ebnf_recognize(input: &str) -> IResult<&str, EbnfElement> {
     map(
-        tuple((tag("#"), ebnf_element_high_precedence)),
+        (tag("#"), ebnf_element_high_precedence),
         |(_, elem)| EbnfElement::Recognize(Box::new(elem)),
-    )(input)
+    ).parse(input)
 }
 
 /// Parses a group delimited by parentheses
@@ -253,7 +253,7 @@ fn ebnf_group(input: &str) -> IResult<&str, EbnfElement> {
     map(
         delimited(pair(tag("("), space0), ebnf_element, pair(space0, tag(")"))),
         |inner| EbnfElement::Group(Box::new(inner)),
-    )(input)
+    ).parse(input)
 }
 
 /// Parses an element delimited by square brackets, which will define a character name.
@@ -261,19 +261,19 @@ fn ebnf_name(input: &str) -> IResult<&str, EbnfElement> {
     map(
         delimited(pair(tag("["), space0), ebnf_element, pair(space0, tag("]"))),
         |inner| EbnfElement::Name(Box::new(inner)),
-    )(input)
+    ).parse(input)
 }
 
 /// Parses a placeholder name
 fn placeholder(input: &str) -> IResult<&str, String> {
     map(many1(none_of("\n\t\" :;-+*#|[](){}=<>?")), |s| {
         s.into_iter().collect()
-    })(input)
+    }).parse(input)
 }
 
 /// Parses a string literal
 fn literal(input: &str) -> IResult<&str, Vec<char>> {
-    delimited(tag("\""), many1(alt((escaped, none_of("\"")))), tag("\""))(input)
+    delimited(tag("\""), many1(alt((escaped, none_of("\"")))), tag("\"")).parse(input)
 }
 
 /// Parses escape characters in strings, currently supporting `\\`, `\"` `\n`, `\t`
@@ -283,11 +283,11 @@ fn escaped(input: &str) -> IResult<&str, char> {
         map(tag("\\\""), |_| '\"'),
         map(tag("\\n"), |_| '\n'),
         map(tag("\\t"), |_| '\t'),
-    ))(input)
+    )).parse(input)
 }
 
 fn ebnf_eof(input: &str) -> IResult<&str, EbnfElement> {
-    map(alt((tag("\\Z"), tag("\\z"))), |_| EbnfElement::Eof)(input)
+    map(alt((tag("\\Z"), tag("\\z"))), |_| EbnfElement::Eof).parse(input)
 }
 
 #[cfg(test)]

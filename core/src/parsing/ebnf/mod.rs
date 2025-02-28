@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use nom::IResult;
+use nom::{IResult, Parser};
 use thiserror::Error;
 
 use super::{ParsedCharacter, ParsedCharacterSlot};
@@ -328,14 +328,14 @@ impl EbnfElement {
                                     ch.as_str(),
                                 ),
                                 |_| EbnfParseResult::Leaf(ch.clone()),
-                            )(input)
+                            ).parse(input)
                             {
                                 Err(_) => None,
                                 res => Some(res),
                             }
                         })
                         .next()
-                        .unwrap_or_else(|| nom::combinator::fail(input))
+                        .unwrap_or_else(|| nom::combinator::fail().parse(input))
                 } else if let Some((rule, name_override)) = spec.rules.get(name) {
                     nom::combinator::map(
                         |inp| match name_override {
@@ -343,31 +343,31 @@ impl EbnfElement {
                             None => rule.parse(input, spec),
                         },
                         |res| EbnfParseResult::Named(Box::new(res), name.clone()),
-                    )(input)
+                    ).parse(input)
                 } else {
-                    nom::combinator::fail(input)
+                    nom::combinator::fail().parse(input)
                 }
             }
             Self::Literal(lit) => {
                 nom::combinator::map(nom::bytes::complete::tag(lit.as_str()), |_| {
                     EbnfParseResult::Empty
-                })(input)
+                }).parse(input)
             }
             Self::Repeat(inner, rep) => match rep {
                 RepeatType::Any => {
                     nom::combinator::map(nom::multi::many0(|inp| inner.parse(inp, spec)), |a| {
                         EbnfParseResult::List(a)
-                    })(input)
+                    }).parse(input)
                 }
                 RepeatType::AtLeastOne => {
                     nom::combinator::map(nom::multi::many1(|inp| inner.parse(inp, spec)), |a| {
                         EbnfParseResult::List(a)
-                    })(input)
+                    }).parse(input)
                 }
                 RepeatType::Between(min, max) => nom::combinator::map(
                     nom::multi::many_m_n(*min, *max, |inp| inner.parse(inp, spec)),
                     EbnfParseResult::List,
-                )(input),
+                ).parse(input),
             },
             Self::Group(inner) => inner.parse(input, spec),
             Self::Alternative(inner) => inner
@@ -381,7 +381,7 @@ impl EbnfElement {
                     }
                 })
                 .next()
-                .unwrap_or_else(|| nom::combinator::fail(input)),
+                .unwrap_or_else(|| nom::combinator::fail().parse(input)),
             Self::Concat(inner) => {
                 let mut internal = input;
                 let mut results = Vec::new();
@@ -395,22 +395,22 @@ impl EbnfElement {
             Self::Mapping(inner, name) => nom::combinator::map(
                 |inp| inner.parse(inp, spec),
                 |res| EbnfParseResult::Mapping(Box::new(res), name.clone()),
-            )(input),
+            ).parse(input),
             Self::Lookahead(inner) => {
                 nom::combinator::map(nom::combinator::peek(|inp| inner.parse(inp, spec)), |_| {
                     EbnfParseResult::Empty
-                })(input)
+                }).parse(input)
             }
             Self::Recognize(inner) => nom::combinator::map(
                 nom::combinator::recognize(|inp| inner.parse(inp, spec)),
                 |s| EbnfParseResult::Leaf(s.to_string()),
-            )(input),
+            ).parse(input),
             Self::Name(inner) => nom::combinator::map(
                 |inp| inner.parse(inp, spec),
                 |elem| EbnfParseResult::Name(Box::new(elem)),
-            )(input),
+            ).parse(input),
             Self::Eof => {
-                nom::combinator::map(nom::combinator::eof, |_| EbnfParseResult::Empty)(input)
+                nom::combinator::map(nom::combinator::eof, |_| EbnfParseResult::Empty).parse(input)
             }
         }
     }
@@ -425,7 +425,7 @@ impl EbnfElement {
         nom::combinator::map(
             |inp| self.parse(inp, spec),
             |elem| EbnfParseResult::Named(Box::new(elem), name_override.to_string()),
-        )(input)
+        ).parse(input)
     }
 }
 

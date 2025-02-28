@@ -215,7 +215,7 @@ fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor, modified:
                 (50.0, 18.0),
                 egui::DragValue::new(&mut x_val)
                     .prefix("x ")
-                    .clamp_range(0.0..=1.0)
+                    .range(0.0..=1.0)
                     .speed(0.02),
             )
             .changed()
@@ -230,7 +230,7 @@ fn bb_anchor_adjust(ui: &mut egui::Ui, anchor: &mut BoundingBoxAnchor, modified:
                 (50.0, 18.0),
                 egui::DragValue::new(&mut y_val)
                     .prefix("y ")
-                    .clamp_range(0.0..=1.0)
+                    .range(0.0..=1.0)
                     .speed(0.02),
             )
             .changed()
@@ -277,7 +277,7 @@ fn path_edit(
             None => "none".to_string(),
             Some(stroke_name) => stroke_name.clone(),
         };
-        egui::ComboBox::from_id_source(format!("stroke_sel_{}", id))
+        egui::ComboBox::from_id_salt(format!("stroke_sel_{}", id))
             .selected_text(stroke_text)
             .show_ui(ui, |ui| {
                 if ui

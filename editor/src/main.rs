@@ -16,7 +16,7 @@ fn main() {
     eframe::run_native(
         "graphemy",
         eframe::NativeOptions::default(),
-        Box::new(|_cc| Box::<MainWindow>::default()),
+        Box::new(|_cc| Ok(Box::<MainWindow>::default())),
     )
     .expect("egui exploded");
 }

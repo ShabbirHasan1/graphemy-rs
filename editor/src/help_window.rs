@@ -92,7 +92,6 @@ impl HelpWindow {
                     match self.page {
                         HelpPage::Intro => {
                             egui_commonmark::commonmark_str!(
-                                "intro_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/intro.md"
@@ -100,7 +99,6 @@ impl HelpWindow {
                         }
                         HelpPage::Parsing(None) => {
                             egui_commonmark::commonmark_str!(
-                                "parsing_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/parser.md"
@@ -108,7 +106,6 @@ impl HelpWindow {
                         }
                         HelpPage::Parsing(Some(ParsingSubPage::Ebnf)) => {
                             egui_commonmark::commonmark_str!(
-                                "ebnf_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/ebnf.md"
@@ -116,7 +113,6 @@ impl HelpWindow {
                         }
                         HelpPage::Parsing(Some(ParsingSubPage::Script)) => {
                             egui_commonmark::commonmark_str!(
-                                "script_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/scripting.md"
@@ -124,7 +120,6 @@ impl HelpWindow {
                         }
                         HelpPage::Parsing(Some(ParsingSubPage::Number)) => {
                             egui_commonmark::commonmark_str!(
-                                "number_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/number_parser.md"
@@ -132,7 +127,6 @@ impl HelpWindow {
                         }
                         HelpPage::CharDef => {
                             egui_commonmark::commonmark_str!(
-                                "char_def_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/char_def.md"
@@ -140,7 +134,6 @@ impl HelpWindow {
                         }
                         HelpPage::CharEdit => {
                             egui_commonmark::commonmark_str!(
-                                "char_edit_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/char_editor.md"
@@ -148,7 +141,6 @@ impl HelpWindow {
                         }
                         HelpPage::Typeset => {
                             egui_commonmark::commonmark_str!(
-                                "typeset_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/typeset.md"
@@ -156,7 +148,6 @@ impl HelpWindow {
                         }
                         HelpPage::Settings => {
                             egui_commonmark::commonmark_str!(
-                                "settings_page",
                                 ui,
                                 &mut self.cache,
                                 "docs/settings.md"
@@ -164,7 +155,7 @@ impl HelpWindow {
                         }
                         HelpPage::About => {
                             let pkg_version = env!("CARGO_PKG_VERSION");
-                            egui_commonmark::CommonMarkViewer::new("about_page").show(
+                            egui_commonmark::CommonMarkViewer::new().show(
                                 ui,
                                 &mut self.cache,
                                 format!(

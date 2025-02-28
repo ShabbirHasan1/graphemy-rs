@@ -7,12 +7,13 @@ use bigdecimal::{BigDecimal, Num, ToPrimitive};
 use spec::NumberParserSpecElement;
 use thiserror::Error;
 
+use nom::Parser;
 use nom::branch::alt;
 use nom::bytes::complete::tag;
 use nom::character::complete::{digit1, one_of};
 use nom::combinator::{map, opt};
 use nom::multi::many1;
-use nom::sequence::{pair, preceded, tuple};
+use nom::sequence::{pair, preceded};
 
 /// Characters the digit parser will accept as digit characters (up to base 36)
 const DIGIT_CHARS: &str = "0123456789aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStTuUvVwWxXyYzZ";
@@ -118,7 +119,7 @@ impl NumberParser {
     pub fn parse(&self, input: &str) -> Option<(ParsedCharacter, usize)> {
         let previous = input.len();
         // parse number specification
-        let (remaining, (integer_part, _frac_part, in_radix, _frac_precision)) = tuple((
+        let (remaining, (integer_part, _frac_part, in_radix, _frac_precision)) = (
             preceded(
                 tag::<&str, &str, nom::error::Error<&str>>(self.prefix.as_str()),
                 map(many1(one_of(DIGIT_CHARS)), |cs| {
@@ -128,7 +129,7 @@ impl NumberParser {
             opt(preceded(tag("."), many1(one_of(DIGIT_CHARS)))),
             opt(preceded(tag(":"), alt((tag("n"), tag("d"), digit1)))),
             opt(preceded(pair(opt(tag(":")), tag(".")), digit1)),
-        ))(input)
+        ).parse(input)
         .ok()?;
         let chars_used = previous - remaining.len();
 

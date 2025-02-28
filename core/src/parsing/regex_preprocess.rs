@@ -6,29 +6,30 @@ use nom::{
     character::complete::{anychar, char, none_of},
     combinator::map,
     multi::many1,
-    sequence::{delimited, pair, tuple},
+    sequence::{delimited, pair},
     IResult,
+    Parser
 };
 
 use regex;
 
 /// Parses an escaped character, i.e. a backslash followed by any character
 fn escaped(input: &str) -> IResult<&str, Vec<char>> {
-    map(pair(char('\\'), anychar), |c| vec![c.0, c.1])(input)
+    map(pair(char('\\'), anychar), |c| vec![c.0, c.1]).parse(input)
 }
 
 /// Parses regex text not including parentheses
 fn regex_text(input: &str) -> IResult<&str, String> {
     map(many1(alt((many1(none_of("()\\")), escaped))), |s| {
         s.into_iter().flatten().collect()
-    })(input)
+    }).parse(input)
 }
 
 /// Parses a group name, allowing any text except parentheses and angle brackets
 fn group_name(input: &str) -> IResult<&str, String> {
     map(many1(alt((many1(none_of("()<>\\\n")), escaped))), |s| {
         s.into_iter().flatten().collect()
-    })(input)
+    }).parse(input)
 }
 
 /// Internal abstraction for parsing and modifying regular expressions
@@ -172,13 +173,13 @@ impl RegexContent {
 /// Parses a named group within a regular expression into a [RegexContent::NamedGroup]
 fn named_group(input: &str) -> IResult<&str, RegexContent> {
     map(
-        tuple((
+        (
             tag("(?P<"),
             group_name,
             tag(">"),
             regex_content,
             alt((tag(")+"), tag(")*"), tag(")"))),
-        )),
+        ),
         |(_, n, _, c, end)| match end {
             ")" => RegexContent::NamedGroup {
                 name: n,
@@ -197,24 +198,24 @@ fn named_group(input: &str) -> IResult<&str, RegexContent> {
             },
             _ => unreachable!(),
         },
-    )(input)
+    ).parse(input)
 }
 
 /// Parses an unnamed group within a regular expression into a [RegexContent::Group]
 fn unnamed_group(input: &str) -> IResult<&str, RegexContent> {
     map(delimited(tag("("), regex_content, tag(")")), |c| {
         RegexContent::Group(c)
-    })(input)
+    }).parse(input)
 }
 
 /// Parses any non-group regular expression content into [RegexContent::Normal]
 fn base_content(input: &str) -> IResult<&str, RegexContent> {
-    map(regex_text, RegexContent::Normal)(input)
+    map(regex_text, RegexContent::Normal).parse(input)
 }
 
 /// Parses regex content.
 fn regex_content(input: &str) -> IResult<&str, Vec<RegexContent>> {
-    many1(alt((named_group, unnamed_group, base_content)))(input)
+    many1(alt((named_group, unnamed_group, base_content))).parse(input)
 }
 
 /// A preprocessed regular expression

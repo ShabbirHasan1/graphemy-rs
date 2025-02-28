@@ -483,7 +483,7 @@ impl<'a> PathSegPreview<'a> {
                     ],
                     closed: false,
                     fill: egui::Color32::TRANSPARENT,
-                    stroke: egui::Stroke::new(2.0, egui::Color32::WHITE),
+                    stroke: egui::Stroke::new(2.0, egui::Color32::WHITE).into(),
                 }));
                 ppos[2].resolved_pos
             }
