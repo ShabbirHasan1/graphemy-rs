@@ -17,6 +17,7 @@ pub enum TokenType {
     Keyword,
     Scope(u32),
     Comment,
+    Error,
 }
 
 pub struct Token<'a> {
@@ -72,6 +73,10 @@ impl Default for HighlightingStyle {
         styles.insert(
             TokenType::String,
             egui::TextFormat::simple(egui::FontId::monospace(12.0), egui::Color32::LIGHT_RED),
+        );
+        styles.insert(
+            TokenType::Error,
+            egui::TextFormat::simple(egui::FontId::monospace(12.0), egui::Color32::RED),
         );
         Self {
             name: "default".to_string(),

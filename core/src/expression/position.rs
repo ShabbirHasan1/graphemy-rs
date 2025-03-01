@@ -4,7 +4,7 @@ use nom::{
     branch::alt,
     bytes::complete::tag,
     character::complete::{none_of, one_of},
-    combinator::{eof, map, not},
+    combinator::{eof, map, not, opt},
     multi::{many1, many_till, separated_list1},
     number::complete::float,
     sequence::{delimited, terminated},
@@ -204,8 +204,12 @@ fn parse_any(input: &str) -> IResult<&str, PosExpression> {
         parse_bb_pos,
         parse_parent_bb,
         parse_sub_count,
-        delimited(tag("("), parse_comparison, tag(")")),
-        delimited(tag("("), parse_seq, tag(")")),
+        delimited(
+            (space0, tag("(")),
+            parse_comparison,
+            (tag(")"), opt(space0)),
+        ),
+        delimited((space0, tag("(")), parse_seq, (tag(")"), opt(space0))),
     ))
     .parse(input)
 }

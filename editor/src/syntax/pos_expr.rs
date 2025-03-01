@@ -42,7 +42,13 @@ pub fn highlight(ctx: &egui::Context, theme: &HighlightingStyle, code: &str) -> 
 
 fn parse_pos_expr(input: &str) -> IResult<&str, Vec<Token>> {
     map(
-        many1(alt((scope, function, immediate, operator, variable))),
+        many1(alt((
+            scope,
+            function,
+            immediate,
+            operator,
+            variable,
+        ))),
         |sub| sub.into_iter().flatten().collect(),
     )
     .parse(input)
@@ -104,11 +110,17 @@ fn operator(input: &str) -> IResult<&str, Vec<Token>> {
 
 fn scope(input: &str) -> IResult<&str, Vec<Token>> {
     map(
-        (tag("("), parse_pos_expr, tag(")")),
-        |(opn, mut content, cls)| {
-            let mut res = vec![Token::new(opn, TokenType::Scope(0))];
+        (space0, tag("("), parse_pos_expr, tag(")"), opt(space0)),
+        |(spc1, opn, mut content, cls, spc2)| {
+            let mut res = vec![
+                Token::new(spc1, TokenType::Default),
+                Token::new(opn, TokenType::Scope(0)),
+            ];
             res.append(&mut content);
             res.push(Token::new(cls, TokenType::Scope(0)));
+            if let Some(spc) = spc2 {
+                res.push(Token::new(spc, TokenType::Default));
+            }
             res
         },
     )
