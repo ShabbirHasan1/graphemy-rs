@@ -200,13 +200,29 @@ fn anchor_panel(
             };
         }
         CharPositionAnchor::Expression(expr_x, expr_y) => {
+            let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {
+                let mut layout_job = crate::syntax::pos_expr::highlight(
+                    ui.ctx(),
+                    &crate::syntax::HighlightingStyle::default(),
+                    string,
+                );
+                layout_job.wrap.max_width = wrap_width;
+                ui.fonts(|f| f.layout_job(layout_job))
+            };
+
             ui.horizontal(|ui| {
                 ui.label("x ");
-                ui.add_sized([250.0, 20.0], TextEdit::singleline(expr_x));
+                ui.add_sized(
+                    [250.0, 20.0],
+                    TextEdit::singleline(expr_x).layouter(&mut layouter),
+                );
             });
             ui.horizontal(|ui| {
                 ui.label("y ");
-                ui.add_sized([250.0, 20.0], TextEdit::singleline(expr_y));
+                ui.add_sized(
+                    [250.0, 20.0],
+                    TextEdit::singleline(expr_y).layouter(&mut layouter),
+                );
             });
         }
     }

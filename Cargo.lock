@@ -1659,6 +1659,8 @@ dependencies = [
  "egui_file",
  "glam",
  "graphemy",
+ "nom",
+ "nom-unicode",
  "png",
  "svg",
  "thiserror 2.0.11",

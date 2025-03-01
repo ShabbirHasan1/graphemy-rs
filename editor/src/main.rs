@@ -7,6 +7,7 @@ mod parser_editor;
 mod save_load;
 mod settings_window;
 mod side_bar;
+mod syntax;
 mod typeset_editor;
 mod util;
 

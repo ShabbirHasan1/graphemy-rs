@@ -18,3 +18,5 @@ egui_commonmark = { version = "0.19.0", features = ["macros"] }
 svg = "0.18.0"
 egui-modal = "0.6.0"
 png = "0.17.13"
+nom = "8.0.0"
+nom-unicode = "0.4.0"

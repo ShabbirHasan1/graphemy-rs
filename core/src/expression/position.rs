@@ -220,14 +220,15 @@ fn parse_immediate(input: &str) -> IResult<&str, PosExpression> {
 fn parse_minmax(input: &str) -> IResult<&str, PosExpression> {
     map(
         (
+            space0,
             alt((tag("min"), tag("max"))),
             delimited(
-                tag("("),
+                terminated(tag("("), space0),
                 separated_list1((space0, tag(","), space0), parse_seq),
-                tag(")"),
+                delimited(space0, tag(")"), space0),
             ),
         ),
-        |(optype, items)| match optype {
+        |(_, optype, items)| match optype {
             "min" => PosExpression::Min(items),
             "max" => PosExpression::Max(items),
             _ => unreachable!(),
