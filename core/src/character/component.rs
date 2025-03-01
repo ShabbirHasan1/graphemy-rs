@@ -22,16 +22,17 @@ impl PathSegment {
         &self,
         transform: &Affine2,
         resolver_state: &PartiallyResolvedChar,
+        components: &Option<&HashMap<String, SubCharacter>>,
     ) -> Result<BoundingBox, PosResolveError> {
         match self {
             PathSegment::Line(pos) | PathSegment::Move(pos) => {
-                let resolved = pos.resolve(transform, resolver_state, false)?;
+                let resolved = pos.resolve(transform, resolver_state, components, false)?;
                 Ok(BoundingBox::from(resolved))
             }
             PathSegment::Bezier(positions) => {
                 let resolved = positions
                     .iter()
-                    .map(|p| p.resolve(transform, resolver_state, false))
+                    .map(|p| p.resolve(transform, resolver_state, components, false))
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(resolved
                     .iter()
@@ -243,10 +244,11 @@ impl CharComponentSpec {
         &self,
         resolver_state: &PartiallyResolvedChar,
         realization: Option<&mut SubCharacter>,
+        components: &Option<&HashMap<String, SubCharacter>>,
     ) -> Result<(Affine2, BoundingBox), PosResolveError> {
-        let resolved_pos = self
-            .pos
-            .resolve(&Affine2::IDENTITY, resolver_state, false)?;
+        let resolved_pos =
+            self.pos
+                .resolve(&Affine2::IDENTITY, resolver_state, components, false)?;
         let self_tf = Affine2::from_translation(resolved_pos);
         match &self.comp {
             CharComponent::Path {
@@ -256,7 +258,7 @@ impl CharComponentSpec {
             } => {
                 let seg_bb = segments
                     .iter()
-                    .map(|seg| seg.get_bb(&Affine2::IDENTITY, resolver_state))
+                    .map(|seg| seg.get_bb(&Affine2::IDENTITY, resolver_state, components))
                     .collect::<Result<Vec<_>, _>>()?;
                 let path_bb = seg_bb.iter().fold(BoundingBox::NOTHING, |a, b| a.max(b));
                 Ok((self_tf, path_bb))

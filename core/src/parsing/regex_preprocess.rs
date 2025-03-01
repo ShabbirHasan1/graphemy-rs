@@ -7,8 +7,7 @@ use nom::{
     combinator::map,
     multi::many1,
     sequence::{delimited, pair},
-    IResult,
-    Parser
+    IResult, Parser,
 };
 
 use regex;
@@ -22,14 +21,16 @@ fn escaped(input: &str) -> IResult<&str, Vec<char>> {
 fn regex_text(input: &str) -> IResult<&str, String> {
     map(many1(alt((many1(none_of("()\\")), escaped))), |s| {
         s.into_iter().flatten().collect()
-    }).parse(input)
+    })
+    .parse(input)
 }
 
 /// Parses a group name, allowing any text except parentheses and angle brackets
 fn group_name(input: &str) -> IResult<&str, String> {
     map(many1(alt((many1(none_of("()<>\\\n")), escaped))), |s| {
         s.into_iter().flatten().collect()
-    }).parse(input)
+    })
+    .parse(input)
 }
 
 /// Internal abstraction for parsing and modifying regular expressions
@@ -198,14 +199,16 @@ fn named_group(input: &str) -> IResult<&str, RegexContent> {
             },
             _ => unreachable!(),
         },
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses an unnamed group within a regular expression into a [RegexContent::Group]
 fn unnamed_group(input: &str) -> IResult<&str, RegexContent> {
     map(delimited(tag("("), regex_content, tag(")")), |c| {
         RegexContent::Group(c)
-    }).parse(input)
+    })
+    .parse(input)
 }
 
 /// Parses any non-group regular expression content into [RegexContent::Normal]

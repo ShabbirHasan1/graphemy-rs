@@ -1,4 +1,5 @@
 use super::{cond_panel, SelComponent};
+use egui::TextEdit;
 use graphemy::{character::*, settings::FileSettings};
 
 /// A wrapping around a component within the details panel
@@ -138,6 +139,7 @@ fn anchor_panel(
             CharPositionAnchor::BoundingBox(_) => "Sibling bounding box",
             _ => unreachable!(),
         },
+        CharPositionAnchor::Expression(_, _) => "Expression",
     };
     ui.menu_button(type_text, |ui| {
         if ui.selectable_label(false, "Origin").clicked() {
@@ -173,6 +175,10 @@ fn anchor_panel(
                 }
             }
         });
+        if ui.selectable_label(false, "Expression").clicked() {
+            *anchor = CharPositionAnchor::Expression("0.0".to_string(), "0.0".to_string());
+            *modified = true;
+        }
     });
     match anchor {
         CharPositionAnchor::Origin => {}
@@ -192,6 +198,16 @@ fn anchor_panel(
                 }
                 _ => unreachable!(),
             };
+        }
+        CharPositionAnchor::Expression(expr_x, expr_y) => {
+            ui.horizontal(|ui| {
+                ui.label("x ");
+                ui.add_sized([250.0, 20.0], TextEdit::singleline(expr_x));
+            });
+            ui.horizontal(|ui| {
+                ui.label("y ");
+                ui.add_sized([250.0, 20.0], TextEdit::singleline(expr_y));
+            });
         }
     }
 }

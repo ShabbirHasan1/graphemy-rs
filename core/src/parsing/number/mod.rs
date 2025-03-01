@@ -7,13 +7,13 @@ use bigdecimal::{BigDecimal, Num, ToPrimitive};
 use spec::NumberParserSpecElement;
 use thiserror::Error;
 
-use nom::Parser;
 use nom::branch::alt;
 use nom::bytes::complete::tag;
 use nom::character::complete::{digit1, one_of};
 use nom::combinator::{map, opt};
 use nom::multi::many1;
 use nom::sequence::{pair, preceded};
+use nom::Parser;
 
 /// Characters the digit parser will accept as digit characters (up to base 36)
 const DIGIT_CHARS: &str = "0123456789aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpPqQrRsStTuUvVwWxXyYzZ";
@@ -129,8 +129,9 @@ impl NumberParser {
             opt(preceded(tag("."), many1(one_of(DIGIT_CHARS)))),
             opt(preceded(tag(":"), alt((tag("n"), tag("d"), digit1)))),
             opt(preceded(pair(opt(tag(":")), tag(".")), digit1)),
-        ).parse(input)
-        .ok()?;
+        )
+            .parse(input)
+            .ok()?;
         let chars_used = previous - remaining.len();
 
         // parse integer part value

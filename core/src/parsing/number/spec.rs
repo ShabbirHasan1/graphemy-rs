@@ -1,6 +1,5 @@
 use crate::parsing::explicit_charspec;
 use crate::parsing::ParsedCharacter;
-use nom::{IResult, Parser};
 use nom::{
     branch::alt,
     bytes::complete::tag,
@@ -9,6 +8,7 @@ use nom::{
     multi::{many1, separated_list1},
     sequence::{delimited, pair, preceded},
 };
+use nom::{IResult, Parser};
 use nom_unicode::complete::{space0, space1};
 
 use super::{Digit, DigitMapper};
@@ -38,7 +38,8 @@ pub(super) fn number_parser(input: &str) -> IResult<&str, Vec<NumberParserSpecEl
             )),
         ),
         opt(space0),
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a prefix specification
@@ -50,7 +51,8 @@ fn prefix_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
             pair(space0, tag(";")),
         ),
         NumberParserSpecElement::Prefix,
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a container specification
@@ -68,14 +70,16 @@ fn container_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
             pair(space0, tag(";")),
         ),
         |(ch, _, _, _, container_name)| NumberParserSpecElement::Container(ch, container_name),
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a comment beginning with `#` and ending at a newline
 fn comment(input: &str) -> IResult<&str, NumberParserSpecElement> {
     map((tag("#"), many1(none_of("\n"))), |_| {
         NumberParserSpecElement::Comment
-    }).parse(input)
+    })
+    .parse(input)
 }
 
 /// Parses a top level radix specification
@@ -93,7 +97,8 @@ fn radix_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
             pair(opt(space0), tag(";")),
         ),
         |(int_part, frac_part)| NumberParserSpecElement::Radix(int_part, frac_part),
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a radix group specification delimited by parentheses with an optional mapper specification
@@ -108,7 +113,8 @@ fn radix_group(input: &str) -> IResult<&str, Digit> {
             opt(preceded(space0, mapper_ident)),
         ),
         |(elems, mapper)| Digit::new_group(elems, mapper),
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a single digit of a radix specification with an optional mapper specification
@@ -116,7 +122,8 @@ fn radix(input: &str) -> IResult<&str, Digit> {
     map(
         (complete::i32, opt(preceded(space0, mapper_ident))),
         |(r, mapper)| Digit::new(r, mapper),
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a mapper definition. Wrapper around [mapper_prefix], [mapper_map], [mapper_override], [mapper_container] and [mapper_multiple].
@@ -127,7 +134,8 @@ fn mapper_spec(input: &str) -> IResult<&str, NumberParserSpecElement> {
         mapper_override,
         mapper_container,
         mapper_multiple,
-    )).parse(input)
+    ))
+    .parse(input)
 }
 
 /// Parses a prefix mapper definition
@@ -145,7 +153,8 @@ fn mapper_prefix(input: &str) -> IResult<&str, NumberParserSpecElement> {
         |(name, _, _, _, prefix, _, _)| {
             NumberParserSpecElement::Mapper(name, DigitMapper::Prefix(prefix))
         },
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a mapping mapper definition
@@ -170,7 +179,8 @@ fn mapper_map(input: &str) -> IResult<&str, NumberParserSpecElement> {
                 .collect();
             NumberParserSpecElement::Mapper(name, DigitMapper::Map(mappings))
         },
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a container mapper definition
@@ -198,7 +208,8 @@ fn mapper_container(input: &str) -> IResult<&str, NumberParserSpecElement> {
                 },
             )
         },
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a multiple subcharacter mapper definition
@@ -230,7 +241,8 @@ fn mapper_multiple(input: &str) -> IResult<&str, NumberParserSpecElement> {
                 },
             )
         },
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a digit group override
@@ -252,7 +264,8 @@ fn mapper_override(input: &str) -> IResult<&str, NumberParserSpecElement> {
         |(name, _, _, _, value, _, _, _, character, _, _)| {
             NumberParserSpecElement::Override(name, value, character)
         },
-    ).parse(input)
+    )
+    .parse(input)
 }
 
 /// Parses a mapper identifier, i.e. an [identifier] prefixed with `@`

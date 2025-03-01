@@ -1,0 +1,327 @@
+use std::collections::HashMap;
+
+use nom::{
+    branch::alt,
+    bytes::complete::tag,
+    character::complete::{none_of, one_of},
+    combinator::{eof, map, not},
+    multi::{many1, many_till, separated_list1},
+    number::complete::float,
+    sequence::{delimited, terminated},
+    IResult, Parser,
+};
+use nom_unicode::complete::space0;
+
+use crate::character::{PartiallyResolvedChar, PosResolveError, SubCharacter};
+
+use super::CoordDirection;
+
+pub enum PosExpression {
+    Immediate(f32),
+    Add(Box<PosExpression>, Box<PosExpression>),
+    Mult(Box<PosExpression>, Box<PosExpression>),
+    Div(Box<PosExpression>, Box<PosExpression>),
+    Mod(Box<PosExpression>, Box<PosExpression>),
+    Min(Vec<PosExpression>),
+    Max(Vec<PosExpression>),
+    Equal(Box<PosExpression>, Box<PosExpression>),
+    Greater(Box<PosExpression>, Box<PosExpression>),
+    Less(Box<PosExpression>, Box<PosExpression>),
+    NEqual(Box<PosExpression>, Box<PosExpression>),
+    GEqual(Box<PosExpression>, Box<PosExpression>),
+    LEqual(Box<PosExpression>, Box<PosExpression>),
+    CompPos(String, CoordDirection),
+    BbPos(String, CoordDirection, f32),
+    ParentBbPos(CoordDirection, f32),
+    SubCharCount(String),
+}
+
+impl Default for PosExpression {
+    fn default() -> Self {
+        PosExpression::Immediate(0.0)
+    }
+}
+
+impl PosExpression {
+    pub fn eval(
+        &self,
+        resolver_state: &PartiallyResolvedChar,
+        components: &Option<&HashMap<String, SubCharacter>>,
+    ) -> Result<f32, PosResolveError> {
+        match self {
+            Self::Immediate(val) => Ok(*val),
+            Self::Add(exp1, exp2) => {
+                Ok(exp1.eval(resolver_state, components)?
+                    + exp2.eval(resolver_state, components)?)
+            }
+            Self::Mult(exp1, exp2) => {
+                Ok(exp1.eval(resolver_state, components)?
+                    * exp2.eval(resolver_state, components)?)
+            }
+            Self::Div(exp1, exp2) => {
+                Ok(exp1.eval(resolver_state, components)?
+                    / exp2.eval(resolver_state, components)?)
+            }
+            Self::Mod(exp1, exp2) => {
+                Ok(exp1.eval(resolver_state, components)?
+                    % exp2.eval(resolver_state, components)?)
+            }
+            Self::Min(exps) => exps.iter().fold(Ok(f32::MIN), |a, b| {
+                Ok(a?.min(b.eval(resolver_state, components)?))
+            }),
+            Self::Max(exps) => exps.iter().fold(Ok(f32::MIN), |a, b| {
+                Ok(a?.max(b.eval(resolver_state, components)?))
+            }),
+            Self::Equal(exp1, exp2) => {
+                let comp_val = exp1.eval(resolver_state, components)?
+                    == exp2.eval(resolver_state, components)?;
+                Ok(if comp_val { 1.0 } else { 0.0 })
+            }
+            Self::Greater(exp1, exp2) => {
+                let comp_val = exp1.eval(resolver_state, components)?
+                    > exp2.eval(resolver_state, components)?;
+                Ok(if comp_val { 1.0 } else { 0.0 })
+            }
+            Self::Less(exp1, exp2) => {
+                let comp_val = exp1.eval(resolver_state, components)?
+                    < exp2.eval(resolver_state, components)?;
+                Ok(if comp_val { 1.0 } else { 0.0 })
+            }
+            Self::NEqual(exp1, exp2) => {
+                let comp_val = exp1.eval(resolver_state, components)?
+                    != exp2.eval(resolver_state, components)?;
+                Ok(if comp_val { 1.0 } else { 0.0 })
+            }
+            Self::GEqual(exp1, exp2) => {
+                let comp_val = exp1.eval(resolver_state, components)?
+                    >= exp2.eval(resolver_state, components)?;
+                Ok(if comp_val { 1.0 } else { 0.0 })
+            }
+            Self::LEqual(exp1, exp2) => {
+                let comp_val = exp1.eval(resolver_state, components)?
+                    <= exp2.eval(resolver_state, components)?;
+                Ok(if comp_val { 1.0 } else { 0.0 })
+            }
+            Self::CompPos(name, dir) => match resolver_state.components.get(name) {
+                Some((pos, _)) => Ok(dir.of(pos.translation)),
+                None => Err(PosResolveError::NeedsSibling(name.clone())),
+            },
+            Self::BbPos(name, dir, amt) => match resolver_state.components.get(name) {
+                Some((pos, bb)) => match dir {
+                    CoordDirection::X => {
+                        Ok(pos.translation.x + bb.left + ((bb.right - bb.left) * amt))
+                    }
+                    CoordDirection::Y => {
+                        Ok(pos.translation.y + bb.top + ((bb.bottom - bb.top) * amt))
+                    }
+                },
+                None => Err(PosResolveError::NeedsSibling(name.clone())),
+            },
+            Self::ParentBbPos(dir, amt) => match &resolver_state.bb {
+                Some(bb) => match dir {
+                    CoordDirection::X => Ok(bb.left + ((bb.right - bb.left) * amt)),
+                    CoordDirection::Y => Ok(bb.top + ((bb.bottom - bb.top) * amt)),
+                },
+                None => Err(PosResolveError::NeedsParent),
+            },
+            Self::SubCharCount(name) => match components {
+                Some(components) => match components.get(name) {
+                    Some(subchar) => Ok(subchar.num_contained() as f32),
+                    None => Err(PosResolveError::NeedsSibling(name.clone())),
+                },
+                None => Ok(0.0),
+            },
+        }
+    }
+
+    pub fn parse(spec: &str) -> IResult<&str, Self> {
+        terminated(alt((parse_comparison, parse_seq)), eof).parse(spec)
+    }
+}
+
+fn parse_seq(input: &str) -> IResult<&str, PosExpression> {
+    map(
+        many_till(
+            (parse_any, one_of("+-*/%")),
+            terminated(parse_any, not(one_of("+-*/%"))),
+        ),
+        |(terms, last)| {
+            let (mut exprs, ops): (Vec<_>, Vec<_>) = terms.into_iter().unzip();
+            exprs.push(last);
+            let mut expr_iter = exprs.into_iter();
+            let mut cur_term = expr_iter.next().unwrap();
+            let mut add_terms = Vec::new();
+            for op in ops {
+                match op {
+                    '+' => {
+                        add_terms.push(cur_term);
+                        cur_term = expr_iter.next().unwrap_or_default();
+                    }
+                    '-' => {
+                        add_terms.push(cur_term);
+                        cur_term = PosExpression::Mult(
+                            Box::new(PosExpression::Immediate(-1.0)),
+                            Box::new(expr_iter.next().unwrap_or_default()),
+                        );
+                    }
+                    '*' => {
+                        cur_term = PosExpression::Mult(
+                            Box::new(cur_term),
+                            Box::new(expr_iter.next().unwrap_or_default()),
+                        )
+                    }
+                    '/' => {
+                        cur_term = PosExpression::Div(
+                            Box::new(cur_term),
+                            Box::new(expr_iter.next().unwrap_or_default()),
+                        )
+                    }
+                    '%' => {
+                        cur_term = PosExpression::Mod(
+                            Box::new(cur_term),
+                            Box::new(expr_iter.next().unwrap_or_default()),
+                        )
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            add_terms.push(cur_term);
+            add_terms
+                .into_iter()
+                .fold(PosExpression::Immediate(0.0), |a, b| {
+                    PosExpression::Add(Box::new(a), Box::new(b))
+                })
+        },
+    )
+    .parse(input)
+}
+
+fn parse_any(input: &str) -> IResult<&str, PosExpression> {
+    alt((
+        parse_immediate,
+        parse_minmax,
+        parse_comp_pos,
+        parse_bb_pos,
+        parse_parent_bb,
+        parse_sub_count,
+        delimited(tag("("), parse_comparison, tag(")")),
+        delimited(tag("("), parse_seq, tag(")")),
+    ))
+    .parse(input)
+}
+
+fn parse_immediate(input: &str) -> IResult<&str, PosExpression> {
+    map((space0, float, space0), |(_, val, _)| {
+        PosExpression::Immediate(val)
+    })
+    .parse(input)
+}
+
+fn parse_minmax(input: &str) -> IResult<&str, PosExpression> {
+    map(
+        (
+            alt((tag("min"), tag("max"))),
+            delimited(
+                tag("("),
+                separated_list1((space0, tag(","), space0), parse_seq),
+                tag(")"),
+            ),
+        ),
+        |(optype, items)| match optype {
+            "min" => PosExpression::Min(items),
+            "max" => PosExpression::Max(items),
+            _ => unreachable!(),
+        },
+    )
+    .parse(input)
+}
+
+fn parse_comparison(input: &str) -> IResult<&str, PosExpression> {
+    map(
+        (
+            parse_seq,
+            alt((
+                tag("=="),
+                tag(">"),
+                tag("<"),
+                tag("!="),
+                tag(">="),
+                tag("<="),
+            )),
+            parse_seq,
+        ),
+        |(first, op, second)| match op {
+            "==" => PosExpression::Equal(Box::new(first), Box::new(second)),
+            ">" => PosExpression::Greater(Box::new(first), Box::new(second)),
+            "<" => PosExpression::Less(Box::new(first), Box::new(second)),
+            "!=" => PosExpression::NEqual(Box::new(first), Box::new(second)),
+            ">=" => PosExpression::GEqual(Box::new(first), Box::new(second)),
+            "<=" => PosExpression::LEqual(Box::new(first), Box::new(second)),
+            _ => unreachable!(),
+        },
+    )
+    .parse(input)
+}
+
+fn parse_comp_pos(input: &str) -> IResult<&str, PosExpression> {
+    map(
+        (
+            space0,
+            tag("$"),
+            many1(none_of(".")),
+            tag(".pos."),
+            one_of("xy"),
+            space0,
+        ),
+        |(_, _, name, _, dir, _)| PosExpression::CompPos(name.iter().collect(), dir.into()),
+    )
+    .parse(input)
+}
+
+fn parse_bb_pos(input: &str) -> IResult<&str, PosExpression> {
+    map(
+        (
+            space0,
+            tag("$"),
+            many1(none_of(".")),
+            tag(".bb."),
+            one_of("xy"),
+            tag("("),
+            space0,
+            float,
+            space0,
+            tag(")"),
+            space0,
+        ),
+        |(_, _, name, _, dir, _, _, val, _, _, _)| {
+            PosExpression::BbPos(name.iter().collect(), dir.into(), val)
+        },
+    )
+    .parse(input)
+}
+
+fn parse_parent_bb(input: &str) -> IResult<&str, PosExpression> {
+    map(
+        (
+            space0,
+            tag("bb."),
+            one_of("xy"),
+            tag("("),
+            space0,
+            float,
+            space0,
+            tag(")"),
+            space0,
+        ),
+        |(_, _, dir, _, _, val, _, _, _)| PosExpression::ParentBbPos(dir.into(), val),
+    )
+    .parse(input)
+}
+
+fn parse_sub_count(input: &str) -> IResult<&str, PosExpression> {
+    map(
+        (space0, tag("$"), many1(none_of(".")), tag(".size"), space0),
+        |(_, _, name, _, _)| PosExpression::SubCharCount(name.iter().collect()),
+    )
+    .parse(input)
+}

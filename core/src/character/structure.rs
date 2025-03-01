@@ -1,6 +1,7 @@
 use glam::f32::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::ops::Deref;
 use thiserror::Error;
 
 use super::bounding_box::*;
@@ -85,6 +86,11 @@ impl CharStructure {
         mut realization: Option<&mut HashMap<String, SubCharacter>>,
     ) -> Result<ResolvedChar, Vec<BoundingBoxResolveError>> {
         let mut components_local = self.components.clone();
+        // to do: figure out how to do this less terribly
+        let realization_copy = match &realization {
+            Some(r) => Some(r.deref().clone()),
+            None => None,
+        };
         let mut resolver_state = PartiallyResolvedChar::default();
 
         // phase 1: resolve until no resolvable components are left
@@ -95,6 +101,7 @@ impl CharStructure {
                 match comp.get_bb(
                     &resolver_state,
                     realization.as_mut().and_then(|r| r.get_mut(&comp.tag)),
+                    &realization_copy.as_ref(),
                 ) {
                     Ok(bb) => {
                         resolver_state.components.insert(comp.tag.clone(), bb);
@@ -122,6 +129,7 @@ impl CharStructure {
                 match comp.get_bb(
                     &resolver_state,
                     realization.as_mut().and_then(|r| r.get_mut(&comp.tag)),
+                    &realization_copy.as_ref(),
                 ) {
                     Ok(bb) => {
                         resolver_state.components.insert(comp.tag.clone(), bb);
@@ -143,6 +151,7 @@ impl CharStructure {
                         comp.get_bb(
                             &resolver_state,
                             realization.as_mut().and_then(|r| r.get_mut(&comp.tag)),
+                            &realization_copy.as_ref(),
                         )
                         .err()
                         .unwrap_or(PosResolveError::InvalidSpec("unknown error".to_string())),

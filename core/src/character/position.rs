@@ -1,3 +1,5 @@
+use crate::expression::position::PosExpression;
+
 use super::*;
 use glam::f32::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
@@ -83,6 +85,7 @@ pub enum CharPositionAnchor {
         tag: String,
         anchor: Box<CharPositionAnchor>,
     },
+    Expression(String, String),
 }
 
 impl CharPositionAnchor {
@@ -138,6 +141,7 @@ impl CharPosition {
         &self,
         transform: &Affine2,
         resolver_state: &PartiallyResolvedChar,
+        components: &Option<&HashMap<String, SubCharacter>>,
         anchor: bool,
     ) -> Result<Vec2, PosResolveError> {
         let base = if anchor {
@@ -159,6 +163,9 @@ impl CharPosition {
                         CharPositionAnchor::Sibling { tag: _, anchor: _ } => Err(
                             PosResolveError::InvalidSpec("sibling of sibling position".to_string()),
                         ),
+                        CharPositionAnchor::Expression(_, _) => Err(PosResolveError::InvalidSpec(
+                            "expressions within sibling position specs prohibited".to_string(),
+                        )),
                     }
                 } else {
                     Err(PosResolveError::NeedsSibling(tag.clone()))
@@ -171,6 +178,23 @@ impl CharPosition {
                 } else {
                     Err(PosResolveError::NeedsParent)
                 }
+            }
+            CharPositionAnchor::Expression(expr_x_str, expr_y_str) => {
+                let expr_x = PosExpression::parse(&expr_x_str)
+                    .map_err(|_| {
+                        PosResolveError::InvalidSpec(format!("invalid expression: {expr_x_str}"))
+                    })?
+                    .1;
+                let expr_y = PosExpression::parse(&expr_y_str)
+                    .map_err(|_| {
+                        PosResolveError::InvalidSpec(format!("invalid expression: {expr_y_str}"))
+                    })?
+                    .1;
+                let anchor_x = expr_x.eval(resolver_state, components)?;
+                let anchor_y = expr_y.eval(resolver_state, components)?;
+                let anchor_pos = Vec2::new(anchor_x, anchor_y);
+                Ok((Affine2::from_translation(anchor_pos) * *transform)
+                    .transform_point2(self.offset))
             }
         }
     }

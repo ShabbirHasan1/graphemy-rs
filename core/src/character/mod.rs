@@ -142,7 +142,7 @@ impl Character {
         };
 
         for comp in &self.structure.components {
-            let resolved_pos = comp.pos.resolve(at, &resolver, false)?;
+            let resolved_pos = comp.pos.resolve(at, &resolver, &Some(&self.sub), false)?;
             let comp_tf = Affine2::from_translation(resolved_pos);
             match &comp.comp {
                 CharComponent::Path {
@@ -155,17 +155,21 @@ impl Character {
                     for seg in segments {
                         match seg {
                             PathSegment::Move(to) => {
-                                let resolved_to = to.resolve(&comp_tf, &resolver, false)?;
+                                let resolved_to =
+                                    to.resolve(&comp_tf, &resolver, &Some(&self.sub), false)?;
                                 path_data = path_data.move_to((resolved_to.x, resolved_to.y));
                             }
                             PathSegment::Line(to) => {
-                                let resolved_to = to.resolve(&comp_tf, &resolver, false)?;
+                                let resolved_to =
+                                    to.resolve(&comp_tf, &resolver, &Some(&self.sub), false)?;
                                 path_data = path_data.line_to((resolved_to.x, resolved_to.y));
                             }
                             PathSegment::Bezier(positions) => {
                                 let resolved = positions
                                     .iter()
-                                    .map(|p| p.resolve(&comp_tf, &resolver, false))
+                                    .map(|p| {
+                                        p.resolve(&comp_tf, &resolver, &Some(&self.sub), false)
+                                    })
                                     .collect::<Result<Vec<_>, _>>()?;
                                 path_data = path_data.cubic_curve_to((
                                     resolved[0].x,
@@ -249,6 +253,7 @@ impl Character {
             .resolve(
                 &Affine2::IDENTITY,
                 &PartiallyResolvedChar::from(self.resolved.as_ref().unwrap().clone()),
+                &Some(&self.sub),
                 false,
             )
             .ok()
@@ -264,4 +269,14 @@ pub enum SubCharacter {
     Container(Vec<(Character, Affine2)>),
     /// No character contained in the slot
     Empty,
+}
+
+impl SubCharacter {
+    pub fn num_contained(&self) -> usize {
+        match self {
+            Self::Single(_) => 1,
+            Self::Container(v) => v.len(),
+            Self::Empty => 0,
+        }
+    }
 }
