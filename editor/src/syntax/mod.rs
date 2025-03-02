@@ -5,11 +5,17 @@ use graphemy::parsing::ParseRuleType;
 
 pub mod ebnf;
 pub mod pos_expr;
+pub mod rhai;
 
 pub fn get_layouter(rtype: &ParseRuleType) -> impl Fn(&Ui, &str, f32) -> Arc<Galley> {
     match rtype {
         ParseRuleType::Ebnf => |ui: &egui::Ui, string: &str, wrap_width: f32| {
             let mut layout_job = ebnf::highlight(ui.ctx(), &HighlightingStyle::default(), string);
+            layout_job.wrap.max_width = wrap_width;
+            ui.fonts(|f| f.layout_job(layout_job))
+        },
+        ParseRuleType::Script => |ui: &egui::Ui, string: &str, wrap_width: f32| {
+            let mut layout_job = rhai::highlight(ui.ctx(), &HighlightingStyle::default(), string);
             layout_job.wrap.max_width = wrap_width;
             ui.fonts(|f| f.layout_job(layout_job))
         },
@@ -75,10 +81,12 @@ impl Default for HighlightingStyle {
             TokenType::Comment,
             egui::TextFormat::simple(egui::FontId::monospace(12.0), egui::Color32::DARK_GREEN),
         );
-        styles.insert(
-            TokenType::Keyword,
-            egui::TextFormat::simple(egui::FontId::monospace(12.0), egui::Color32::LIGHT_BLUE),
-        );
+        styles.insert(TokenType::Keyword, {
+            let mut style =
+                egui::TextFormat::simple(egui::FontId::monospace(12.0), egui::Color32::LIGHT_BLUE);
+            style.italics = true;
+            style
+        });
         styles.insert(
             TokenType::Function,
             egui::TextFormat::simple(egui::FontId::monospace(12.0), egui::Color32::LIGHT_BLUE),

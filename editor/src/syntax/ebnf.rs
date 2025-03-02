@@ -20,6 +20,21 @@ impl EbnfHighlighter {
         let (rest, mut tokens) =
             parse_ebnf(spec).unwrap_or_else(|_| ("", vec![Token::new(spec, TokenType::Default)]));
         tokens.push(Token::new(rest, TokenType::Comment));
+        let rule_names = tokens
+            .iter()
+            .filter_map(|t| match t {
+                Token {
+                    text,
+                    token_type: TokenType::Function,
+                } => Some(text.to_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        tokens.iter_mut().for_each(|t| {
+            if rule_names.iter().any(|name| t.text == name) {
+                t.token_type = TokenType::Function
+            }
+        });
         theme.make_highlight(tokens)
     }
 }
