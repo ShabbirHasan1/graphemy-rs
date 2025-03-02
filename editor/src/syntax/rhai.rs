@@ -127,11 +127,16 @@ fn keyword(input: &str) -> IResult<&str, Token> {
                     tag("print"),
                     tag("debug"),
                     tag("eval"),
+                )),
+                alt((
                     tag("parser"),
                     tag("match"),
                     tag("lookahead"),
                     tag("charclass"),
-                )),
+                    tag("rewind"),
+                    tag("checkpoint"),
+                    tag("restore"),
+                ))
             )),
             peek(not(alt((alphanumeric1, tag("_"))))),
         )),
