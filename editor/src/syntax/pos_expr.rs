@@ -42,13 +42,7 @@ pub fn highlight(ctx: &egui::Context, theme: &HighlightingStyle, code: &str) -> 
 
 fn parse_pos_expr(input: &str) -> IResult<&str, Vec<Token>> {
     map(
-        many1(alt((
-            scope,
-            function,
-            immediate,
-            operator,
-            variable,
-        ))),
+        many1(alt((scope, function, immediate, operator, variable))),
         |sub| sub.into_iter().flatten().collect(),
     )
     .parse(input)

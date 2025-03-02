@@ -1,9 +1,30 @@
-use std::{collections::HashMap, hash::Hasher};
+use std::{collections::HashMap, hash::Hasher, sync::Arc};
 
-use egui::text::LayoutJob;
+use egui::{text::LayoutJob, Galley, Ui};
+use graphemy::parsing::ParseRuleType;
 
-// mod ebnf;
+pub mod ebnf;
 pub mod pos_expr;
+
+pub fn get_layouter(rtype: &ParseRuleType) -> impl Fn(&Ui, &str, f32) -> Arc<Galley> {
+    match rtype {
+        ParseRuleType::Ebnf => |ui: &egui::Ui, string: &str, wrap_width: f32| {
+            let mut layout_job = ebnf::highlight(ui.ctx(), &HighlightingStyle::default(), string);
+            layout_job.wrap.max_width = wrap_width;
+            ui.fonts(|f| f.layout_job(layout_job))
+        },
+        _ => |ui: &egui::Ui, string: &str, wrap_width: f32| {
+            let mut layout_job = egui::text::LayoutJob::default();
+            layout_job.append(
+                string,
+                0.0,
+                egui::TextFormat::simple(egui::FontId::monospace(12.0), egui::Color32::WHITE),
+            );
+            layout_job.wrap.max_width = wrap_width;
+            ui.fonts(|f| f.layout_job(layout_job))
+        },
+    }
+}
 
 #[derive(Debug, Default, Hash, PartialEq, Eq)]
 pub enum TokenType {

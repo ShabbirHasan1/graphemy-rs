@@ -2,6 +2,8 @@ use std::cmp::Ordering;
 
 use graphemy::parsing::{self, ParseRuleType};
 
+use crate::syntax;
+
 /// The parser editor window state
 pub struct ParserEditor {
     /// Whether the window is open
@@ -259,10 +261,13 @@ impl ParserEditor {
                         .max_width(ui.available_width())
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
+                            let mut layouter = syntax::get_layouter(rule_type);
                             if ui
                                 .add_sized(
                                     ui.available_size(),
-                                    egui::TextEdit::multiline(display_str).code_editor(),
+                                    egui::TextEdit::multiline(display_str)
+                                        .code_editor()
+                                        .layouter(&mut layouter),
                                 )
                                 .changed()
                             {
