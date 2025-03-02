@@ -2,12 +2,14 @@ use glam::Vec2;
 
 pub mod position;
 
+/// enum for coordinate directions
 pub enum CoordDirection {
     X,
     Y,
 }
 
 impl CoordDirection {
+    /// returns the appropriate component of the given vector
     fn of(&self, val: Vec2) -> f32 {
         match self {
             Self::X => val.x,

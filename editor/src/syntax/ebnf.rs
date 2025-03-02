@@ -12,10 +12,12 @@ use nom_unicode::complete::{space0, space1};
 
 use super::{HighlightingStyle, Token, TokenType};
 
+/// Dummy struct to allow easy implementation of egui traits for layout job caching
 #[derive(Debug, Default)]
 struct EbnfHighlighter {}
 
 impl EbnfHighlighter {
+    /// Generates a layout job for the given specification and style
     pub fn highlight(&self, theme: &HighlightingStyle, spec: &str) -> LayoutJob {
         let (rest, mut tokens) =
             parse_ebnf(spec).unwrap_or_else(|_| ("", vec![Token::new(spec, TokenType::Default)]));
@@ -45,6 +47,7 @@ impl egui::util::cache::ComputerMut<(&HighlightingStyle, &str), LayoutJob> for E
     }
 }
 
+/// Wrapper around [EbnfHighlighter::highlight] for accessing the egui cache
 pub fn highlight(ctx: &egui::Context, theme: &HighlightingStyle, code: &str) -> LayoutJob {
     type HighlightCache<'a> = egui::util::cache::FrameCache<LayoutJob, EbnfHighlighter>;
 
@@ -54,6 +57,7 @@ pub fn highlight(ctx: &egui::Context, theme: &HighlightingStyle, code: &str) -> 
     })
 }
 
+/// Parses an EBNF parser specification into tokens
 fn parse_ebnf(input: &str) -> IResult<&str, Vec<Token>> {
     map(many1(alt((rule, category, comment))), |elems| {
         elems.into_iter().flatten().collect()
@@ -61,6 +65,7 @@ fn parse_ebnf(input: &str) -> IResult<&str, Vec<Token>> {
     .parse(input)
 }
 
+/// Parses an EBNF rule
 fn rule(input: &str) -> IResult<&str, Vec<Token>> {
     map(
         (
@@ -104,6 +109,7 @@ fn rule(input: &str) -> IResult<&str, Vec<Token>> {
     .parse(input)
 }
 
+/// Parses an EBNF character category
 fn category(input: &str) -> IResult<&str, Vec<Token>> {
     map(
         (
@@ -138,6 +144,7 @@ fn category(input: &str) -> IResult<&str, Vec<Token>> {
     .parse(input)
 }
 
+/// Parses a commment
 fn comment(input: &str) -> IResult<&str, Vec<Token>> {
     map(
         (space0, tag("#"), recognize(many1(none_of("\n"))), tag("\n")),
@@ -153,6 +160,7 @@ fn comment(input: &str) -> IResult<&str, Vec<Token>> {
     .parse(input)
 }
 
+/// Parses the content of a rule at the given layer of scope hierarchy
 fn rule_content(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
     move |input| {
         map(
@@ -172,6 +180,7 @@ fn rule_content(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
     }
 }
 
+/// Parses a parenthesized scope at the given level
 fn scope(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
     move |input| {
         map(
@@ -199,6 +208,7 @@ fn scope(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
     }
 }
 
+/// Parses an EBNF operator
 fn operator(input: &str) -> IResult<&str, Token> {
     map(alt((tag("|"), tag(">>"), tag("#"), tag("->"))), |op| {
         Token::new(op, TokenType::Operator)
@@ -206,6 +216,7 @@ fn operator(input: &str) -> IResult<&str, Token> {
     .parse(input)
 }
 
+/// Parses an EBNF occurrence count modifier
 fn modifier(input: &str) -> IResult<&str, Vec<Token>> {
     alt((
         map(recognize(one_of("?+*")), |s| {
@@ -233,6 +244,7 @@ fn modifier(input: &str) -> IResult<&str, Vec<Token>> {
     .parse(input)
 }
 
+/// Parses an EBNF assignment operation
 fn assignment(input: &str) -> IResult<&str, Vec<Token>> {
     map((tag("->"), space0, placeholder), |(op, spc, name)| {
         vec![
@@ -244,6 +256,7 @@ fn assignment(input: &str) -> IResult<&str, Vec<Token>> {
     .parse(input)
 }
 
+/// Parses the special character `\Z` (subject to expansion)
 fn special_char(input: &str) -> IResult<&str, Token> {
     map(alt((tag("\\Z"),)), |s| Token::new(s, TokenType::Immediate)).parse(input)
 }

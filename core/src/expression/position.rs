@@ -16,6 +16,7 @@ use crate::character::{PartiallyResolvedChar, PosResolveError, SubCharacter};
 
 use super::CoordDirection;
 
+/// A position expression syntax tree node
 pub enum PosExpression {
     Immediate(f32),
     Add(Box<PosExpression>, Box<PosExpression>),
@@ -43,6 +44,8 @@ impl Default for PosExpression {
 }
 
 impl PosExpression {
+    /// Evaluates the expression. `resolver_state` is used to access positions and bounding boxes,
+    /// while `components` is used for container sizes.
     pub fn eval(
         &self,
         resolver_state: &PartiallyResolvedChar,
@@ -134,11 +137,13 @@ impl PosExpression {
         }
     }
 
+    /// Parses a position expression into a syntax tree
     pub fn parse(spec: &str) -> IResult<&str, Self> {
         terminated(alt((parse_comparison, parse_seq)), eof).parse(spec)
     }
 }
 
+/// Parses a sequence of arithmetic operations, respecting operator precedence.
 fn parse_seq(input: &str) -> IResult<&str, PosExpression> {
     map(
         many_till(
@@ -196,6 +201,7 @@ fn parse_seq(input: &str) -> IResult<&str, PosExpression> {
     .parse(input)
 }
 
+/// Parses any one element of an expression
 fn parse_any(input: &str) -> IResult<&str, PosExpression> {
     alt((
         parse_immediate,
@@ -214,6 +220,7 @@ fn parse_any(input: &str) -> IResult<&str, PosExpression> {
     .parse(input)
 }
 
+/// Parses a floating point immediate
 fn parse_immediate(input: &str) -> IResult<&str, PosExpression> {
     map((space0, float, space0), |(_, val, _)| {
         PosExpression::Immediate(val)
@@ -221,6 +228,7 @@ fn parse_immediate(input: &str) -> IResult<&str, PosExpression> {
     .parse(input)
 }
 
+/// Parses minimum and maximum functions
 fn parse_minmax(input: &str) -> IResult<&str, PosExpression> {
     map(
         (
@@ -241,6 +249,8 @@ fn parse_minmax(input: &str) -> IResult<&str, PosExpression> {
     .parse(input)
 }
 
+/// Parses a comparison operation. Note that while comparisons must be in parentheses unless at the top level,
+/// this is implemented in `parse_any` and this function excepts the parentheses to be stripped.
 fn parse_comparison(input: &str) -> IResult<&str, PosExpression> {
     map(
         (
@@ -268,6 +278,7 @@ fn parse_comparison(input: &str) -> IResult<&str, PosExpression> {
     .parse(input)
 }
 
+/// Parses a component position accessor
 fn parse_comp_pos(input: &str) -> IResult<&str, PosExpression> {
     map(
         (
@@ -283,6 +294,7 @@ fn parse_comp_pos(input: &str) -> IResult<&str, PosExpression> {
     .parse(input)
 }
 
+/// Parses a component bounding box accessor
 fn parse_bb_pos(input: &str) -> IResult<&str, PosExpression> {
     map(
         (
@@ -305,6 +317,7 @@ fn parse_bb_pos(input: &str) -> IResult<&str, PosExpression> {
     .parse(input)
 }
 
+/// Parses a parent bounding box accessor
 fn parse_parent_bb(input: &str) -> IResult<&str, PosExpression> {
     map(
         (
@@ -323,6 +336,7 @@ fn parse_parent_bb(input: &str) -> IResult<&str, PosExpression> {
     .parse(input)
 }
 
+/// Parses a subcharacter count accessor
 fn parse_sub_count(input: &str) -> IResult<&str, PosExpression> {
     map(
         (space0, tag("$"), many1(none_of(".")), tag(".size"), space0),

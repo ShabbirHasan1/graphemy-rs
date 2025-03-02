@@ -13,10 +13,12 @@ use nom_unicode::complete::{alphanumeric1, space0, space1};
 
 use super::{HighlightingStyle, Token, TokenType};
 
+/// Dummy struct to allow easy implementation of egui traits for layout job caching
 #[derive(Debug, Default)]
 struct RhaiHighlighter {}
 
 impl RhaiHighlighter {
+    /// Generates a layout job for the given script and style
     pub fn highlight(&self, theme: &HighlightingStyle, spec: &str) -> LayoutJob {
         let (rest, mut tokens) =
             parse_rhai(spec).unwrap_or_else(|_| ("", vec![Token::new(spec, TokenType::Default)]));
@@ -31,6 +33,7 @@ impl egui::util::cache::ComputerMut<(&HighlightingStyle, &str), LayoutJob> for R
     }
 }
 
+/// Wrapper function around [RhaiHighlighter::highlight] accessing the egui cache for the given layout job
 pub fn highlight(ctx: &egui::Context, theme: &HighlightingStyle, code: &str) -> LayoutJob {
     type HighlightCache<'a> = egui::util::cache::FrameCache<LayoutJob, RhaiHighlighter>;
 
@@ -40,6 +43,7 @@ pub fn highlight(ctx: &egui::Context, theme: &HighlightingStyle, code: &str) -> 
     })
 }
 
+/// Parses a rhai script for syntax highlighting
 fn parse_rhai(input: &str) -> IResult<&str, Vec<Token>> {
     map(many1(rhai_content(0)), |v| {
         v.into_iter().flatten().collect()
@@ -47,6 +51,7 @@ fn parse_rhai(input: &str) -> IResult<&str, Vec<Token>> {
     .parse(input)
 }
 
+/// Parses any token at the given level of scope hierarchy
 fn rhai_content(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
     move |input| {
         alt((
@@ -66,6 +71,7 @@ fn rhai_content(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
     }
 }
 
+/// Parses a function name
 fn function(input: &str) -> IResult<&str, Token> {
     map(
         (
@@ -77,6 +83,7 @@ fn function(input: &str) -> IResult<&str, Token> {
     .parse(input)
 }
 
+/// Parses a variable name
 fn variable(input: &str) -> IResult<&str, Token> {
     map(recognize(many1(alt((alphanumeric1, tag("_"))))), |s| {
         Token::new(s, TokenType::Variable)
@@ -84,6 +91,7 @@ fn variable(input: &str) -> IResult<&str, Token> {
     .parse(input)
 }
 
+/// Parses a keyword from the list of current rhai keywords and custom additions
 fn keyword(input: &str) -> IResult<&str, Token> {
     map(
         recognize((
@@ -136,7 +144,7 @@ fn keyword(input: &str) -> IResult<&str, Token> {
                     tag("rewind"),
                     tag("checkpoint"),
                     tag("restore"),
-                ))
+                )),
             )),
             peek(not(alt((alphanumeric1, tag("_"))))),
         )),
@@ -145,6 +153,7 @@ fn keyword(input: &str) -> IResult<&str, Token> {
     .parse(input)
 }
 
+/// Parses an operator, including punctuation
 fn operator(input: &str) -> IResult<&str, Token> {
     map(
         alt((
@@ -167,10 +176,12 @@ fn operator(input: &str) -> IResult<&str, Token> {
     .parse(input)
 }
 
+/// Parses a numeric immediate
 fn immediate(input: &str) -> IResult<&str, Token> {
     map(recognize_float, |s| Token::new(s, TokenType::Immediate)).parse(input)
 }
 
+/// Parses a scope at the given level of hierarchy with the given opening and closing delimiters
 fn scope(
     level: u32,
     open: &'static str,
@@ -225,7 +236,7 @@ fn string_literal(input: &str) -> IResult<&str, Vec<Token>> {
     .parse(input)
 }
 
-/// Parses escape characters in strings, currently supporting `\\`, `\"` `\n`, `\t`
+/// Parses escape characters in strings
 fn escaped(input: &str) -> IResult<&str, Token> {
     map(
         alt((
@@ -244,6 +255,7 @@ fn escaped(input: &str) -> IResult<&str, Token> {
     .parse(input)
 }
 
+/// Parses a rhai comment
 fn comment(input: &str) -> IResult<&str, Vec<Token>> {
     map(
         (tag("//"), recognize(many1(none_of("\n"))), tag("\n")),
