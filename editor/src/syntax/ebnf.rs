@@ -5,7 +5,7 @@ use nom::{
     bytes::complete::tag,
     character::complete::{digit1, none_of, one_of},
     combinator::{map, opt, recognize},
-    multi::{many1, many_m_n},
+    multi::{many0, many1, many_m_n},
 };
 use nom::{IResult, Parser};
 use nom_unicode::complete::{space0, space1};
@@ -284,7 +284,7 @@ fn string_literal(input: &str) -> IResult<&str, Vec<Token>> {
     map(
         (
             tag("\""),
-            many1(alt((
+            many0(alt((
                 escaped,
                 map(recognize(many1(none_of("\"\\"))), |s| {
                     Token::new(s, TokenType::String)

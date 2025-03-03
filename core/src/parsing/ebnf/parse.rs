@@ -8,7 +8,7 @@ use nom::{
         one_of,
     },
     combinator::{map, opt, recognize},
-    multi::{many1, many_m_n, separated_list1},
+    multi::{many0, many1, many_m_n, separated_list1},
     sequence::{delimited, pair},
     IResult,
 };
@@ -284,7 +284,7 @@ fn placeholder(input: &str) -> IResult<&str, String> {
 
 /// Parses a string literal
 fn literal(input: &str) -> IResult<&str, Vec<char>> {
-    delimited(tag("\""), many1(alt((escaped, none_of("\"")))), tag("\"")).parse(input)
+    delimited(tag("\""), many0(alt((escaped, none_of("\"")))), tag("\"")).parse(input)
 }
 
 /// Parses escape characters in strings, currently supporting `\\`, `\"` `\n`, `\t`
