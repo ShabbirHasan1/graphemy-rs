@@ -58,6 +58,7 @@ impl Default for MainWindow {
 impl App for MainWindow {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if self.startup {
+            self.startup = false;
             let mut fonts = egui::text::FontDefinitions::default();
 
             fonts.font_data.insert("dejavusans".to_string(), std::sync::Arc::new(FontData::from_static(include_bytes!("../fonts/DejaVuSans.ttf"))));
