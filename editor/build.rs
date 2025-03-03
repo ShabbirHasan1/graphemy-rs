@@ -15,11 +15,15 @@ fn main() {
         std::io::copy(&mut std::io::Cursor::new(content), &mut zip_file).unwrap();
         let mut archive = ZipArchive::new(fs::File::open("fonts/dejavu.zip").unwrap()).unwrap();
         {
-            let mut sans = archive.by_name("dejavu-fonts-ttf-2.37/ttf/DejaVuSans.ttf").unwrap();
+            let mut sans = archive
+                .by_name("dejavu-fonts-ttf-2.37/ttf/DejaVuSans.ttf")
+                .unwrap();
             let mut sans_file = fs::File::create("fonts/DejaVuSans.ttf").unwrap();
             std::io::copy(&mut sans, &mut sans_file).unwrap();
         }
-        let mut mono = archive.by_name("dejavu-fonts-ttf-2.37/ttf/DejaVuSansMono.ttf").unwrap();
+        let mut mono = archive
+            .by_name("dejavu-fonts-ttf-2.37/ttf/DejaVuSansMono.ttf")
+            .unwrap();
         let mut mono_file = fs::File::create("fonts/DejaVuSansMono.ttf").unwrap();
         std::io::copy(&mut mono, &mut mono_file).unwrap();
     }

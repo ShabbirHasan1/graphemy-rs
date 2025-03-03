@@ -61,10 +61,28 @@ impl App for MainWindow {
             self.startup = false;
             let mut fonts = egui::text::FontDefinitions::default();
 
-            fonts.font_data.insert("dejavusans".to_string(), std::sync::Arc::new(FontData::from_static(include_bytes!("../fonts/DejaVuSans.ttf"))));
-            fonts.font_data.insert("dejavumono".to_string(), std::sync::Arc::new(FontData::from_static(include_bytes!("../fonts/DejaVuSansMono.ttf"))));
-            fonts.families.get_mut(&egui::FontFamily::Proportional).unwrap().insert(0, "dejavusans".to_string());
-            fonts.families.get_mut(&egui::FontFamily::Monospace).unwrap().insert(0, "dejavumono".to_string());
+            fonts.font_data.insert(
+                "dejavusans".to_string(),
+                std::sync::Arc::new(FontData::from_static(include_bytes!(
+                    "../fonts/DejaVuSans.ttf"
+                ))),
+            );
+            fonts.font_data.insert(
+                "dejavumono".to_string(),
+                std::sync::Arc::new(FontData::from_static(include_bytes!(
+                    "../fonts/DejaVuSansMono.ttf"
+                ))),
+            );
+            fonts
+                .families
+                .get_mut(&egui::FontFamily::Proportional)
+                .unwrap()
+                .insert(0, "dejavusans".to_string());
+            fonts
+                .families
+                .get_mut(&egui::FontFamily::Monospace)
+                .unwrap()
+                .insert(0, "dejavumono".to_string());
 
             ctx.set_fonts(fonts);
 
