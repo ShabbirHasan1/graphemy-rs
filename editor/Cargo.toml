@@ -20,3 +20,11 @@ egui-modal = "0.6.0"
 png = "0.17.13"
 nom = "8.0.0"
 nom-unicode = "0.4.0"
+
+[build-dependencies]
+zip = "2.2.3"
+
+[build-dependencies.reqwest]
+version = "0.12.12"
+default-features = false
+features = ["http2", "rustls-tls", "blocking"] 

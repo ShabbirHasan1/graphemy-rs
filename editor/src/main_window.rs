@@ -1,4 +1,5 @@
 use eframe::App;
+use egui::FontData;
 use std::path;
 
 use super::{
@@ -31,6 +32,8 @@ pub struct MainWindow {
     editor_counter: i32,
     /// The modified state of the current file
     modified: bool,
+    /// Whether this is the first frame
+    startup: bool,
 }
 
 impl Default for MainWindow {
@@ -47,23 +50,35 @@ impl Default for MainWindow {
             help: help_window::HelpWindow::new(),
             editor_counter: 0,
             modified: false,
+            startup: true,
         }
     }
 }
 
 impl App for MainWindow {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        ctx.set_visuals(egui::Visuals {
-            window_shadow: egui::epaint::Shadow {
-                offset: (8.0, 8.0).into(),
-                color: egui::Color32::from_black_alpha(80),
+        if self.startup {
+            let mut fonts = egui::text::FontDefinitions::default();
+
+            fonts.font_data.insert("dejavusans".to_string(), std::sync::Arc::new(FontData::from_static(include_bytes!("../fonts/DejaVuSans.ttf"))));
+            fonts.font_data.insert("dejavumono".to_string(), std::sync::Arc::new(FontData::from_static(include_bytes!("../fonts/DejaVuSansMono.ttf"))));
+            fonts.families.get_mut(&egui::FontFamily::Proportional).unwrap().insert(0, "dejavusans".to_string());
+            fonts.families.get_mut(&egui::FontFamily::Monospace).unwrap().insert(0, "dejavumono".to_string());
+
+            ctx.set_fonts(fonts);
+
+            ctx.set_visuals(egui::Visuals {
+                window_shadow: egui::epaint::Shadow {
+                    offset: (8.0, 8.0).into(),
+                    color: egui::Color32::from_black_alpha(80),
+                    ..Default::default()
+                },
+                window_rounding: egui::Rounding::same(2.0),
+                menu_rounding: egui::Rounding::ZERO,
+                popup_shadow: egui::epaint::Shadow::NONE,
                 ..Default::default()
-            },
-            window_rounding: egui::Rounding::same(2.0),
-            menu_rounding: egui::Rounding::ZERO,
-            popup_shadow: egui::epaint::Shadow::NONE,
-            ..Default::default()
-        });
+            });
+        }
         menu_bar::show(
             &mut self.cur_file,
             &mut self.cur_filename,
