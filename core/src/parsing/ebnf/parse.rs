@@ -3,9 +3,12 @@ use super::*;
 use nom::{
     branch::alt,
     bytes::complete::tag,
-    character::complete::{digit1, none_of},
-    combinator::{map, opt},
-    multi::{many1, separated_list1},
+    character::{
+        complete::{digit1, none_of},
+        one_of,
+    },
+    combinator::{map, opt, recognize},
+    multi::{many1, many_m_n, separated_list1},
     sequence::{delimited, pair},
     IResult,
 };
@@ -29,13 +32,24 @@ fn char_class_def(input: &str) -> IResult<&str, EbnfStatement> {
             space0,
             tag("::"),
             space0,
-            separated_list1(space1, alt((literal, many1(none_of("\n\t ;"))))),
+            separated_list1(
+                space1,
+                alt((
+                    map(ebnf_comment, |_| None),
+                    map(literal, |s| Some(s)),
+                    map(many1(none_of("\n\t ;")), |s| Some(s)),
+                )),
+            ),
             space0,
             tag(";"),
         ),
         |(name, _, _, _, chars, _, _)| EbnfStatement::CharacterClass {
             name,
-            characters: chars.into_iter().map(|c| c.into_iter().collect()).collect(),
+            characters: chars
+                .into_iter()
+                .filter_map(|o| o)
+                .map(|c| c.into_iter().collect())
+                .collect(),
         },
     )
     .parse(input)
@@ -69,7 +83,7 @@ fn ebnf_rule_def(input: &str) -> IResult<&str, EbnfStatement> {
 }
 
 fn ebnf_comment(input: &str) -> IResult<&str, EbnfStatement> {
-    map((tag("#"), many1(none_of("\n"))), |(_, _)| {
+    map((tag("//"), many1(none_of("\n"))), |(_, _)| {
         EbnfStatement::Comment
     })
     .parse(input)
@@ -90,55 +104,23 @@ fn ebnf_comment(input: &str) -> IResult<&str, EbnfStatement> {
 /// Each of these functions parses the elements in the level it is listed as and any in higher levels, with priority in reverse
 /// order of this list.
 fn ebnf_element(input: &str) -> IResult<&str, EbnfElement> {
-    alt((
-        ebnf_concat,
-        ebnf_alternative,
-        ebnf_mapping,
-        ebnf_repeat,
-        ebnf_lookahead,
-        ebnf_recognize,
-        ebnf_group,
-        ebnf_name,
-        ebnf_eof,
-        map(literal, |lit| {
-            EbnfElement::Literal(lit.into_iter().collect())
-        }),
-        map(placeholder, EbnfElement::Placeholder),
-    ))
-    .parse(input)
+    alt((ebnf_concat, ebnf_alternative, ebnf_element_low_precedence)).parse(input)
 }
 
 /// Parses an element. See [ebnf_element]
 fn ebnf_element_low_precedence(input: &str) -> IResult<&str, EbnfElement> {
-    alt((
-        ebnf_mapping,
-        ebnf_repeat,
-        ebnf_lookahead,
-        ebnf_recognize,
-        ebnf_group,
-        ebnf_name,
-        ebnf_eof,
-        map(literal, |lit| {
-            EbnfElement::Literal(lit.into_iter().collect())
-        }),
-        map(placeholder, EbnfElement::Placeholder),
-    ))
-    .parse(input)
+    alt((ebnf_mapping, ebnf_element_mid_precedence)).parse(input)
 }
 
 /// Parses an element. See [ebnf_element]
 fn ebnf_element_mid_precedence(input: &str) -> IResult<&str, EbnfElement> {
     alt((
+        map(ebnf_comment, |_| EbnfElement::Literal("".to_string())),
         ebnf_repeat,
         ebnf_lookahead,
         ebnf_recognize,
-        ebnf_group,
-        ebnf_name,
-        ebnf_eof,
-        map(literal, |lit| {
-            EbnfElement::Literal(lit.into_iter().collect())
-        }),
-        map(placeholder, EbnfElement::Placeholder),
+        ebnf_replace,
+        ebnf_element_high_precedence,
     ))
     .parse(input)
 }
@@ -275,6 +257,23 @@ fn ebnf_name(input: &str) -> IResult<&str, EbnfElement> {
     .parse(input)
 }
 
+/// Parses a replaced element `elem:"replace"`
+fn ebnf_replace(input: &str) -> IResult<&str, EbnfElement> {
+    map(
+        (
+            ebnf_element_high_precedence,
+            space0,
+            tag(":"),
+            space0,
+            literal,
+        ),
+        |(elem, _, _, _, replace)| {
+            EbnfElement::Replace(Box::new(elem), replace.into_iter().collect())
+        },
+    )
+    .parse(input)
+}
+
 /// Parses a placeholder name
 fn placeholder(input: &str) -> IResult<&str, String> {
     map(many1(none_of("\n\t\" :;-+*#|[](){}=<>?")), |s| {
@@ -295,6 +294,33 @@ fn escaped(input: &str) -> IResult<&str, char> {
         map(tag("\\\""), |_| '\"'),
         map(tag("\\n"), |_| '\n'),
         map(tag("\\t"), |_| '\t'),
+        map(
+            (
+                tag("\\x"),
+                recognize(many_m_n(2, 2, one_of("012345679abcdefABCDEF"))),
+            ),
+            |(_, digits)| {
+                char::from_u32(u32::from_str_radix(digits, 16).unwrap()).unwrap_or_default()
+            },
+        ),
+        map(
+            (
+                tag("\\u"),
+                recognize(many_m_n(4, 4, one_of("012345679abcdefABCDEF"))),
+            ),
+            |(_, digits)| {
+                char::from_u32(u32::from_str_radix(digits, 16).unwrap()).unwrap_or_default()
+            },
+        ),
+        map(
+            (
+                tag("\\U"),
+                recognize(many_m_n(8, 8, one_of("012345679abcdefABCDEF"))),
+            ),
+            |(_, digits)| {
+                char::from_u32(u32::from_str_radix(digits, 16).unwrap()).unwrap_or_default()
+            },
+        ),
     ))
     .parse(input)
 }

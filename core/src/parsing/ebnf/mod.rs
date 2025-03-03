@@ -38,6 +38,10 @@ impl EbnfSpecification {
 
     /// Checks the validity of the rules in the specification (NYI)
     pub fn check(&self) -> Result<(), EbnfParserError> {
+        for (name, (rule, _)) in &self.rules {
+            rule.check(self)
+                .map_err(|e| EbnfParserError::InvalidRule(name.clone(), e))?;
+        }
         Ok(())
     }
 }
@@ -46,6 +50,8 @@ impl EbnfSpecification {
 pub enum EbnfParserError {
     #[error("could not parse rule \'{0}\'")]
     RuleParse(String),
+    #[error("rule \'{0}\' is invalid: {1}")]
+    InvalidRule(String, EbnfRuleError),
     #[error("fatal parser error: {0}")]
     ParserError(String),
 }
@@ -105,11 +111,13 @@ impl TryFrom<&str> for EbnfSpecification {
             }
             EbnfStatement::Comment => {}
         });
-        Ok(Self {
+        let res = Self {
             classes,
             rules,
             rule_priority,
-        })
+        };
+        res.check()?;
+        Ok(res)
     }
 }
 
@@ -297,6 +305,8 @@ enum EbnfElement {
     Name(Box<EbnfElement>),
     /// Matches the end of the input string
     Eof,
+    /// Matches an element and replaces the output by a static string
+    Replace(Box<EbnfElement>, String),
 }
 
 /// Types of [EbnfElement::Repeat] elements
@@ -308,6 +318,16 @@ enum RepeatType {
     AtLeastOne,
     /// Repetitions in the given (inclusive) range. (`{m,n}`, `?` shorthand for `{0,1}`)
     Between(usize, usize),
+}
+
+#[derive(Debug, Clone, Error)]
+pub enum EbnfRuleError {
+    #[error("may cause recursion")]
+    CanRecurse,
+    #[error("may loop infinitely")]
+    CanLoop,
+    #[error("may match an empty string")]
+    CanMatchEmpty,
 }
 
 impl EbnfElement {
@@ -422,6 +442,11 @@ impl EbnfElement {
             Self::Eof => {
                 nom::combinator::map(nom::combinator::eof, |_| EbnfParseResult::Empty).parse(input)
             }
+            Self::Replace(inner, replace) => nom::combinator::map(
+                |inp| inner.parse(inp, spec),
+                |_| EbnfParseResult::Leaf(replace.clone()),
+            )
+            .parse(input),
         }
     }
 
@@ -437,6 +462,102 @@ impl EbnfElement {
             |elem| EbnfParseResult::Named(Box::new(elem), name_override.to_string()),
         )
         .parse(input)
+    }
+
+    fn check(&self, spec: &EbnfSpecification) -> Result<(), EbnfRuleError> {
+        if self.can_recurse(spec, Vec::new()) {
+            Err(EbnfRuleError::CanRecurse)
+        } else if self.can_match_empty(spec, Vec::new()) {
+            Err(EbnfRuleError::CanMatchEmpty)
+        } else if self.can_loop(spec, Vec::new()) {
+            Err(EbnfRuleError::CanLoop)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn can_recurse(&self, spec: &EbnfSpecification, mut visited: Vec<String>) -> bool {
+        match self {
+            Self::Alternative(items) => items.iter().any(|i| i.can_recurse(spec, visited.clone())),
+            Self::Concat(items) => items.iter().any(|i| i.can_recurse(spec, visited.clone())),
+            Self::Group(item)
+            | Self::Lookahead(item)
+            | Self::Mapping(item, _)
+            | Self::Recognize(item)
+            | Self::Repeat(item, _) => item.can_recurse(spec, visited),
+            Self::Placeholder(name) => {
+                if visited.contains(name) {
+                    true
+                } else {
+                    spec.rules
+                        .get(name)
+                        .map(|(i, _)| {
+                            visited.push(name.clone());
+                            i.can_recurse(spec, visited)
+                        })
+                        .unwrap_or(false)
+                }
+            }
+            _ => false,
+        }
+    }
+
+    fn can_match_empty(&self, spec: &EbnfSpecification, mut visited: Vec<String>) -> bool {
+        match self {
+            Self::Alternative(items) => items
+                .iter()
+                .any(|i| i.can_match_empty(spec, visited.clone())),
+            Self::Concat(items) => items
+                .iter()
+                .all(|i| i.can_match_empty(spec, visited.clone())),
+            Self::Group(item)
+            | Self::Lookahead(item)
+            | Self::Mapping(item, _)
+            | Self::Recognize(item)
+            | Self::Repeat(item, RepeatType::AtLeastOne) => item.can_match_empty(spec, visited),
+            Self::Repeat(item, RepeatType::Between(n, _)) => {
+                (*n > 0) || item.can_match_empty(spec, visited)
+            }
+            Self::Repeat(_, RepeatType::Any) => true,
+            Self::Placeholder(name) => {
+                if visited.contains(name) {
+                    true
+                } else {
+                    if let Some(rule) = spec.rules.get(name) {
+                        visited.push(name.clone());
+                        rule.0.can_match_empty(spec, visited)
+                    } else if let Some(class) = spec.classes.get(name) {
+                        class.contains(&"".to_string())
+                    } else {
+                        false
+                    }
+                }
+            }
+            Self::Literal(s) => s == "",
+            _ => false,
+        }
+    }
+
+    fn can_loop(&self, spec: &EbnfSpecification, mut visited: Vec<String>) -> bool {
+        match self {
+            Self::Alternative(items) => items.iter().any(|i| i.can_loop(spec, visited.clone())),
+            Self::Concat(items) => items.iter().any(|i| i.can_loop(spec, visited.clone())),
+            Self::Repeat(item, RepeatType::Any) => item.can_match_empty(spec, Vec::new()),
+            Self::Group(item)
+            | Self::Lookahead(item)
+            | Self::Mapping(item, _)
+            | Self::Recognize(item)
+            | Self::Repeat(item, _) => item.can_loop(spec, visited),
+            Self::Placeholder(name) => spec
+                .rules
+                .get(name)
+                .map(|(i, _)| {
+                    visited.push(name.to_string());
+                    i.can_loop(spec, visited)
+                })
+                .unwrap_or(false),
+            _ => false,
+        }
     }
 }
 

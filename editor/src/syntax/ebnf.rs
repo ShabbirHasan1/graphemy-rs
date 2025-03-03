@@ -5,7 +5,7 @@ use nom::{
     bytes::complete::tag,
     character::complete::{digit1, none_of, one_of},
     combinator::{map, opt, recognize},
-    multi::many1,
+    multi::{many1, many_m_n},
 };
 use nom::{IResult, Parser};
 use nom_unicode::complete::{space0, space1};
@@ -119,6 +119,7 @@ fn category(input: &str) -> IResult<&str, Vec<Token>> {
             tag("::"),
             many1(alt((
                 string_literal,
+                comment,
                 map(recognize(many1(none_of(" \t\n;"))), |s| {
                     vec![Token::new(s, TokenType::String)]
                 }),
@@ -147,7 +148,12 @@ fn category(input: &str) -> IResult<&str, Vec<Token>> {
 /// Parses a commment
 fn comment(input: &str) -> IResult<&str, Vec<Token>> {
     map(
-        (space0, tag("#"), recognize(many1(none_of("\n"))), tag("\n")),
+        (
+            space0,
+            tag("//"),
+            recognize(many1(none_of("\n"))),
+            tag("\n"),
+        ),
         |(spc, start, comment, newline)| {
             vec![
                 Token::new(spc, TokenType::Default),
@@ -165,7 +171,9 @@ fn rule_content(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
     move |input| {
         map(
             many1(alt((
-                scope(level),
+                scope(level, "(", ")"),
+                scope(level, "[", "]"),
+                comment,
                 string_literal,
                 map(special_char, |t| vec![t]),
                 assignment,
@@ -181,15 +189,19 @@ fn rule_content(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
 }
 
 /// Parses a parenthesized scope at the given level
-fn scope(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
+fn scope(
+    level: u32,
+    open: &'static str,
+    close: &'static str,
+) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
     move |input| {
         map(
             (
-                tag("("),
+                tag(open),
                 space0,
                 rule_content(level + 1),
                 space0,
-                opt(tag(")")),
+                opt(tag(close)),
             ),
             |(opn, spc1, mut content, spc2, cls_opt)| {
                 let mut res = vec![
@@ -210,9 +222,10 @@ fn scope(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
 
 /// Parses an EBNF operator
 fn operator(input: &str) -> IResult<&str, Token> {
-    map(alt((tag("|"), tag(">>"), tag("#"), tag("->"))), |op| {
-        Token::new(op, TokenType::Operator)
-    })
+    map(
+        alt((tag("|"), tag(">>"), tag("#"), tag("->"), tag(":"))),
+        |op| Token::new(op, TokenType::Operator),
+    )
     .parse(input)
 }
 
@@ -292,7 +305,15 @@ fn string_literal(input: &str) -> IResult<&str, Vec<Token>> {
 /// Parses escape characters in strings, currently supporting `\\`, `\"` `\n`, `\t`
 fn escaped(input: &str) -> IResult<&str, Token> {
     map(
-        alt((tag("\\\\"), tag("\\\""), tag("\\n"), tag("\\t"))),
+        alt((
+            tag("\\\\"),
+            tag("\\\""),
+            tag("\\n"),
+            tag("\\t"),
+            recognize((tag("\\x"), many_m_n(2, 2, one_of("0123456789abcdefABCDEF")))),
+            recognize((tag("\\u"), many_m_n(4, 4, one_of("0123456789abcdefABCDEF")))),
+            recognize((tag("\\U"), many_m_n(8, 8, one_of("0123456789abcdefABCDEF")))),
+        )),
         |s| Token::new(s, TokenType::Immediate),
     )
     .parse(input)
