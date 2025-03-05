@@ -212,17 +212,27 @@ fn anchor_panel(
 
             ui.horizontal(|ui| {
                 ui.label("x ");
-                ui.add_sized(
-                    [250.0, 20.0],
-                    TextEdit::singleline(expr_x).layouter(&mut layouter),
-                );
+                if ui
+                    .add_sized(
+                        [250.0, 20.0],
+                        TextEdit::singleline(expr_x).layouter(&mut layouter),
+                    )
+                    .changed()
+                {
+                    *modified = true;
+                }
             });
             ui.horizontal(|ui| {
                 ui.label("y ");
-                ui.add_sized(
-                    [250.0, 20.0],
-                    TextEdit::singleline(expr_y).layouter(&mut layouter),
-                );
+                if ui
+                    .add_sized(
+                        [250.0, 20.0],
+                        TextEdit::singleline(expr_y).layouter(&mut layouter),
+                    )
+                    .changed()
+                {
+                    *modified = true;
+                }
             });
         }
     }

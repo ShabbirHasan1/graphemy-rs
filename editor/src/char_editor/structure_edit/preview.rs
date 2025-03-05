@@ -277,12 +277,12 @@ impl<'a> ComponentPreview<'a> {
         let resolved_pos = comp
             .pos
             .resolve(transform, partially_resolved, &None, false)
-            .unwrap();
+            .unwrap_or_default();
         let anchor = if !comp.pos.anchor.is_origin() {
             Some(
                 comp.pos
                     .resolve(transform, partially_resolved, &None, true)
-                    .unwrap(),
+                    .unwrap_or_default(),
             )
         } else {
             None
@@ -314,11 +314,11 @@ impl<'a> ComponentPreview<'a> {
     ) -> Self {
         let resolved_pos = next
             .resolve(transform, partially_resolved, &None, false)
-            .unwrap();
+            .unwrap_or_default();
         let anchor = if !next.anchor.is_origin() {
             Some(
                 next.resolve(transform, partially_resolved, &None, true)
-                    .unwrap(),
+                    .unwrap_or_default(),
             )
         } else {
             None

@@ -9,7 +9,7 @@ use nom::{
     number::complete::recognize_float,
 };
 use nom::{IResult, Parser};
-use nom_unicode::complete::space0;
+use nom_unicode::complete::{space0, space1};
 
 use super::{HighlightingStyle, Token, TokenType};
 
@@ -46,7 +46,14 @@ pub fn highlight(ctx: &egui::Context, theme: &HighlightingStyle, code: &str) -> 
 /// Parses a position expression into tokens. This parser is more permissive than the one used to generate the AST.
 fn parse_pos_expr(input: &str) -> IResult<&str, Vec<Token>> {
     map(
-        many1(alt((scope, function, immediate, operator, variable))),
+        many1(alt((
+            scope,
+            function,
+            immediate,
+            operator,
+            variable,
+            map(space1, |s| vec![Token::new(s, TokenType::Default)]),
+        ))),
         |sub| sub.into_iter().flatten().collect(),
     )
     .parse(input)

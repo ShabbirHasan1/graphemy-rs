@@ -336,7 +336,7 @@ impl EbnfElement {
         &'a self,
         input: &'a str,
         spec: &'a EbnfSpecification,
-    ) -> IResult<&str, EbnfParseResult> {
+    ) -> IResult<&'a str, EbnfParseResult> {
         match self {
             Self::Placeholder(name) => {
                 if let Some(chars) = spec.classes.get(name) {
@@ -456,7 +456,7 @@ impl EbnfElement {
         input: &'a str,
         spec: &'a EbnfSpecification,
         name_override: &str,
-    ) -> IResult<&str, EbnfParseResult> {
+    ) -> IResult<&'a str, EbnfParseResult> {
         nom::combinator::map(
             |inp| self.parse(inp, spec),
             |elem| EbnfParseResult::Named(Box::new(elem), name_override.to_string()),

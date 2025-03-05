@@ -16,6 +16,7 @@ use crate::character::{PartiallyResolvedChar, PosResolveError, SubCharacter};
 
 use super::CoordDirection;
 
+#[derive(Debug)]
 /// A position expression syntax tree node
 pub enum PosExpression {
     Immediate(f32),
@@ -69,7 +70,7 @@ impl PosExpression {
                 Ok(exp1.eval(resolver_state, components)?
                     % exp2.eval(resolver_state, components)?)
             }
-            Self::Min(exps) => exps.iter().fold(Ok(f32::MIN), |a, b| {
+            Self::Min(exps) => exps.iter().fold(Ok(f32::MAX), |a, b| {
                 Ok(a?.min(b.eval(resolver_state, components)?))
             }),
             Self::Max(exps) => exps.iter().fold(Ok(f32::MIN), |a, b| {
@@ -255,6 +256,7 @@ fn parse_comparison(input: &str) -> IResult<&str, PosExpression> {
     map(
         (
             parse_seq,
+            space0,
             alt((
                 tag("=="),
                 tag(">"),
@@ -263,9 +265,10 @@ fn parse_comparison(input: &str) -> IResult<&str, PosExpression> {
                 tag(">="),
                 tag("<="),
             )),
+            space0,
             parse_seq,
         ),
-        |(first, op, second)| match op {
+        |(first, _, op, _, second)| match op {
             "==" => PosExpression::Equal(Box::new(first), Box::new(second)),
             ">" => PosExpression::Greater(Box::new(first), Box::new(second)),
             "<" => PosExpression::Less(Box::new(first), Box::new(second)),

@@ -193,8 +193,7 @@ impl CharPosition {
                 let anchor_x = expr_x.eval(resolver_state, components)?;
                 let anchor_y = expr_y.eval(resolver_state, components)?;
                 let anchor_pos = Vec2::new(anchor_x, anchor_y);
-                Ok((Affine2::from_translation(anchor_pos) * *transform)
-                    .transform_point2(self.offset))
+                Ok(transform.transform_point2(self.offset + anchor_pos))
             }
         }
     }
