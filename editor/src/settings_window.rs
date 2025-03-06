@@ -251,9 +251,10 @@ impl SettingsWindow {
     /// Shows the line break settings tab
     fn show_linebreak(&mut self, ui: &mut egui::Ui) {
         let local_state_int = self.local_state.as_mut().unwrap();
+        let halfwidth = ui.available_width() / 2.0;
         ui.horizontal(|ui| {
             ui.label("Line Break Trigger");
-            ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
             let mut trig_selected = local_state_int.line_wrap.trigger.to_index();
             if egui::ComboBox::new("settings_linebreak_trig", "")
                 .show_index(ui, &mut trig_selected, 4, |idx| match idx {
@@ -273,7 +274,7 @@ impl SettingsWindow {
         });
         if let LineWrapTrigger::AllowedChars(chars) = &mut local_state_int.line_wrap.trigger {
             ui.horizontal(|ui| {
-                ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+                ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
                 if ui
                     .text_edit_multiline(&mut self.linebreak_allowed_local)
                     .changed()
@@ -288,7 +289,7 @@ impl SettingsWindow {
         }
         ui.horizontal(|ui| {
             ui.label("Line Break Offset");
-            ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
             let mut skip_selected = local_state_int.line_wrap.skip.to_index();
             if egui::ComboBox::new("settings_linebreak_offset", "")
                 .show_index(ui, &mut skip_selected, 2, |idx| match idx {
@@ -302,7 +303,7 @@ impl SettingsWindow {
             }
         });
         ui.horizontal(|ui| {
-            ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
             match &mut local_state_int.line_wrap.skip {
                 LineSkip::Static(v) => {
                     ui.add(egui::DragValue::new(&mut v.x).prefix("x "));
@@ -332,7 +333,7 @@ impl SettingsWindow {
         });
         ui.horizontal(|ui| {
             ui.label("Default Line Size");
-            ui.allocate_space((ui.available_width() - 400.0, 0.0).into());
+            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
             ui.add(egui::DragValue::new(
                 &mut local_state_int.line_wrap.default_size,
             ));
