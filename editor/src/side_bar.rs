@@ -59,7 +59,8 @@ impl SideBar {
                                 ret = Some(cmd);
                             }
                         }
-                        let uncat_label = ui.label("Uncategorized");
+                        let num_uncat = uncategorized.len();
+                        let uncat_label = ui.label(format!("Uncategorized ({num_uncat})"));
                         if let Some(_) = uncat_label.dnd_hover_payload::<DragChar>() {
                             ui.separator();
                         }
@@ -115,7 +116,8 @@ impl SideBar {
         let mut ret = None;
         let bgcolor_light = ui.visuals().widgets.inactive.bg_fill;
         ui.visuals_mut().widgets.inactive.bg_fill = Color32::TRANSPARENT;
-        let resp = egui::CollapsingHeader::new(name)
+        let num_chars = items.len();
+        let resp = egui::CollapsingHeader::new(format!("{name} ({num_chars})"))
             .default_open(true)
             .show_background(false)
             .show(ui, |ui| {
