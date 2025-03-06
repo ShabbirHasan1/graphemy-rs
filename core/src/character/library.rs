@@ -1,0 +1,139 @@
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+use super::CharDefinition;
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct CharLibrary {
+    library: HashMap<String, CharDefinition>,
+    categories: HashMap<String, Vec<String>>,
+    category_order: Vec<String>,
+    uncategorized: Vec<String>,
+}
+
+impl From<HashMap<String, CharDefinition>> for CharLibrary {
+    fn from(value: HashMap<String, CharDefinition>) -> Self {
+        let mut characters: Vec<_> = value.keys().map(|charname| charname.clone()).collect();
+        characters.sort();
+        Self {
+            library: value,
+            categories: HashMap::new(),
+            category_order: Vec::new(),
+            uncategorized: characters,
+        }
+    }
+}
+
+impl CharLibrary {
+    pub fn insert(&mut self, key: String, val: CharDefinition) -> Option<CharDefinition> {
+        self.uncategorized.push(key.clone());
+        self.library.insert(key, val)
+    }
+
+    pub fn get(&self, key: &String) -> Option<&CharDefinition> {
+        self.library.get(key)
+    }
+
+    pub fn contains_key(&self, key: &String) -> bool {
+        self.library.contains_key(key)
+    }
+
+    pub fn remove(&mut self, key: &String) -> Option<CharDefinition> {
+        self.uncategorized.retain(|name| *name != *key);
+        self.categories
+            .values_mut()
+            .for_each(|cat| cat.retain(|name| *name != *key));
+        self.library.remove(key)
+    }
+
+    pub fn list(&self) -> (Vec<(&str, Vec<&str>)>, Vec<&str>) {
+        (
+            self.category_order
+                .iter()
+                .map(|name| {
+                    (
+                        name.as_str(),
+                        self.categories
+                            .get(name)
+                            .unwrap()
+                            .iter()
+                            .map(|s| s.as_str())
+                            .collect(),
+                    )
+                })
+                .collect(),
+            self.uncategorized.iter().map(|s| s.as_str()).collect(),
+        )
+    }
+
+    pub fn categories(&self) -> Vec<&str> {
+        self.category_order.iter().map(|s| s.as_str()).collect()
+    }
+
+    pub fn add_category(&mut self, name: String) {
+        if name == "Uncategorized" {
+            return;
+        }
+        if self.categories.contains_key(&name) {
+            return;
+        }
+        self.categories.insert(name.clone(), Vec::new());
+        self.category_order.push(name);
+    }
+
+    pub fn remove_category(&mut self, name: &str) {
+        if let Some(chars) = self.categories.get_mut(name) {
+            chars.drain(0..).for_each(|ch| self.uncategorized.push(ch));
+            self.category_order.retain(|c| *c != *name);
+        }
+        self.categories.remove(name);
+    }
+
+    pub fn move_category(&mut self, name: &str, idx: usize) {
+        if idx < self.category_order.len() {
+            self.category_order.retain(|c| *c != *name);
+            self.category_order.insert(idx, name.to_string());
+        }
+    }
+
+    pub fn move_char(
+        &mut self,
+        ch_name: &str,
+        old_cat: Option<&str>,
+        new_cat: Option<&str>,
+        idx: Option<usize>,
+    ) {
+        if let Some(old) = old_cat {
+            self.categories
+                .get_mut(old)
+                .map(|chars| chars.retain(|ch| *ch != *ch_name));
+        } else {
+            self.uncategorized.retain(|ch| *ch != *ch_name);
+        }
+        if let Some(new) = new_cat {
+            if let Some(cat) = self.categories.get_mut(new) {
+                if let Some(i) = idx {
+                    if i <= cat.len() {
+                        cat.insert(i, ch_name.to_string());
+                    } else {
+                        cat.push(ch_name.to_string());
+                    }
+                } else {
+                    cat.push(ch_name.to_string());
+                }
+            } else {
+                self.uncategorized.push(ch_name.to_string());
+            }
+        } else {
+            if let Some(i) = idx {
+                if i <= self.uncategorized.len() {
+                    self.uncategorized.insert(i, ch_name.to_string());
+                } else {
+                    self.uncategorized.push(ch_name.to_string());
+                }
+            } else {
+                self.uncategorized.push(ch_name.to_string());
+            }
+        }
+    }
+}

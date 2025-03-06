@@ -95,6 +95,7 @@ impl App for MainWindow {
                 window_rounding: egui::Rounding::same(2.0),
                 menu_rounding: egui::Rounding::ZERO,
                 popup_shadow: egui::epaint::Shadow::NONE,
+                collapsing_header_frame: true,
                 ..Default::default()
             });
         }
@@ -111,7 +112,7 @@ impl App for MainWindow {
         );
         match &mut self.cur_file {
             Some(savefile) => {
-                let open_char_cmd = self.side_bar.update(&savefile.characters, ctx, _frame);
+                let open_char_cmd = self.side_bar.update(&mut savefile.characters, ctx, _frame);
                 if let Some(cmd) = open_char_cmd {
                     match cmd {
                         side_bar::OpenCharCmd::New => self.open_editors.push(
@@ -150,6 +151,23 @@ impl App for MainWindow {
                         }
                         side_bar::OpenCharCmd::Delete(name) => {
                             savefile.characters.remove(&name);
+                        }
+                        side_bar::OpenCharCmd::AddCategory(name) => {
+                            savefile.characters.add_category(name);
+                        }
+                        side_bar::OpenCharCmd::RemoveCategory(name) => {
+                            savefile.characters.remove_category(&name);
+                        }
+                        side_bar::OpenCharCmd::MoveToCategory { ch, old, new, idx } => {
+                            savefile.characters.move_char(
+                                &ch,
+                                old.as_ref().map(|s| s.as_str()),
+                                new.as_ref().map(|s| s.as_str()),
+                                idx,
+                            );
+                        }
+                        side_bar::OpenCharCmd::MoveCategory(name, idx) => {
+                            savefile.characters.move_category(&name, idx);
                         }
                     }
                     self.editor_counter += 1;

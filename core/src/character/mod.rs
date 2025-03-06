@@ -12,6 +12,8 @@ mod condition;
 pub use condition::*;
 mod stroke_settings;
 pub use stroke_settings::*;
+mod library;
+pub use library::*;
 
 use crate::layout::{typeset::typeset, LayoutError};
 use crate::parsing::*;

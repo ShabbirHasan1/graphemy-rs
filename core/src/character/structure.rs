@@ -290,5 +290,3 @@ impl CharDefinition {
             .map(|var| var.structure.clone())
     }
 }
-
-pub type CharLibrary = HashMap<String, CharDefinition>;
