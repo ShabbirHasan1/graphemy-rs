@@ -10,6 +10,7 @@ mod side_bar;
 mod syntax;
 mod typeset_editor;
 mod util;
+mod session;
 
 use main_window::MainWindow;
 

@@ -1,8 +1,8 @@
-use std::path;
+use std::path::{self, PathBuf};
 
 use graphemy::SaveFile;
 
-use super::{help_window, parser_editor, save_load, settings_window, typeset_editor};
+use super::{help_window, parser_editor, save_load, settings_window, typeset_editor, session};
 
 /// Renders the top menu bar
 pub fn show(
@@ -14,6 +14,7 @@ pub fn show(
     parser_editor: &mut parser_editor::ParserEditor,
     settings_window: &mut settings_window::SettingsWindow,
     help_window: &mut help_window::HelpWindow,
+    session: &session::SessionState,
     ctx: &egui::Context,
 ) {
     let file_active = cur_file.is_some();
@@ -26,9 +27,18 @@ pub fn show(
                     ui.close_menu();
                 }
                 if ui.small_button("Open").clicked() {
-                    save_load.load(modified);
+                    save_load.load(Some(session.recent_path().into()), modified);
                     ui.close_menu();
                 }
+                let recent = session.recent_files();
+                ui.menu_button("Open Recent", |ui| {
+                    for f in recent {
+                        if ui.small_button(f).clicked() {
+                            save_load.load_path(PathBuf::from(f), modified);
+                            ui.close_menu();
+                        }
+                    }
+                });
                 ui.add_enabled_ui(file_active, |ui| {
                     if ui.small_button("Save").clicked() {
                         save_load.save();

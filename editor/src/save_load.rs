@@ -1,4 +1,8 @@
+use std::path::PathBuf;
+
 use graphemy::save::{LoadError, SaveFile};
+
+use crate::session::SessionState;
 
 use super::{parser_editor, settings_window, typeset_editor, util};
 
@@ -16,14 +20,16 @@ pub enum SaveLoadState {
     SaveAs(egui_file::FileDialog, Option<NextAction>),
     /// Loading a new file
     Load(egui_file::FileDialog),
+    LoadFrom(PathBuf),
     /// Displaying an error dialog notifying the user that the file could not be loaded
     LoadFailed(LoadError),
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum NextAction {
     New,
     Load,
+    LoadFrom(PathBuf),
     Exit,
     Close,
 }
@@ -44,6 +50,7 @@ impl SaveLoadState {
         parser_editor: &mut parser_editor::ParserEditor,
         settings_window: &mut settings_window::SettingsWindow,
         modified: &mut bool,
+        session: &mut SessionState,
         ctx: &egui::Context,
     ) {
         match self {
@@ -58,7 +65,7 @@ impl SaveLoadState {
                 *self = Self::Idle;
             }
             Self::SaveOnClose(next) => {
-                let next = *next; // copy next action to get around borrow checker issues
+                let next = next.clone(); // copy next action to get around borrow checker issues
                 let modal = egui_modal::Modal::new(ctx, "confirm_close");
                 modal.show(|ui| {
                     modal.title(ui, "Confirm Close");
@@ -72,8 +79,9 @@ impl SaveLoadState {
                             match (&cur_file, &cur_filename) {
                                 (Some(savefile), Some(filename)) => {
                                     let _ = savefile.save(filename);
+                                    session.access_file(filename);
                                     self.go_next(
-                                        Some(next),
+                                        Some(next.clone()),
                                         ctx,
                                         cur_file,
                                         cur_filename,
@@ -84,9 +92,9 @@ impl SaveLoadState {
                                 }
                                 (Some(_), None) => {
                                     let mut dialog =
-                                        egui_file::FileDialog::save_file(None).apply_settings();
+                                        egui_file::FileDialog::save_file(Some(session.recent_path().into())).apply_settings();
                                     dialog.open();
-                                    *self = Self::SaveAs(dialog, Some(next));
+                                    *self = Self::SaveAs(dialog, Some(next.clone()));
                                 }
                                 _ => {
                                     *self = Self::Idle;
@@ -98,7 +106,7 @@ impl SaveLoadState {
                         }
                         if modal.caution_button(ui, "Discard").clicked() {
                             self.go_next(
-                                Some(next),
+                                Some(next.clone()),
                                 ctx,
                                 cur_file,
                                 cur_filename,
@@ -114,6 +122,7 @@ impl SaveLoadState {
             Self::Save => {
                 if let Some(filename) = cur_filename {
                     let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
+                    session.access_file(filename);
                     *modified = false;
                     *self = Self::Idle;
                 } else {
@@ -130,8 +139,9 @@ impl SaveLoadState {
                         filename.set_extension("gmy");
                         *cur_filename = Some(filename.clone());
                         let _ = cur_file.as_ref().unwrap().save(&filename);
+                        session.access_file(&filename);
                         *modified = false;
-                        let next = *next;
+                        let next = next.clone();
                         self.go_next(
                             next,
                             ctx,
@@ -151,15 +161,17 @@ impl SaveLoadState {
             Self::Load(dialog) => {
                 util::blackout(ctx);
                 if dialog.show(ctx).selected() {
-                    if let Some(file) = dialog.path() {
-                        *cur_filename = Some(file.to_path_buf());
-                        match SaveFile::load(&file.to_path_buf()) {
+                    if let Some(filename) = dialog.path() {
+                        let filename_buf = filename.to_path_buf();
+                        match SaveFile::load(&filename_buf) {
                             Ok(savefile) => {
                                 typesetter.clear();
                                 parser_editor.clear();
                                 settings_window.close();
                                 *cur_file = Some(savefile);
                                 *modified = false;
+                                session.access_file(&filename_buf);
+                                *cur_filename = Some(filename_buf);
                                 *self = Self::Idle;
                             }
                             Err(e) => *self = Self::LoadFailed(e),
@@ -167,6 +179,22 @@ impl SaveLoadState {
                     }
                 } else if !dialog.visible() {
                     *self = Self::Idle;
+                }
+            }
+            Self::LoadFrom(filename) => {
+                let filename_buf = filename.to_path_buf();
+                match SaveFile::load(&filename_buf) {
+                    Ok(savefile) => {
+                        typesetter.clear();
+                        parser_editor.clear();
+                        settings_window.close();
+                        *cur_file = Some(savefile);
+                        *modified = false;
+                        session.access_file(&filename_buf);
+                        *cur_filename = Some(filename_buf);
+                        *self = Self::Idle;
+                    }
+                    Err(e) => *self = Self::LoadFailed(e),
                 }
             }
             Self::LoadFailed(err) => {
@@ -212,6 +240,14 @@ impl SaveLoadState {
                 let mut dialog = egui_file::FileDialog::open_file(None).apply_settings();
                 dialog.open();
                 *self = Self::Load(dialog)
+            }
+            Some(NextAction::LoadFrom(filename)) => {
+                *cur_file = None;
+                *cur_filename = None;
+                typesetter.clear();
+                parser_editor.clear();
+                settings_window.close();
+                *self = Self::LoadFrom(filename)
             }
             Some(NextAction::Exit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Some(NextAction::Close) => {
@@ -263,13 +299,21 @@ impl SaveLoadState {
         *self = Self::Save;
     }
 
-    pub fn load(&mut self, modified: bool) {
+    pub fn load(&mut self, initial_path: Option<PathBuf>, modified: bool) {
         if modified {
             *self = Self::SaveOnClose(NextAction::Load)
         } else {
-            let mut dialog = egui_file::FileDialog::open_file(None).apply_settings();
+            let mut dialog = egui_file::FileDialog::open_file(initial_path).apply_settings();
             dialog.open();
             *self = Self::Load(dialog)
+        }
+    }
+
+    pub fn load_path(&mut self, path: PathBuf, modified: bool) {
+        if modified {
+            *self = Self::SaveOnClose(NextAction::LoadFrom(path))
+        } else {
+            *self = Self::LoadFrom(path)
         }
     }
 

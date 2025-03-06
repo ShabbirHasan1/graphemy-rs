@@ -4,7 +4,7 @@ use std::path;
 
 use super::{
     char_editor, help_window, menu_bar, parser_editor, save_load, settings_window, side_bar,
-    typeset_editor,
+    typeset_editor, session
 };
 use graphemy::SaveFile;
 
@@ -34,6 +34,7 @@ pub struct MainWindow {
     modified: bool,
     /// Whether this is the first frame
     startup: bool,
+    session: session::SessionState,
 }
 
 impl Default for MainWindow {
@@ -51,6 +52,7 @@ impl Default for MainWindow {
             editor_counter: 0,
             modified: false,
             startup: true,
+            session: session::SessionState::default()
         }
     }
 }
@@ -98,6 +100,8 @@ impl App for MainWindow {
                 collapsing_header_frame: true,
                 ..Default::default()
             });
+
+            self.session = session::SessionState::load();
         }
         menu_bar::show(
             &mut self.cur_file,
@@ -108,6 +112,7 @@ impl App for MainWindow {
             &mut self.parser_editor,
             &mut self.settings,
             &mut self.help,
+            &self.session,
             ctx,
         );
         match &mut self.cur_file {
@@ -201,7 +206,7 @@ impl App for MainWindow {
                             self.save_load.create(self.modified);
                         }
                         if ui.button("Open").clicked() {
-                            self.save_load.load(false);
+                            self.save_load.load(Some(self.session.recent_path().into()), false);
                         }
                         if ui.button("Exit").clicked() {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close)
@@ -227,6 +232,7 @@ impl App for MainWindow {
             &mut self.parser_editor,
             &mut self.settings,
             &mut self.modified,
+            &mut self.session,
             ctx,
         );
         self.help.show(ctx);

@@ -20,6 +20,9 @@ egui-modal = "0.6.0"
 png = "0.17.13"
 nom = "8.0.0"
 nom-unicode = "0.4.0"
+serde = { version = "1.0.190", features = ["derive"] }
+toml = "0.8.20"
+dirs = "6.0.0"
 
 [build-dependencies]
 zip = "2.2.3"
