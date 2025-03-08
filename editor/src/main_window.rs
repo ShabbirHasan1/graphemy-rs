@@ -156,12 +156,15 @@ impl App for MainWindow {
                         }
                         side_bar::OpenCharCmd::Delete(name) => {
                             savefile.characters.remove(&name);
+                            self.modified = true;
                         }
                         side_bar::OpenCharCmd::AddCategory(name) => {
                             savefile.characters.add_category(name);
+                            self.modified = true;
                         }
                         side_bar::OpenCharCmd::RemoveCategory(name) => {
                             savefile.characters.remove_category(&name);
+                            self.modified = true;
                         }
                         side_bar::OpenCharCmd::MoveToCategory { ch, old, new, idx } => {
                             savefile.characters.move_char(
@@ -170,9 +173,11 @@ impl App for MainWindow {
                                 new.as_ref().map(|s| s.as_str()),
                                 idx,
                             );
+                            self.modified = true;
                         }
                         side_bar::OpenCharCmd::MoveCategory(name, idx) => {
                             savefile.characters.move_category(&name, idx);
+                            self.modified = true;
                         }
                     }
                     self.editor_counter += 1;
