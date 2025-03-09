@@ -355,9 +355,14 @@ impl CharEditor {
             false
         } else {
             if let Some(pn) = self.prev_name.as_ref() {
-                library.remove(pn);
+                if *pn != self.char_name {
+                    library.rename(self.char_name.clone(), pn, Some(self.character.clone()));
+                } else {
+                    library.update(&self.char_name, self.character.clone());
+                }
+            } else {
+                library.insert(self.char_name.clone(), self.character.clone());
             }
-            library.insert(self.char_name.clone(), self.character.clone());
             self.prev_name = Some(self.char_name.clone());
             self.modified = false;
             *project_modified = true;

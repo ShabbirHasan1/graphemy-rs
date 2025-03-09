@@ -3,8 +3,8 @@ use egui::FontData;
 use std::path;
 
 use super::{
-    char_editor, help_window, menu_bar, parser_editor, save_load, settings_window, side_bar,
-    typeset_editor, session
+    char_editor, help_window, menu_bar, parser_editor, save_load, session, settings_window,
+    side_bar, typeset_editor,
 };
 use graphemy::SaveFile;
 
@@ -52,7 +52,7 @@ impl Default for MainWindow {
             editor_counter: 0,
             modified: false,
             startup: true,
-            session: session::SessionState::default()
+            session: session::SessionState::default(),
         }
     }
 }
@@ -211,7 +211,8 @@ impl App for MainWindow {
                             self.save_load.create(self.modified);
                         }
                         if ui.button("Open").clicked() {
-                            self.save_load.load(Some(self.session.recent_path().into()), false);
+                            self.save_load
+                                .load(Some(self.session.recent_path().into()), false);
                         }
                         if ui.button("Exit").clicked() {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close)

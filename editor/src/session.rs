@@ -1,43 +1,55 @@
 use std::io::Read;
 use std::{io::Write, path::PathBuf};
-use std::collections::VecDeque;
 
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 
+/// Application state that is stored across sessions
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SessionState {
     recent_path: PathBuf,
-    recent_files: VecDeque<PathBuf>,
+    recent_files: Vec<PathBuf>,
 }
 
 impl Default for SessionState {
     fn default() -> Self {
         if let Some(dir) = dirs::document_dir() {
-            Self {recent_path: dir, recent_files: VecDeque::new()}
+            Self {
+                recent_path: dir,
+                recent_files: Vec::new(),
+            }
         } else {
-            Self {recent_path: ".".into(), recent_files: VecDeque::new()}
+            Self {
+                recent_path: ".".into(),
+                recent_files: Vec::new(),
+            }
         }
     }
 }
 
 impl SessionState {
+    /// Called when a file is opened or saved. Stores the directory in `recent_path` and adds the file to `recent_files`, truncating
+    /// the queue if it is longer than 10 items
     pub fn access_file(&mut self, filename: &PathBuf) {
         if let Some(dir) = filename.parent() {
             self.recent_path = dir.to_path_buf();
         }
-        if !self.recent_files.contains(&filename) {
-            self.recent_files.push_front(filename.clone());
-        }
+        self.recent_files.insert(0, filename.clone());
+        self.recent_files.dedup();
         if self.recent_files.len() > 10 {
-            self.recent_files.pop_back();
+            self.recent_files.pop();
         }
         self.store();
     }
 
+    /// Returns the list of recently accessed files
     pub fn recent_files(&self) -> Vec<&str> {
-        self.recent_files.iter().filter_map(|s| s.to_str()).collect()
+        self.recent_files
+            .iter()
+            .filter_map(|s| s.to_str())
+            .collect()
     }
 
+    /// Returns the most recently used directory
     pub fn recent_path(&self) -> &str {
         self.recent_path.to_str().unwrap_or_default()
     }
@@ -79,7 +91,7 @@ impl SessionState {
             let mut stringbuf = String::new();
             let _ = f.read_to_string(&mut stringbuf);
             if let Ok(state) = toml::from_str(&stringbuf) {
-                return state
+                return state;
             }
         }
         Self::default()

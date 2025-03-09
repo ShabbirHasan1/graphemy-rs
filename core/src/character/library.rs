@@ -30,6 +30,37 @@ impl CharLibrary {
         self.library.insert(key, val)
     }
 
+    pub fn update(&mut self, key: &String, val: CharDefinition) {
+        if let Some(old) = self.library.get_mut(key) {
+            *old = val;
+        } else {
+            self.insert(key.clone(), val);
+        }
+    }
+
+    pub fn rename(&mut self, key: String, old_name: &String, val: Option<CharDefinition>) {
+        let old = self.library.remove(old_name);
+        match (old, val) {
+            (Some(move_val), None) => {
+                self.library.insert(key.clone(), move_val);
+            }
+            (_, Some(new_val)) => {
+                self.library.insert(key.clone(), new_val);
+            }
+            _ => {}
+        }
+        self.categories
+            .values_mut()
+            .chain(std::iter::once(&mut self.uncategorized))
+            .for_each(|cat| {
+                cat.iter_mut().for_each(|chname| {
+                    if *chname == *old_name {
+                        *chname = key.clone()
+                    }
+                })
+            });
+    }
+
     pub fn get(&self, key: &String) -> Option<&CharDefinition> {
         self.library.get(key)
     }
@@ -135,5 +166,24 @@ impl CharLibrary {
                 self.uncategorized.push(ch_name.to_string());
             }
         }
+    }
+
+    pub fn repair(&mut self) {
+        // remove any entries in the category table that don't exist in the library
+        self.categories
+            .values_mut()
+            .chain(std::iter::once(&mut self.uncategorized))
+            .for_each(|cat| cat.retain(|chname| self.library.contains_key(chname)));
+        // if any characters in the library are not listed in any category or in the uncategorized section, add them to uncategorized
+        self.library.keys().for_each(|chname| {
+            if !self
+                .categories
+                .values()
+                .chain(std::iter::once(&self.uncategorized))
+                .any(|cat| cat.contains(chname))
+            {
+                self.uncategorized.push(chname.clone())
+            }
+        });
     }
 }

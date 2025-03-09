@@ -2,7 +2,7 @@ use std::path::{self, PathBuf};
 
 use graphemy::SaveFile;
 
-use super::{help_window, parser_editor, save_load, settings_window, typeset_editor, session};
+use super::{help_window, parser_editor, save_load, session, settings_window, typeset_editor};
 
 /// Renders the top menu bar
 pub fn show(

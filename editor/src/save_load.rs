@@ -91,8 +91,10 @@ impl SaveLoadState {
                                     );
                                 }
                                 (Some(_), None) => {
-                                    let mut dialog =
-                                        egui_file::FileDialog::save_file(Some(session.recent_path().into())).apply_settings();
+                                    let mut dialog = egui_file::FileDialog::save_file(Some(
+                                        session.recent_path().into(),
+                                    ))
+                                    .apply_settings();
                                     dialog.open();
                                     *self = Self::SaveAs(dialog, Some(next.clone()));
                                 }
@@ -164,7 +166,8 @@ impl SaveLoadState {
                     if let Some(filename) = dialog.path() {
                         let filename_buf = filename.to_path_buf();
                         match SaveFile::load(&filename_buf) {
-                            Ok(savefile) => {
+                            Ok(mut savefile) => {
+                                savefile.characters.repair();
                                 typesetter.clear();
                                 parser_editor.clear();
                                 settings_window.close();
@@ -184,7 +187,8 @@ impl SaveLoadState {
             Self::LoadFrom(filename) => {
                 let filename_buf = filename.to_path_buf();
                 match SaveFile::load(&filename_buf) {
-                    Ok(savefile) => {
+                    Ok(mut savefile) => {
+                        savefile.characters.repair();
                         typesetter.clear();
                         parser_editor.clear();
                         settings_window.close();

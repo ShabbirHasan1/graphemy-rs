@@ -19,6 +19,7 @@ pub enum OpenCharCmd {
     MoveCategory(String, usize),
 }
 
+///
 struct DragChar(String, Option<String>, usize);
 
 #[derive(Debug, Default)]
@@ -253,8 +254,8 @@ impl SideBar {
             }
             ui.menu_button("Move To...", |ui| {
                 for cat in &self.category_names {
-                    let is_cat = cat_name.map(|cname| *cname == *cat).unwrap_or(false);
-                    if !is_cat && ui.small_button(cat).clicked() {
+                    let this_cat = cat_name.map(|cname| *cname == *cat).unwrap_or(false);
+                    if !this_cat && ui.small_button(cat).clicked() {
                         ret = Some(OpenCharCmd::MoveToCategory {
                             ch: name.to_string(),
                             old: cat_name.map(|s| s.to_string()),
@@ -263,16 +264,16 @@ impl SideBar {
                         });
                         ui.close_menu();
                     }
-                    if cat_name.is_some() {
-                        if ui.small_button("Uncategorized").clicked() {
-                            ret = Some(OpenCharCmd::MoveToCategory {
-                                ch: name.to_string(),
-                                old: cat_name.map(|s| s.to_string()),
-                                new: None,
-                                idx: None,
-                            });
-                            ui.close_menu();
-                        }
+                }
+                if cat_name.is_some() {
+                    if ui.small_button("Uncategorized").clicked() {
+                        ret = Some(OpenCharCmd::MoveToCategory {
+                            ch: name.to_string(),
+                            old: cat_name.map(|s| s.to_string()),
+                            new: None,
+                            idx: None,
+                        });
+                        ui.close_menu();
                     }
                 }
             });
