@@ -235,7 +235,6 @@ impl Typesetter {
                 }
 
                 if self.needs_redraw && !self.redrawing {
-                    self.needs_redraw = false;
                     self.texture_handle = None;
                     self.result_cache = None;
                     match parser.parse(&self.text) {
@@ -260,6 +259,7 @@ impl Typesetter {
                                 line_size: self.line_size,
                             }) {
                                 self.redrawing = true;
+                                self.needs_redraw = false;
                             }
                         }
                         Err(err) => {
