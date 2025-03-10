@@ -325,6 +325,7 @@ fn escaped(input: &str) -> IResult<&str, char> {
     .parse(input)
 }
 
+/// Parses the end-of-input matching `\Z`
 fn ebnf_eof(input: &str) -> IResult<&str, EbnfElement> {
     map(alt((tag("\\Z"), tag("\\z"))), |_| EbnfElement::Eof).parse(input)
 }

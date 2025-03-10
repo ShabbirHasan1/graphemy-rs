@@ -54,6 +54,7 @@ impl SessionState {
         self.recent_path.to_str().unwrap_or_default()
     }
 
+    /// Stores the state on disk
     pub fn store(&self) {
         let mut state_dir = if let Some(dir) = dirs::state_dir() {
             dir
@@ -76,6 +77,7 @@ impl SessionState {
         }
     }
 
+    /// Loads the state from disk, returning a default state if none could be found
     pub fn load() -> Self {
         let mut state_dir = if let Some(dir) = dirs::state_dir() {
             dir

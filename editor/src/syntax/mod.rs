@@ -76,7 +76,7 @@ impl std::hash::Hash for HighlightingStyle {
 }
 
 impl Default for HighlightingStyle {
-    /// Generates a basic default style currently using egui builtin colors for dev convenience
+    // Generates a basic default style currently using egui builtin colors for dev convenience
     fn default() -> Self {
         let mut styles = HashMap::new();
         styles.insert(

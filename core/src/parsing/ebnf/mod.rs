@@ -46,12 +46,16 @@ impl EbnfSpecification {
     }
 }
 
+/// Errors in the EBNF parser
 #[derive(Debug, Error, Clone)]
 pub enum EbnfParserError {
+    /// Errors while parsing rules
     #[error("could not parse rule \'{0}\'")]
     RuleParse(String),
+    /// Rules failing [EbnfElement::check]
     #[error("rule \'{0}\' is invalid: {1}")]
     InvalidRule(String, EbnfRuleError),
+    /// Errors while parsing input
     #[error("fatal parser error: {0}")]
     ParserError(String),
 }
@@ -320,12 +324,16 @@ enum RepeatType {
     Between(usize, usize),
 }
 
+/// Errors in EBNF specifications
 #[derive(Debug, Clone, Error)]
 pub enum EbnfRuleError {
+    /// The given rule either contains itself as a direct or indirect sub-rule
     #[error("may cause recursion")]
     CanRecurse,
+    /// The rule can loop indefinitely by matching an empty string within a repetition
     #[error("may loop infinitely")]
     CanLoop,
+    /// The rule can match an empty string, causing an infinite loop in the parser
     #[error("may match an empty string")]
     CanMatchEmpty,
 }
@@ -464,6 +472,7 @@ impl EbnfElement {
         .parse(input)
     }
 
+    /// Checks whether the rule is valid within the specification by running [Self::can_recurse], [Self::can_match_empty], and [Self::can_loop].
     fn check(&self, spec: &EbnfSpecification) -> Result<(), EbnfRuleError> {
         if self.can_recurse(spec, Vec::new()) {
             Err(EbnfRuleError::CanRecurse)
@@ -476,6 +485,8 @@ impl EbnfElement {
         }
     }
 
+    /// Checks whether the rule could potentially cause infinite recursion. `visited` is used to keep track of rules
+    /// which have already been visited when recursing within this function.
     fn can_recurse(&self, spec: &EbnfSpecification, mut visited: Vec<String>) -> bool {
         match self {
             Self::Alternative(items) => items.iter().any(|i| i.can_recurse(spec, visited.clone())),
@@ -502,6 +513,8 @@ impl EbnfElement {
         }
     }
 
+    /// Checks whether the rule can potentially cause an infinite loop by matching an empty string. Infinite recursion is prevented
+    /// using `visited`, however this should not normally be used since this runs after [Self::can_recurse].
     fn can_match_empty(&self, spec: &EbnfSpecification, mut visited: Vec<String>) -> bool {
         match self {
             Self::Alternative(items) => items
@@ -538,6 +551,7 @@ impl EbnfElement {
         }
     }
 
+    /// Checks whether the rule can loop infinitely by itself by matching an empty string in a repetition construct.
     fn can_loop(&self, spec: &EbnfSpecification, mut visited: Vec<String>) -> bool {
         match self {
             Self::Alternative(items) => items.iter().any(|i| i.can_loop(spec, visited.clone())),

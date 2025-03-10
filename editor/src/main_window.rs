@@ -34,6 +34,7 @@ pub struct MainWindow {
     modified: bool,
     /// Whether this is the first frame
     startup: bool,
+    /// State persisted across sessions
     session: session::SessionState,
 }
 

@@ -47,6 +47,7 @@ impl Default for FileSettings {
     }
 }
 
+/// Describes a writing direction
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum WritingDirection {
     LeftRight,
@@ -75,6 +76,7 @@ impl ToString for WritingDirection {
 }
 
 impl WritingDirection {
+    /// Creates a `WritingDirection` from an index into the list of options, defaulting to `LeftRight`
     pub fn from_index(idx: usize) -> Self {
         match idx {
             0 => Self::LeftRight,
@@ -86,6 +88,7 @@ impl WritingDirection {
         }
     }
 
+    /// Creates a bounding box anchor based on the writing direction
     pub fn to_bb_anchor(&self) -> character::BoundingBoxAnchor {
         match self {
             Self::LeftRight => character::BoundingBoxAnchor::right(),
@@ -96,6 +99,7 @@ impl WritingDirection {
         }
     }
 
+    /// Returns the index of the variant within the list of enum options
     pub fn list_index(&self) -> usize {
         match self {
             Self::LeftRight => 0,
@@ -106,6 +110,7 @@ impl WritingDirection {
         }
     }
 
+    /// Gets the signs for x and y direction increments for the writing direction
     pub fn get_signs(&self) -> (f32, f32) {
         let x_sign = match self {
             WritingDirection::LeftRight => 1.0,
@@ -120,6 +125,7 @@ impl WritingDirection {
         (x_sign, y_sign)
     }
 
+    /// Returns the opposite of the given writing direction
     pub fn opposite(&self) -> WritingDirection {
         match self {
             Self::LeftRight => Self::RightLeft,
@@ -130,6 +136,7 @@ impl WritingDirection {
         }
     }
 
+    /// Returns a vector corresponding to the writing direction
     pub fn to_vec(&self) -> Vec2 {
         match self {
             Self::LeftRight => Vec2::new(1.0, 0.0),

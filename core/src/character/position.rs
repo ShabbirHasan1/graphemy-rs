@@ -85,6 +85,7 @@ pub enum CharPositionAnchor {
         tag: String,
         anchor: Box<CharPositionAnchor>,
     },
+    /// Anchor defined by an expression; see [crate::expression::position]
     Expression(String, String),
 }
 

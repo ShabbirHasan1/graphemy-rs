@@ -53,6 +53,7 @@ impl SaveFile {
         Self::load_reader(&mut reader)
     }
 
+    /// Internal implementation of [Self::load] and [Self::from_str]
     fn load_reader<R: Read>(reader: &mut R) -> Result<Self, LoadError> {
         let mut buf = [0_u8; 15];
         reader.read_exact(&mut buf)?;

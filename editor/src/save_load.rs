@@ -25,6 +25,7 @@ pub enum SaveLoadState {
     LoadFailed(LoadError),
 }
 
+/// Used to encode what action triggered a save before closing a file
 #[derive(Debug, Clone)]
 pub enum NextAction {
     New,
@@ -223,6 +224,7 @@ impl SaveLoadState {
         }
     }
 
+    /// Performs the [NextAction] described by `next`.
     fn go_next(
         &mut self,
         next: Option<NextAction>,
@@ -273,6 +275,7 @@ impl SaveLoadState {
         }
     }
 
+    /// Tries to close the current file, requesting confirmation to save before close if applicable
     pub fn try_close(
         &mut self,
         modified: bool,
@@ -293,16 +296,19 @@ impl SaveLoadState {
         }
     }
 
+    /// Opens a dialog to save the current file under a new name
     pub fn save_as(&mut self, cur_name: &Option<std::path::PathBuf>) {
         let mut dialog = egui_file::FileDialog::save_file(cur_name.clone()).apply_settings();
         dialog.open();
         *self = Self::SaveAs(dialog, None);
     }
 
+    /// Saves the current file
     pub fn save(&mut self) {
         *self = Self::Save;
     }
 
+    /// Opens a dialog to select a file to load
     pub fn load(&mut self, initial_path: Option<PathBuf>, modified: bool) {
         if modified {
             *self = Self::SaveOnClose(NextAction::Load)
@@ -313,6 +319,7 @@ impl SaveLoadState {
         }
     }
 
+    /// Loads a file directly from the given `path` without opening a dialog
     pub fn load_path(&mut self, path: PathBuf, modified: bool) {
         if modified {
             *self = Self::SaveOnClose(NextAction::LoadFrom(path))
@@ -321,6 +328,7 @@ impl SaveLoadState {
         }
     }
 
+    /// Creates a new file
     pub fn create(&mut self, modified: bool) {
         if modified {
             *self = Self::SaveOnClose(NextAction::New);
@@ -330,7 +338,9 @@ impl SaveLoadState {
     }
 }
 
+/// A helper trait to allow conveniently applying custom settings to all file dialogs
 trait FileDialogCustom {
+    /// Applies keep on top, force center, and extension filter settings
     fn apply_settings(self) -> egui_file::FileDialog;
 }
 

@@ -9,6 +9,7 @@ use crate::settings;
 
 use super::{LoadError, SaveFile};
 
+/// Reads an older savefile from `version` and updates it to the current version
 pub fn migrate<R: Read>(version: u32, reader: &mut R) -> Result<SaveFile, LoadError> {
     match version {
         1 => SaveFileV1::load_reader(reader).map(|file| file.into()),
@@ -18,7 +19,6 @@ pub fn migrate<R: Read>(version: u32, reader: &mut R) -> Result<SaveFile, LoadEr
 
 type CharLibraryV1 = HashMap<String, character::CharDefinition>;
 
-/// The data contained in a graphemy writing system file.
 #[derive(Debug, Serialize, Deserialize, Default)]
 struct SaveFileV1 {
     settings: settings::FileSettings,

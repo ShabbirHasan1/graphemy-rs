@@ -6,6 +6,7 @@ use graphemy::layout;
 
 use super::util;
 
+/// Data needed by the export dialog
 pub(super) struct ExportModal {
     data: SVG,
     aspect: f32,
@@ -17,6 +18,7 @@ pub(super) struct ExportModal {
     modal: egui_modal::Modal,
 }
 
+/// Description of the output format to use
 #[derive(Debug, PartialEq)]
 enum OutputFormat {
     Svg,
@@ -24,6 +26,7 @@ enum OutputFormat {
 }
 
 impl ExportModal {
+    /// Opens the export dialog
     pub fn open(data: SVG, ctx: &egui::Context) -> Self {
         let width = data
             .get_attributes()
@@ -52,6 +55,7 @@ impl ExportModal {
         }
     }
 
+    /// Renders the export dialog
     pub fn show(&mut self, ctx: &egui::Context) {
         let mut update_fn = false;
         if let Some(dialog) = &mut self.file_dialog {
@@ -171,6 +175,7 @@ impl ExportModal {
         }
     }
 
+    /// Updates the filename of the output path to ensure the extension matches the selected format
     fn update_filename(&mut self) {
         match self.format {
             OutputFormat::Svg => {

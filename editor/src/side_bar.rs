@@ -19,9 +19,10 @@ pub enum OpenCharCmd {
     MoveCategory(String, usize),
 }
 
-///
+/// Wrapper type for the data associated with a character selection element being dragged
 struct DragChar(String, Option<String>, usize);
 
+/// Data needed to render the sidebar
 #[derive(Debug, Default)]
 pub struct SideBar {
     category_names: Vec<String>,
@@ -107,6 +108,7 @@ impl SideBar {
         ret
     }
 
+    /// Renders a collapsible character category
     fn char_category(
         &self,
         name: &str,
@@ -171,6 +173,7 @@ impl SideBar {
         ret
     }
 
+    /// Renders a list of characters
     fn char_list(
         &self,
         cat_name: Option<&str>,
@@ -191,6 +194,7 @@ impl SideBar {
         ret
     }
 
+    /// Creates a single character selection item, including handling for drag and drop reordering
     fn char_item(
         &self,
         cat_name: Option<&str>,

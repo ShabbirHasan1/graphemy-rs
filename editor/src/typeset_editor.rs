@@ -57,6 +57,7 @@ impl Typesetter {
         self.err_str = None;
     }
 
+    /// Opens the typeset editor
     pub fn open(&mut self, settings: &FileSettings) {
         self.open = true;
         self.line_size = settings.line_wrap.default_size;
