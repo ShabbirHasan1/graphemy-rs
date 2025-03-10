@@ -21,7 +21,7 @@ pub struct MainWindow {
     /// Any open character editors
     open_editors: Vec<char_editor::CharEditor>,
     /// The typesetter window state
-    typesetter: typeset_editor::Typesetter,
+    typesetter: Option<typeset_editor::Typesetter>,
     /// The parser editor state
     parser_editor: parser_editor::ParserEditor,
     /// The settings window state
@@ -46,7 +46,7 @@ impl Default for MainWindow {
             save_load: save_load::SaveLoadState::default(),
             side_bar: side_bar::SideBar::default(),
             open_editors: Vec::new(),
-            typesetter: typeset_editor::Typesetter::new(),
+            typesetter: None,
             parser_editor: parser_editor::ParserEditor::new(),
             settings: settings_window::SettingsWindow::new(),
             help: help_window::HelpWindow::new(),
@@ -103,13 +103,14 @@ impl App for MainWindow {
             });
 
             self.session = session::SessionState::load();
+            self.typesetter = Some(typeset_editor::Typesetter::new(ctx));
         }
         menu_bar::show(
             &mut self.cur_file,
             &mut self.cur_filename,
             self.modified,
             &mut self.save_load,
-            &mut self.typesetter,
+            &mut self.typesetter.as_mut().unwrap(),
             &mut self.parser_editor,
             &mut self.settings,
             &mut self.help,
@@ -192,7 +193,7 @@ impl App for MainWindow {
                         &mut self.modified,
                     )
                 });
-                self.typesetter.show(
+                self.typesetter.as_mut().unwrap().show(
                     ctx,
                     &savefile.characters,
                     &savefile.parser,
@@ -235,7 +236,7 @@ impl App for MainWindow {
         self.save_load.show(
             &mut self.cur_file,
             &mut self.cur_filename,
-            &mut self.typesetter,
+            &mut self.typesetter.as_mut().unwrap(),
             &mut self.parser_editor,
             &mut self.settings,
             &mut self.modified,

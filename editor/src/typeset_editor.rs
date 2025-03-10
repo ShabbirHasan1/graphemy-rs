@@ -1,7 +1,9 @@
+use std::sync::mpsc;
+
 use graphemy::{
-    character::{self, CharContext},
+    character::{self, CharContext, CharLibrary},
     layout::{self, render::RenderSettings},
-    parsing,
+    parsing::{self, ParsedCharacter},
     settings::{self, FileSettings},
 };
 
@@ -9,12 +11,27 @@ use svg::node::element::SVG;
 
 use super::export::ExportModal;
 
+struct RenderTask {
+    text: String,
+    input: Vec<ParsedCharacter>,
+    library: CharLibrary,
+    settings: FileSettings,
+    render_settings: RenderSettings,
+    line_size: f32,
+}
+
 /// The typesetter window state
 pub struct Typesetter {
     /// Whether the window is currently open
     open: bool,
     /// The text entered to typeset
     text: String,
+    /// The channel used to send requests to the render thread
+    render_req: mpsc::SyncSender<RenderTask>,
+    ///
+    svg_resp: mpsc::Receiver<SVG>,
+    texture_resp: mpsc::Receiver<egui::TextureHandle>,
+    err_resp: mpsc::Receiver<String>,
     /// A handle to the texture which the text is rendered to
     texture_handle: Option<egui::TextureHandle>,
     /// A cached SVG typesetting result for the exporter
@@ -23,6 +40,7 @@ pub struct Typesetter {
     exporter: Option<ExportModal>,
     /// Whether the output needs to be redrawn
     needs_redraw: bool,
+    redrawing: bool,
     /// String to display if parsing or rendering failed
     err_str: Option<String>,
     /// The size used for automatic linebreaks
@@ -33,14 +51,65 @@ pub struct Typesetter {
 
 impl Typesetter {
     /// Creates the typesetting window
-    pub fn new() -> Self {
+    pub fn new(ctx: &egui::Context) -> Self {
+        let render_ctx = ctx.clone();
+        let (render_req, render_rec) = mpsc::sync_channel::<RenderTask>(0);
+        let (svg_send, svg_resp) = mpsc::channel();
+        let (texture_send, texture_resp) = mpsc::channel();
+        let (err_send, err_resp) = mpsc::channel();
+
+        std::thread::spawn(move || loop {
+            if let Ok(task) = render_rec.recv() {
+                let context = CharContext {
+                    container_size: task.input.len() as u32,
+                    ..CharContext::default()
+                };
+                let (chars, errs) = layout::typeset::typeset(
+                    &task.input,
+                    &task.library,
+                    &context,
+                    &task.settings,
+                    task.line_size,
+                );
+                if !errs.is_empty() {
+                    let err_strs = errs.iter().map(|e| format!("{e}")).collect::<Vec<_>>();
+                    let _ =
+                        err_send.send(format!("errors in typesetting:\n{}", err_strs.join("\n")));
+                };
+                match layout::render::svg(chars, task.render_settings, &task.settings) {
+                    Ok(tree) => {
+                        let pixmap = layout::render::pixels(&tree);
+                        let image = egui::ColorImage::from_rgba_unmultiplied(
+                            [pixmap.width() as _, pixmap.height() as _],
+                            pixmap.data(),
+                        );
+                        let _ = texture_send.send(render_ctx.load_texture(
+                            task.text.clone(),
+                            image,
+                            egui::TextureOptions::default(),
+                        ));
+                        let _ = svg_send.send(tree);
+                    }
+                    Err(e) => {
+                        let _ = err_send.send(format!("layout error: {e:?}"));
+                    }
+                }
+                render_ctx.request_repaint();
+            }
+        });
+
         Typesetter {
             open: false,
             text: "".to_string(),
+            render_req,
+            svg_resp,
+            texture_resp,
+            err_resp,
             texture_handle: None,
             result_cache: None,
             exporter: None,
             needs_redraw: false,
+            redrawing: false,
             err_str: None,
             line_size: 100.0,
             svg_comment: "".to_string(),
@@ -147,30 +216,32 @@ impl Typesetter {
                         ));
                     }
                 });
-                if self.needs_redraw {
+
+                if let Some(texture) = self.texture_handle.as_ref() {
+                    ui.add(
+                        egui::Image::new(egui::ImageSource::Texture(
+                            egui::load::SizedTexture::from_handle(texture),
+                        ))
+                        .fit_to_fraction((0.95, 0.95).into()),
+                    )
+                    .on_hover_text(self.err_str.as_ref().cloned().unwrap_or("".to_string()));
+                    ui.allocate_space(ui.available_size());
+                } else if let Some(s) = self.err_str.as_ref() {
+                    ui.add_sized(ui.available_size(), egui::Label::new(s));
+                } else if self.redrawing {
+                    ui.add_sized(ui.available_size(), egui::Spinner::new());
+                } else {
+                    ui.allocate_space(ui.available_size());
+                }
+
+                if self.needs_redraw && !self.redrawing {
                     self.needs_redraw = false;
+                    self.texture_handle = None;
+                    self.result_cache = None;
                     match parser.parse(&self.text) {
                         Ok(pchars) => {
                             self.err_str = None;
-                            let context = CharContext {
-                                container_size: pchars.len() as u32,
-                                ..CharContext::default()
-                            };
-                            let (chars, errs) = layout::typeset::typeset(
-                                &pchars,
-                                library,
-                                &context,
-                                settings,
-                                self.line_size,
-                            );
-                            if !errs.is_empty() {
-                                let err_strs =
-                                    errs.iter().map(|e| format!("{e}")).collect::<Vec<_>>();
-                                self.err_str = Some(format!(
-                                    "errors in typesetting:\n{}",
-                                    err_strs.join("\n")
-                                ));
-                            };
+
                             let render_settings = RenderSettings {
                                 size: layout::render::OutputSize::MaxRect(
                                     ui.available_width(),
@@ -180,50 +251,38 @@ impl Typesetter {
                                 comment: Some(self.svg_comment.clone()),
                                 css_mode: false,
                             };
-                            match layout::render::svg(chars, render_settings, settings) {
-                                Ok(tree) => {
-                                    let pixmap = layout::render::pixels(&tree);
-                                    let image = egui::ColorImage::from_rgba_unmultiplied(
-                                        [pixmap.width() as _, pixmap.height() as _],
-                                        pixmap.data(),
-                                    );
-                                    self.texture_handle = Some(ctx.load_texture(
-                                        self.text.clone(),
-                                        image,
-                                        egui::TextureOptions::default(),
-                                    ));
-                                    self.result_cache = Some(tree);
-                                }
-                                Err(e) => {
-                                    self.texture_handle = None;
-                                    self.result_cache = None;
-                                    self.err_str = Some(format!("layout error: {e:?}"));
-                                }
+                            if let Ok(_) = self.render_req.send(RenderTask {
+                                text: self.text.clone(),
+                                input: pchars,
+                                library: library.clone(),
+                                settings: settings.clone(),
+                                render_settings,
+                                line_size: self.line_size,
+                            }) {
+                                self.redrawing = true;
                             }
                         }
                         Err(err) => {
                             println!("{:?}", err);
                             self.err_str = Some(format!("parse error: {err}"));
-                            self.texture_handle = None;
-                            self.result_cache = None;
                         }
                     };
                 };
-                if let Some(texture) = self.texture_handle.as_ref() {
-                    ui.add(
-                        egui::Image::new(egui::ImageSource::Texture(
-                            egui::load::SizedTexture::from_handle(texture),
-                        ))
-                        .fit_to_fraction((0.95, 0.95).into()),
-                    )
-                    .on_hover_text(self.err_str.as_ref().cloned().unwrap_or("".to_string()));
-                } else if let Some(s) = self.err_str.as_ref() {
-                    ui.label(s);
-                }
-                ui.allocate_space(ui.available_size());
+
                 if let Some(e) = self.exporter.as_mut() {
                     e.show(ctx)
                 };
+
+                if let Ok(svg) = self.svg_resp.try_recv() {
+                    self.result_cache = Some(svg);
+                }
+                if let Ok(tex) = self.texture_resp.try_recv() {
+                    self.texture_handle = Some(tex);
+                    self.redrawing = false;
+                }
+                if let Ok(err) = self.err_resp.try_recv() {
+                    self.err_str = Some(err);
+                }
             });
     }
 }

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use super::CharDefinition;
 
 /// The character library contains the characters themselves as well as categorization information
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize, Clone)]
 pub struct CharLibrary {
     library: HashMap<String, CharDefinition>,
     categories: HashMap<String, Vec<String>>,
