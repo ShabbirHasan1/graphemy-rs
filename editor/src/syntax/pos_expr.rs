@@ -118,14 +118,21 @@ fn operator(input: &str) -> IResult<&str, Vec<Token>> {
 /// Parses a parenthesized scope
 fn scope(input: &str) -> IResult<&str, Vec<Token>> {
     map(
-        (space0, tag("("), parse_pos_expr, tag(")"), opt(space0)),
-        |(spc1, opn, mut content, cls, spc2)| {
+        (space0, tag("("), parse_pos_expr, opt(tag(")")), opt(space0)),
+        |(spc1, opn, mut content, cls_opt, spc2)| {
+            let open_tk = if cls_opt.is_some() {
+                Token::new(opn, TokenType::Scope(0))
+            } else {
+                Token::new(opn, TokenType::Error)
+            };
             let mut res = vec![
                 Token::new(spc1, TokenType::Default),
-                Token::new(opn, TokenType::Scope(0)),
+                open_tk,
             ];
             res.append(&mut content);
-            res.push(Token::new(cls, TokenType::Scope(0)));
+            if let Some(cls) = cls_opt {
+                res.push(Token::new(cls, TokenType::Scope(0)));
+            }
             if let Some(spc) = spc2 {
                 res.push(Token::new(spc, TokenType::Default));
             }
@@ -147,15 +154,22 @@ fn function(input: &str) -> IResult<&str, Vec<Token>> {
                     vec![Token::new(comma, TokenType::Operator)]
                 }),
             ))),
-            tag(")"),
+            opt(tag(")")),
         ),
-        |(fname, opn, content, cls)| {
+        |(fname, opn, content, cls_opt)| {
+            let open_tk = if cls_opt.is_some() {
+                Token::new(opn, TokenType::Scope(0))
+            } else {
+                Token::new(opn, TokenType::Error)
+            };
             let mut res = vec![
                 Token::new(fname, TokenType::Function),
-                Token::new(opn, TokenType::Scope(0)),
+                open_tk,
             ];
             res.append(&mut content.into_iter().flatten().collect());
-            res.push(Token::new(cls, TokenType::Scope(0)));
+            if let Some(cls) = cls_opt {
+                res.push(Token::new(cls, TokenType::Scope(0)));
+            }
             res
         },
     )

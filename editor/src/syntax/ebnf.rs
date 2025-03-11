@@ -204,8 +204,13 @@ fn scope(
                 opt(tag(close)),
             ),
             |(opn, spc1, mut content, spc2, cls_opt)| {
+                let open_tk = if cls_opt.is_some() {
+                    Token::new(opn, TokenType::Scope(level))
+                } else {
+                    Token::new(opn, TokenType::Error)
+                };
                 let mut res = vec![
-                    Token::new(opn, TokenType::Scope(level)),
+                    open_tk,
                     Token::new(spc1, TokenType::Default),
                 ];
                 res.append(&mut content);
