@@ -20,7 +20,7 @@ pub struct MainWindow {
     side_bar: side_bar::SideBar,
     /// Any open character editors
     open_editors: Vec<char_editor::CharEditor>,
-    /// The typesetter window state
+    /// The typesetter window state; this is an option because it needs the egui context to initialize
     typesetter: Option<typeset_editor::Typesetter>,
     /// The parser editor state
     parser_editor: parser_editor::ParserEditor,

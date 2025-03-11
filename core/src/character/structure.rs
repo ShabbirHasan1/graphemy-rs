@@ -248,6 +248,7 @@ impl CharVariant {
             .unwrap_or(true)
     }
 
+    /// Compiles any position expressions in the character variant
     pub fn compile_expressions(&mut self) {
         for comp in &mut self.structure.components {
             comp.compile_expressions();
@@ -296,6 +297,7 @@ impl CharDefinition {
             .map(|var| var.structure.clone())
     }
 
+    /// Compiles any position expressions contained in the character definition
     pub fn compile_expressions(&mut self) {
         for var in &mut self.variants {
             var.compile_expressions();

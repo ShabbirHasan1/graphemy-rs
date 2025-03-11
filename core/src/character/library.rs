@@ -202,6 +202,7 @@ impl CharLibrary {
         });
     }
 
+    /// Compiles any position expressions in characters in the library
     pub fn compile_expressions(&mut self) {
         for ch in self.library.values_mut() {
             ch.compile_expressions();

@@ -121,6 +121,7 @@ impl BoundingBox {
         self.bottom += vec.1;
     }
 
+    /// Returns the extent of the bounding box in the given direction
     pub fn in_direction(&self, dir: &WritingDirection) -> f32 {
         match dir {
             WritingDirection::LeftRight => self.right,

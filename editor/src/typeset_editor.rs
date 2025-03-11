@@ -28,9 +28,11 @@ pub struct Typesetter {
     text: String,
     /// The channel used to send requests to the render thread
     render_req: mpsc::SyncSender<RenderTask>,
-    ///
+    /// The channel used to receive SVG results from the render thread
     svg_resp: mpsc::Receiver<SVG>,
+    /// The channel used to receive rendered results from the render thread
     texture_resp: mpsc::Receiver<egui::TextureHandle>,
+    /// The channel used to receive error information from the render thread
     err_resp: mpsc::Receiver<String>,
     /// A handle to the texture which the text is rendered to
     texture_handle: Option<egui::TextureHandle>,
@@ -40,6 +42,7 @@ pub struct Typesetter {
     exporter: Option<ExportModal>,
     /// Whether the output needs to be redrawn
     needs_redraw: bool,
+    /// Whether there is currently a pending render running
     redrawing: bool,
     /// String to display if parsing or rendering failed
     err_str: Option<String>,
@@ -50,7 +53,7 @@ pub struct Typesetter {
 }
 
 impl Typesetter {
-    /// Creates the typesetting window
+    /// Creates the typesetting window. The egui context is required to allow the spawned typesetter thread to request redraws.
     pub fn new(ctx: &egui::Context) -> Self {
         let render_ctx = ctx.clone();
         let (render_req, render_rec) = mpsc::sync_channel::<RenderTask>(0);

@@ -17,6 +17,7 @@ use crate::character::{PartiallyResolvedChar, PosResolveError, SubCharacter};
 
 use super::CoordDirection;
 
+/// Data used for an expression-based position anchor
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExpressionAnchor {
     pub x: String,
@@ -45,6 +46,7 @@ impl Default for ExpressionAnchor {
 }
 
 impl ExpressionAnchor {
+    /// Parses and simplifies the expressions for x and y positions, or setting them to `None` if an error occurs
     pub fn compile(&mut self) {
         if let Ok((_, expr)) = PosExpression::parse(&self.x) {
             self.x_compiled = Some(expr.simplify());
@@ -186,6 +188,8 @@ impl PosExpression {
         terminated(alt((parse_comparison, parse_seq)), eof).parse(spec)
     }
 
+    /// Recursively simplifies the expression by computing any operations with only immediates and removing operations which either
+    /// have a constant result or an input which does not affect the result 
     pub fn simplify(self) -> Self {
         match self {
             Self::Add(a, b) => match (a.simplify(), b.simplify()) {

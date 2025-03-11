@@ -219,6 +219,7 @@ impl CharPosition {
         }
     }
 
+    /// Compiles the expressions of the position's anchor if it is an expression anchor
     pub fn compile_expressions(&mut self) {
         match &mut self.anchor {
             CharPositionAnchor::Expression(exp) => exp.compile(),

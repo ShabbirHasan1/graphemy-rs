@@ -121,6 +121,7 @@ impl PathSegment {
         out_vec
     }
 
+    /// Compiles any position expressions within the path segment
     pub fn compile_expressions(&mut self) {
         match self {
             Self::Bezier([p1, p2, p3]) => {
@@ -296,6 +297,7 @@ impl CharComponentSpec {
         }
     }
 
+    /// Compiles any position expressions in the component position and path segments if it is a path
     pub fn compile_expressions(&mut self) {
         self.pos.compile_expressions();
         if let CharComponent::Path {

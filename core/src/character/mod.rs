@@ -274,6 +274,7 @@ pub enum SubCharacter {
 }
 
 impl SubCharacter {
+    /// Returns the number of sub-characters contained
     pub fn num_contained(&self) -> usize {
         match self {
             Self::Single(_) => 1,
