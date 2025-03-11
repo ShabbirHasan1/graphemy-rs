@@ -139,7 +139,7 @@ fn anchor_panel(
             CharPositionAnchor::BoundingBox(_) => "Sibling bounding box",
             _ => unreachable!(),
         },
-        CharPositionAnchor::Expression(_, _) => "Expression",
+        CharPositionAnchor::Expression(_) => "Expression",
     };
     ui.menu_button(type_text, |ui| {
         if ui.selectable_label(false, "Origin").clicked() {
@@ -176,7 +176,7 @@ fn anchor_panel(
             }
         });
         if ui.selectable_label(false, "Expression").clicked() {
-            *anchor = CharPositionAnchor::Expression("0.0".to_string(), "0.0".to_string());
+            *anchor = CharPositionAnchor::Expression(Default::default());
             *modified = true;
         }
     });
@@ -199,7 +199,7 @@ fn anchor_panel(
                 _ => unreachable!(),
             };
         }
-        CharPositionAnchor::Expression(expr_x, expr_y) => {
+        CharPositionAnchor::Expression(expr) => {
             let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {
                 let mut layout_job = crate::syntax::pos_expr::highlight(
                     ui.ctx(),
@@ -215,11 +215,12 @@ fn anchor_panel(
                 if ui
                     .add_sized(
                         [250.0, 20.0],
-                        TextEdit::singleline(expr_x).layouter(&mut layouter),
+                        TextEdit::singleline(&mut expr.x).layouter(&mut layouter),
                     )
                     .changed()
                 {
                     *modified = true;
+                    expr.compile();
                 }
             });
             ui.horizontal(|ui| {
@@ -227,11 +228,12 @@ fn anchor_panel(
                 if ui
                     .add_sized(
                         [250.0, 20.0],
-                        TextEdit::singleline(expr_y).layouter(&mut layouter),
+                        TextEdit::singleline(&mut expr.y).layouter(&mut layouter),
                     )
                     .changed()
                 {
                     *modified = true;
+                    expr.compile();
                 }
             });
         }

@@ -201,4 +201,10 @@ impl CharLibrary {
             }
         });
     }
+
+    pub fn compile_expressions(&mut self) {
+        for ch in self.library.values_mut() {
+            ch.compile_expressions();
+        }
+    }
 }

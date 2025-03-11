@@ -247,6 +247,12 @@ impl CharVariant {
             .reduce(|a, b| a & b)
             .unwrap_or(true)
     }
+
+    pub fn compile_expressions(&mut self) {
+        for comp in &mut self.structure.components {
+            comp.compile_expressions();
+        }
+    }
 }
 
 impl Default for CharVariant {
@@ -288,5 +294,11 @@ impl CharDefinition {
             .iter()
             .find(|var| var.check(context))
             .map(|var| var.structure.clone())
+    }
+
+    pub fn compile_expressions(&mut self) {
+        for var in &mut self.variants {
+            var.compile_expressions();
+        }
     }
 }

@@ -120,6 +120,19 @@ impl PathSegment {
         out_vec.push(comp_vec);
         out_vec
     }
+
+    pub fn compile_expressions(&mut self) {
+        match self {
+            Self::Bezier([p1, p2, p3]) => {
+                p1.compile_expressions();
+                p2.compile_expressions();
+                p3.compile_expressions();
+            }
+            Self::Line(p) => p.compile_expressions(),
+            Self::Move(p) => p.compile_expressions(),
+            _ => {}
+        }
+    }
 }
 
 /// Merges paths, removing the first node of the second segment if it is a move node and matches the last position of the first segment
@@ -280,6 +293,20 @@ impl CharComponentSpec {
                     Ok((self_tf, bb))
                 }
             },
+        }
+    }
+
+    pub fn compile_expressions(&mut self) {
+        self.pos.compile_expressions();
+        if let CharComponent::Path {
+            segments,
+            fill: _,
+            stroke: _,
+        } = &mut self.comp
+        {
+            for seg in segments {
+                seg.compile_expressions();
+            }
         }
     }
 }

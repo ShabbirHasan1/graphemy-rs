@@ -2,7 +2,7 @@ use glam::Vec2;
 
 pub mod position;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 /// enum for coordinate directions
 pub enum CoordDirection {
     X,

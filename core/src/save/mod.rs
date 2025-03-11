@@ -76,11 +76,13 @@ impl SaveFile {
             reader.read_exact(&mut buf)?;
         }
 
-        if version == 2 {
-            Ok(ron::de::from_reader(reader)?)
+        let mut res = if version == 2 {
+            ron::de::from_reader(reader)?
         } else {
-            compat::migrate(version, reader)
-        }
+            compat::migrate(version, reader)?
+        };
+        res.characters.compile_expressions();
+        Ok(res)
     }
 }
 

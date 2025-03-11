@@ -11,12 +11,55 @@ use nom::{
     IResult, Parser,
 };
 use nom_unicode::complete::space0;
+use serde::{Deserialize, Serialize};
 
 use crate::character::{PartiallyResolvedChar, PosResolveError, SubCharacter};
 
 use super::CoordDirection;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExpressionAnchor {
+    pub x: String,
+    pub y: String,
+    #[serde(skip_serializing, skip_deserializing, default)]
+    pub x_compiled: Option<PosExpression>,
+    #[serde(skip_serializing, skip_deserializing, default)]
+    pub y_compiled: Option<PosExpression>,
+}
+
+impl PartialEq for ExpressionAnchor {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.y == other.y
+    }
+}
+
+impl Default for ExpressionAnchor {
+    fn default() -> Self {
+        Self {
+            x: "0.0".to_string(),
+            y: "0.0".to_string(),
+            x_compiled: Some(PosExpression::Immediate(0.0)),
+            y_compiled: Some(PosExpression::Immediate(0.0)),
+        }
+    }
+}
+
+impl ExpressionAnchor {
+    pub fn compile(&mut self) {
+        if let Ok((_, expr)) = PosExpression::parse(&self.x) {
+            self.x_compiled = Some(expr.simplify());
+        } else {
+            self.x_compiled = None;
+        }
+        if let Ok((_, expr)) = PosExpression::parse(&self.y) {
+            self.y_compiled = Some(expr.simplify());
+        } else {
+            self.y_compiled = None;
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 /// A position expression syntax tree node
 pub enum PosExpression {
     Immediate(f32),
@@ -141,6 +184,80 @@ impl PosExpression {
     /// Parses a position expression into a syntax tree
     pub fn parse(spec: &str) -> IResult<&str, Self> {
         terminated(alt((parse_comparison, parse_seq)), eof).parse(spec)
+    }
+
+    pub fn simplify(self) -> Self {
+        match self {
+            Self::Add(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => Self::Immediate(a + b),
+                (Self::Immediate(0.0), b) => b,
+                (a, Self::Immediate(0.0)) => a,
+                (a, b) => Self::Add(Box::new(a), Box::new(b)),
+            },
+            Self::Mult(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => Self::Immediate(a * b),
+                (Self::Immediate(0.0), _) => Self::Immediate(0.0),
+                (_, Self::Immediate(0.0)) => Self::Immediate(0.0),
+                (Self::Immediate(1.0), b) => b,
+                (a, Self::Immediate(1.0)) => a,
+                (a, b) => Self::Mult(Box::new(a), Box::new(b)),
+            },
+            Self::Div(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => Self::Immediate(a / b),
+                (Self::Immediate(0.0), _) => Self::Immediate(0.0),
+                (_, Self::Immediate(0.0)) => Self::Immediate(f32::INFINITY),
+                (Self::Immediate(1.0), b) => b,
+                (a, Self::Immediate(1.0)) => a,
+                (a, b) => Self::Div(Box::new(a), Box::new(b)),
+            },
+            Self::Mod(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => Self::Immediate(a % b),
+                (Self::Immediate(0.0), _) => Self::Immediate(0.0),
+                (_, Self::Immediate(0.0)) => Self::Immediate(0.0),
+                (Self::Immediate(1.0), b) => b,
+                (a, Self::Immediate(1.0)) => a,
+                (a, b) => Self::Div(Box::new(a), Box::new(b)),
+            },
+            Self::Equal(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => {
+                    Self::Immediate(if a == b { 1.0 } else { 0.0 })
+                }
+                (a, b) => Self::Equal(Box::new(a), Box::new(b)),
+            },
+            Self::Less(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => {
+                    Self::Immediate(if a < b { 1.0 } else { 0.0 })
+                }
+                (a, b) => Self::Less(Box::new(a), Box::new(b)),
+            },
+            Self::Greater(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => {
+                    Self::Immediate(if a > b { 1.0 } else { 0.0 })
+                }
+                (a, b) => Self::Greater(Box::new(a), Box::new(b)),
+            },
+            Self::NEqual(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => {
+                    Self::Immediate(if a != b { 1.0 } else { 0.0 })
+                }
+                (a, b) => Self::NEqual(Box::new(a), Box::new(b)),
+            },
+            Self::LEqual(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => {
+                    Self::Immediate(if a <= b { 1.0 } else { 0.0 })
+                }
+                (a, b) => Self::LEqual(Box::new(a), Box::new(b)),
+            },
+            Self::GEqual(a, b) => match (a.simplify(), b.simplify()) {
+                (Self::Immediate(a), Self::Immediate(b)) => {
+                    Self::Immediate(if a >= b { 1.0 } else { 0.0 })
+                }
+                (a, b) => Self::GEqual(Box::new(a), Box::new(b)),
+            },
+            Self::Max(items) => Self::Max(items.into_iter().map(|item| item.simplify()).collect()),
+            Self::Min(items) => Self::Min(items.into_iter().map(|item| item.simplify()).collect()),
+            unsimplifiable => unsimplifiable,
+        }
     }
 }
 

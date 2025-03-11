@@ -1,4 +1,4 @@
-use crate::expression::position::PosExpression;
+use crate::expression::position::{ExpressionAnchor, PosExpression};
 
 use super::*;
 use glam::f32::{Affine2, Vec2};
@@ -86,7 +86,7 @@ pub enum CharPositionAnchor {
         anchor: Box<CharPositionAnchor>,
     },
     /// Anchor defined by an expression; see [crate::expression::position]
-    Expression(String, String),
+    Expression(ExpressionAnchor),
 }
 
 impl CharPositionAnchor {
@@ -164,7 +164,7 @@ impl CharPosition {
                         CharPositionAnchor::Sibling { tag: _, anchor: _ } => Err(
                             PosResolveError::InvalidSpec("sibling of sibling position".to_string()),
                         ),
-                        CharPositionAnchor::Expression(_, _) => Err(PosResolveError::InvalidSpec(
+                        CharPositionAnchor::Expression(_) => Err(PosResolveError::InvalidSpec(
                             "expressions within sibling position specs prohibited".to_string(),
                         )),
                     }
@@ -180,22 +180,49 @@ impl CharPosition {
                     Err(PosResolveError::NeedsParent)
                 }
             }
-            CharPositionAnchor::Expression(expr_x_str, expr_y_str) => {
-                let expr_x = PosExpression::parse(&expr_x_str)
-                    .map_err(|_| {
-                        PosResolveError::InvalidSpec(format!("invalid expression: {expr_x_str}"))
-                    })?
-                    .1;
-                let expr_y = PosExpression::parse(&expr_y_str)
-                    .map_err(|_| {
-                        PosResolveError::InvalidSpec(format!("invalid expression: {expr_y_str}"))
-                    })?
-                    .1;
-                let anchor_x = expr_x.eval(resolver_state, components)?;
-                let anchor_y = expr_y.eval(resolver_state, components)?;
+            CharPositionAnchor::Expression(expr) => {
+                let (anchor_x, anchor_y) = match expr {
+                    ExpressionAnchor {
+                        x: _,
+                        y: _,
+                        x_compiled: Some(xc),
+                        y_compiled: Some(yc),
+                    } => (
+                        xc.eval(resolver_state, components)?,
+                        yc.eval(resolver_state, components)?,
+                    ),
+                    ExpressionAnchor {
+                        x,
+                        y,
+                        x_compiled: _,
+                        y_compiled: _,
+                    } => {
+                        let xc = PosExpression::parse(&x)
+                            .map_err(|_| {
+                                PosResolveError::InvalidSpec(format!("invalid expression: {x}"))
+                            })?
+                            .1;
+                        let yc = PosExpression::parse(&y)
+                            .map_err(|_| {
+                                PosResolveError::InvalidSpec(format!("invalid expression: {y}"))
+                            })?
+                            .1;
+                        (
+                            xc.eval(resolver_state, components)?,
+                            yc.eval(resolver_state, components)?,
+                        )
+                    }
+                };
                 let anchor_pos = Vec2::new(anchor_x, anchor_y);
-                Ok(transform.transform_point2(self.offset + anchor_pos))
+                Ok(transform.transform_point2(base + anchor_pos))
             }
+        }
+    }
+
+    pub fn compile_expressions(&mut self) {
+        match &mut self.anchor {
+            CharPositionAnchor::Expression(exp) => exp.compile(),
+            _ => {}
         }
     }
 }
