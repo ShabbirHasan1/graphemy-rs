@@ -6,6 +6,7 @@ enum HelpPage {
     Intro,
     Parsing(Option<ParsingSubPage>),
     CharDef,
+    Expressions,
     CharEdit,
     Typeset,
     Settings,
@@ -49,12 +50,12 @@ impl HelpWindow {
     /// Renders the help window
     pub fn show(&mut self, ctx: &egui::Context) {
         egui::Window::new("Help")
-            .min_width(600.0)
+            .min_width(700.0)
             .min_height(400.0)
             .open(&mut self.open)
             .show(ctx, |ui| {
                 egui::SidePanel::left("help_page_select")
-                    .default_width(120.0)
+                    .default_width(150.0)
                     .resizable(false)
                     .show_inside(ui, |ui| {
                         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
@@ -78,6 +79,7 @@ impl HelpWindow {
                                 );
                             }
                             ui.selectable_value(&mut self.page, HelpPage::CharDef, "Characters");
+                            ui.selectable_value(&mut self.page, HelpPage::Expressions, "Expressions");
                             ui.selectable_value(
                                 &mut self.page,
                                 HelpPage::CharEdit,
@@ -130,6 +132,13 @@ impl HelpWindow {
                                 ui,
                                 &mut self.cache,
                                 "docs/char_def.md"
+                            );
+                        }
+                        HelpPage::Expressions => {
+                            egui_commonmark::commonmark_str!(
+                                ui,
+                                &mut self.cache,
+                                "docs/expressions.md"
                             );
                         }
                         HelpPage::CharEdit => {

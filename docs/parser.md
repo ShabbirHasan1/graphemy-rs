@@ -35,6 +35,8 @@ Script rules require the user to manually implement most of the parsing logic, w
 
 ## Regex Rules
 
+> **NOTE:** Regex rules are mostly a leftover from early prototypes of graphemy. You should probably be using other rule types instead.
+
 These rules contain a single regular expression which is matched to the parsed string. The Regex must contain one named top-level match group, which will be used to determine the name of the character to map the result to. 
 
 Further named match groups within the top level group are used to populate the sub-characters, with group names mapping to container names and the contents of the matched group being passed back to the main parser to determine the container contents.

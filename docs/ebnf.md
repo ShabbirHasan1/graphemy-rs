@@ -58,6 +58,23 @@ optional = elem? ;
 one_or_two = elem{1,2} ;
 ```
 
+### Match and Replace
+
+The colon operator `:` will match whatever is on the lefthand side and place a string literal on the righthand side into the parser output regardless of the matched content.
+
+```
+if_any_then_a = elem:"a" ;
+```
+
+This can be used to create fallback cases by matching the empty string:
+
+```
+if_none_then_a = elem1 ( elem2 | "":"a" ) ;
+```
+
+Note that care needs to be taken when using this construction to prevent the rule matching an empty string, as this is invalid and could lead to the parser looping forever.
+In the above example, `elem1` needs to match and therefore an empty match cannot occur as long as `elem1` cannot match an empty string either.
+
 ### Lookahead
 
 By prefixing an element with `>>`, its presence will be checked but no characters will be removed from the input string. The marker and element must not have any whitespaces between them
@@ -112,6 +129,10 @@ To group elements, enclose them in parentheses.
 Operations have the following precedence order:
 
 1. Grouping, Literal, Placeholder, End of Input
-2. Repetition, Lookahead, Raw
+2. Repetition, Lookahead, Raw, Replace
 3. Mapping
 4. Concatenation, Alternatives
+
+
+Order of operations within a group on this list is undefined and may cause the rule to parse incorrectly or fail to parse.
+Use parentheses when combining operators at the same level.
