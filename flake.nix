@@ -40,8 +40,6 @@
             rustup
             pre-commit
             xorg.libxcb
-            pkgsCross.mingwW64.buildPackages.gcc
-            pkgsCross.mingwW64.windows.pthreads
           ];
           RUST_SRC_PATH = rustPlatform.rustLibSrc;
           LD_LIBRARY_PATH = libPath;

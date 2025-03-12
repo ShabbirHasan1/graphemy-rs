@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::Read;
 use std::{io::Write, path::PathBuf};
 
@@ -26,6 +27,11 @@ impl Default for SessionState {
     }
 }
 
+fn remove_duplicates<T: Eq + Clone + std::hash::Hash>(value: &mut Vec<T>) {
+    let mut seen = HashSet::new();
+    value.retain(|v| seen.insert(v.clone()));
+}
+
 impl SessionState {
     /// Called when a file is opened or saved. Stores the directory in `recent_path` and adds the file to `recent_files`, truncating
     /// the queue if it is longer than 10 items
@@ -34,7 +40,7 @@ impl SessionState {
             self.recent_path = dir.to_path_buf();
         }
         self.recent_files.insert(0, filename.clone());
-        self.recent_files.dedup();
+        remove_duplicates(&mut self.recent_files);
         if self.recent_files.len() > 10 {
             self.recent_files.pop();
         }
