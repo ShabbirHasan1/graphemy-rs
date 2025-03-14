@@ -220,6 +220,8 @@ impl Typesetter {
                     }
                 });
 
+                let (w, h) = (ui.available_width(), ui.available_height());
+
                 if let Some(texture) = self.texture_handle.as_ref() {
                     ui.add(
                         egui::Image::new(egui::ImageSource::Texture(
@@ -245,10 +247,7 @@ impl Typesetter {
                             self.err_str = None;
 
                             let render_settings = RenderSettings {
-                                size: layout::render::OutputSize::MaxRect(
-                                    ui.available_width(),
-                                    ui.available_width(),
-                                ),
+                                size: layout::render::OutputSize::MaxRect(w, h),
                                 margin: 5.0,
                                 comment: Some(self.svg_comment.clone()),
                                 css_mode: false,
