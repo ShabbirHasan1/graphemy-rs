@@ -209,10 +209,7 @@ fn scope(
                 } else {
                     Token::new(opn, TokenType::Error)
                 };
-                let mut res = vec![
-                    open_tk,
-                    Token::new(spc1, TokenType::Default),
-                ];
+                let mut res = vec![open_tk, Token::new(spc1, TokenType::Default)];
                 res.append(&mut content);
                 res.push(Token::new(spc2, TokenType::Default));
                 if let Some(cls) = cls_opt {

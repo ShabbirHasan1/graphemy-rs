@@ -189,7 +189,7 @@ impl PosExpression {
     }
 
     /// Recursively simplifies the expression by computing any operations with only immediates and removing operations which either
-    /// have a constant result or an input which does not affect the result 
+    /// have a constant result or an input which does not affect the result
     pub fn simplify(self) -> Self {
         match self {
             Self::Add(a, b) => match (a.simplify(), b.simplify()) {

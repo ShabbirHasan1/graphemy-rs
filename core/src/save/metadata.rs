@@ -2,10 +2,10 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SaveMetadata {
-    name: String,
-    native_name: String,
-    designer: String,
-    description: String,
-    examples: Vec<String>,
-    license: String,
+    pub name: String,
+    pub native_name: String,
+    pub designer: String,
+    pub description: String,
+    pub examples: Vec<String>,
+    pub license: String,
 }

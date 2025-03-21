@@ -125,10 +125,7 @@ fn scope(input: &str) -> IResult<&str, Vec<Token>> {
             } else {
                 Token::new(opn, TokenType::Error)
             };
-            let mut res = vec![
-                Token::new(spc1, TokenType::Default),
-                open_tk,
-            ];
+            let mut res = vec![Token::new(spc1, TokenType::Default), open_tk];
             res.append(&mut content);
             if let Some(cls) = cls_opt {
                 res.push(Token::new(cls, TokenType::Scope(0)));
@@ -162,10 +159,7 @@ fn function(input: &str) -> IResult<&str, Vec<Token>> {
             } else {
                 Token::new(opn, TokenType::Error)
             };
-            let mut res = vec![
-                Token::new(fname, TokenType::Function),
-                open_tk,
-            ];
+            let mut res = vec![Token::new(fname, TokenType::Function), open_tk];
             res.append(&mut content.into_iter().flatten().collect());
             if let Some(cls) = cls_opt {
                 res.push(Token::new(cls, TokenType::Scope(0)));

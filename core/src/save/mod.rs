@@ -11,7 +11,7 @@ use crate::parsing;
 use crate::settings;
 
 mod compat;
-mod metadata;
+pub mod metadata;
 
 /// The data contained in a graphemy writing system file.
 #[derive(Debug, Serialize, Deserialize, Default)]

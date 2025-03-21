@@ -1,6 +1,7 @@
 use graphemy::{
     character::{LineCap, LineJoin, StrokeSettings},
     layout::linebreak::{LineSkip, LineWrapTrigger},
+    save::metadata::SaveMetadata,
     settings::{FileSettings, WritingDirection},
 };
 
@@ -10,6 +11,8 @@ pub struct SettingsWindow {
     open: bool,
     /// The local copy of the settings
     local_state: Option<FileSettings>,
+    /// The local copy of the metadata
+    local_metadata: Option<SaveMetadata>,
     /// The local copy of the stroke settings
     strokes_local: Vec<(String, StrokeSettings)>,
     /// A local copy of the line break trigger characters
@@ -21,6 +24,7 @@ pub struct SettingsWindow {
 #[derive(Debug, PartialEq)]
 /// The available tabs in the settings window
 enum SettingsTab {
+    Metadata,
     General,
     Stroke,
     LineBreak,
@@ -32,6 +36,7 @@ impl SettingsWindow {
         Self {
             open: false,
             local_state: None,
+            local_metadata: None,
             strokes_local: Vec::new(),
             linebreak_allowed_local: "".to_string(),
             active_tab: SettingsTab::General,
@@ -39,9 +44,10 @@ impl SettingsWindow {
     }
 
     /// Opens the settings window
-    pub fn open(&mut self, settings: &FileSettings) {
+    pub fn open(&mut self, settings: &FileSettings, metadata: &SaveMetadata) {
         self.open = true;
         self.local_state = Some(settings.clone());
+        self.local_metadata = Some(metadata.clone());
         self.strokes_local = settings
             .stroke_settings
             .iter()
@@ -59,7 +65,13 @@ impl SettingsWindow {
     }
 
     /// Renders the settings window
-    pub fn show(&mut self, ctx: &egui::Context, settings: &mut FileSettings, modified: &mut bool) {
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        settings: &mut FileSettings,
+        metadata: &mut SaveMetadata,
+        modified: &mut bool,
+    ) {
         let mut open = self.open;
         let mut open_window = self.open;
         egui::Window::new("Settings")
@@ -70,6 +82,12 @@ impl SettingsWindow {
                 // the top tab panel
                 egui::TopBottomPanel::top("settings_tab_panel").show_inside(ui, |ui| {
                     ui.horizontal(|ui| {
+                        if ui
+                            .selectable_label(self.active_tab == SettingsTab::Metadata, "Metadata")
+                            .clicked()
+                        {
+                            self.active_tab = SettingsTab::Metadata;
+                        }
                         if ui
                             .selectable_label(self.active_tab == SettingsTab::General, "General")
                             .clicked()
@@ -98,10 +116,10 @@ impl SettingsWindow {
                 egui::TopBottomPanel::bottom("settings_bottom_panel").show_inside(ui, |ui| {
                     ui.horizontal_centered(|ui| {
                         if ui.button("Apply").clicked() {
-                            self.save(settings, modified);
+                            self.save(settings, metadata, modified);
                         }
                         if ui.button("Save").clicked() {
-                            self.save(settings, modified);
+                            self.save(settings, metadata, modified);
                             open = false;
                         }
                         if ui.button("Discard").clicked() {
@@ -110,6 +128,7 @@ impl SettingsWindow {
                     })
                 });
                 match self.active_tab {
+                    SettingsTab::Metadata => self.show_metadata(ui),
                     SettingsTab::General => self.show_general(ui),
                     SettingsTab::Stroke => self.show_stroke(ui),
                     SettingsTab::LineBreak => self.show_linebreak(ui),
@@ -119,10 +138,68 @@ impl SettingsWindow {
     }
 
     /// Copies the local copy of the settings back to the main save data
-    fn save(&mut self, settings: &mut FileSettings, modified: &mut bool) {
+    fn save(
+        &mut self,
+        settings: &mut FileSettings,
+        metadata: &mut SaveMetadata,
+        modified: &mut bool,
+    ) {
         *settings = self.local_state.as_ref().unwrap().clone();
+        *metadata = self.local_metadata.as_ref().unwrap().clone();
         settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
         *modified = true;
+    }
+
+    fn show_metadata(&mut self, ui: &mut egui::Ui) {
+        egui::Grid::new("settings_panel")
+            .num_columns(2)
+            .show(ui, |ui| {
+                let metadata_int = self.local_metadata.as_mut().unwrap();
+                ui.label("Script Name");
+                ui.text_edit_singleline(&mut metadata_int.name);
+                ui.end_row();
+                ui.label("Native Name")
+                    .on_hover_text("displayed in the writing system");
+                ui.text_edit_singleline(&mut metadata_int.native_name);
+                ui.end_row();
+                ui.label("Designed By").on_hover_text(
+                    "intended for use if you implemented the script in \
+                        graphemy but are not the original designer",
+                );
+                ui.text_edit_singleline(&mut metadata_int.designer);
+                ui.end_row();
+                ui.label("License");
+                ui.text_edit_singleline(&mut metadata_int.license);
+                ui.end_row();
+                ui.label("Description").on_hover_text("markdown allowed");
+                egui::ScrollArea::vertical()
+                    .max_height(200.0)
+                    .min_scrolled_height(200.0)
+                    .show(ui, |ui| {
+                        ui.add_sized(
+                            ui.available_size(),
+                            egui::TextEdit::multiline(&mut metadata_int.description),
+                        )
+                    });
+                ui.end_row();
+                ui.label("Examples");
+                let mut example_delete = None;
+                for (idx, example) in metadata_int.examples.iter_mut().enumerate() {
+                    ui.text_edit_singleline(example).context_menu(|ui| {
+                        if ui.button("remove").clicked() {
+                            example_delete = Some(idx);
+                        }
+                    });
+                    ui.end_row();
+                    ui.label("");
+                }
+                if ui.button("+").clicked() {
+                    metadata_int.examples.push("".to_string());
+                }
+                if let Some(idx) = example_delete {
+                    metadata_int.examples.remove(idx);
+                }
+            });
     }
 
     /// Renders the general tab

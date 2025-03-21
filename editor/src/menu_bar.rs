@@ -78,7 +78,10 @@ pub fn show(
                     ));
                 }
                 if ui.button("Settings").clicked() {
-                    settings_window.open(&cur_file.as_ref().unwrap().settings);
+                    settings_window.open(
+                        &cur_file.as_ref().unwrap().settings,
+                        &cur_file.as_ref().unwrap().metadata,
+                    );
                     ctx.move_to_top(egui::LayerId::new(
                         egui::Order::Middle,
                         egui::Id::from("Settings"),

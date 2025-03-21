@@ -201,8 +201,12 @@ impl App for MainWindow {
                 );
                 self.parser_editor
                     .show(ctx, &mut savefile.parser, &mut self.modified);
-                self.settings
-                    .show(ctx, &mut savefile.settings, &mut self.modified);
+                self.settings.show(
+                    ctx,
+                    &mut savefile.settings,
+                    &mut savefile.metadata,
+                    &mut self.modified,
+                );
             }
             None => {
                 self.open_editors.clear();
