@@ -17,6 +17,7 @@ svg = "0.18.0"
 glam = { version = "0.30.0", features = ["serde"] }
 rhai = "1.19.0"
 bigdecimal = "0.4.5"
+kurbo = "0.11.1"
 
 [features]
 default = ["render"]

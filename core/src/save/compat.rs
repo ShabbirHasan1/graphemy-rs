@@ -38,6 +38,7 @@ impl From<SaveFileV1> for SaveFile {
             settings: value.settings,
             characters: value.characters.into(),
             parser: value.parser,
+            metadata: Default::default(),
         }
     }
 }

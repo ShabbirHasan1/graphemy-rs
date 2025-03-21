@@ -1,9 +1,7 @@
 use core::str;
 use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::BufReader;
-use std::io::Read;
-use std::io::Write;
+use std::io::{BufReader, Read, Write};
 use std::path;
 use std::str::FromStr;
 use thiserror::Error;
@@ -13,6 +11,7 @@ use crate::parsing;
 use crate::settings;
 
 mod compat;
+mod metadata;
 
 /// The data contained in a graphemy writing system file.
 #[derive(Debug, Serialize, Deserialize, Default)]
@@ -20,6 +19,8 @@ pub struct SaveFile {
     pub settings: settings::FileSettings,
     pub characters: character::CharLibrary,
     pub parser: parsing::CharParser,
+    #[serde(default)]
+    pub metadata: metadata::SaveMetadata,
 }
 
 #[derive(Debug, Error)]
