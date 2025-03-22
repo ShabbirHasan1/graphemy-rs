@@ -10,6 +10,10 @@
     utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
+        fonts = pkgs.fetchzip {
+          url = "https://sourceforge.net/projects/dejavu/files/dejavu/2.37/dejavu-fonts-ttf-2.37.zip";
+          hash = "sha256-eUV9CThmZLXMosUjvwvMwnWtZpgwFGZZws848kcOgE4=";
+        };
         naersk-lib = pkgs.callPackage naersk { };
         libPath = with pkgs; lib.makeLibraryPath [
           libGL
@@ -26,7 +30,14 @@
           src = ./.;
           pname = "graphemy_editor";
           nativeBuildInputs = [ pkgs.makeWrapper ];
-          buildInputs = with pkgs; [ xorg.libxcb ];
+          buildInputs = with pkgs; [ xorg.libxcb fonts ];
+          overrideMain = x: {
+            preBuild = ''
+              pwd
+              cp ${fonts}/ttf/DejaVuSans.ttf ./editor/fonts
+              cp ${fonts}/ttf/DejaVuSansMono.ttf ./editor/fonts
+            '';
+          };
           postInstall = "wrapProgram \"$out/bin/graphemy_editor\" --prefix LD_LIBRARY_PATH : \"${libPath}\"";
         };
         
