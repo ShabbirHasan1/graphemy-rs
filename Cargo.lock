@@ -1838,6 +1838,7 @@ dependencies = [
  "egui_file",
  "glam",
  "graphemy",
+ "graphemy_syntax",
  "nom",
  "nom-unicode",
  "png",
@@ -1847,6 +1848,15 @@ dependencies = [
  "thiserror 2.0.11",
  "toml",
  "zip",
+]
+
+[[package]]
+name = "graphemy_syntax"
+version = "0.3.0"
+dependencies = [
+ "nom",
+ "nom-unicode",
+ "thiserror 2.0.11",
 ]
 
 [[package]]

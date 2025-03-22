@@ -33,7 +33,6 @@
           buildInputs = with pkgs; [ xorg.libxcb fonts ];
           overrideMain = x: {
             preBuild = ''
-              pwd
               cp ${fonts}/ttf/DejaVuSans.ttf ./editor/fonts
               cp ${fonts}/ttf/DejaVuSansMono.ttf ./editor/fonts
             '';
