@@ -14,7 +14,7 @@ mod compat;
 pub mod metadata;
 
 /// The data contained in a graphemy writing system file.
-#[derive(Debug, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SaveFile {
     pub settings: settings::FileSettings,
     pub characters: character::CharLibrary,
