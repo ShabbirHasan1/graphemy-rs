@@ -6,6 +6,5 @@ pub struct SaveMetadata {
     pub native_name: String,
     pub designer: String,
     pub description: String,
-    pub examples: Vec<String>,
     pub license: String,
 }

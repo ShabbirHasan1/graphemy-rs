@@ -173,8 +173,8 @@ impl SettingsWindow {
                 ui.end_row();
                 ui.label("Description").on_hover_text("markdown allowed");
                 egui::ScrollArea::vertical()
-                    .max_height(200.0)
-                    .min_scrolled_height(200.0)
+                    .max_height(ui.available_height())
+                    .min_scrolled_height(250.0)
                     .show(ui, |ui| {
                         ui.add_sized(
                             ui.available_size(),
@@ -182,23 +182,6 @@ impl SettingsWindow {
                         )
                     });
                 ui.end_row();
-                ui.label("Examples");
-                let mut example_delete = None;
-                for (idx, example) in metadata_int.examples.iter_mut().enumerate() {
-                    ui.text_edit_singleline(example).context_menu(|ui| {
-                        if ui.button("remove").clicked() {
-                            example_delete = Some(idx);
-                        }
-                    });
-                    ui.end_row();
-                    ui.label("");
-                }
-                if ui.button("+").clicked() {
-                    metadata_int.examples.push("".to_string());
-                }
-                if let Some(idx) = example_delete {
-                    metadata_int.examples.remove(idx);
-                }
             });
     }
 
