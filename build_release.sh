@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-version="0.3.0"
+version="0.3.1"
 
 # build binaries
 cargo build --package graphemy_editor --release

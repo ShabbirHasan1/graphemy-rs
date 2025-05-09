@@ -1796,7 +1796,7 @@ dependencies = [
 
 [[package]]
 name = "graphemy"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "bigdecimal",
  "glam",
@@ -1814,7 +1814,7 @@ dependencies = [
 
 [[package]]
 name = "graphemy_cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clap",
  "graphemy",
@@ -1826,7 +1826,7 @@ dependencies = [
 
 [[package]]
 name = "graphemy_editor"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clap",
  "dirs",
@@ -1852,7 +1852,7 @@ dependencies = [
 
 [[package]]
 name = "graphemy_syntax"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "nom",
  "nom-unicode",
