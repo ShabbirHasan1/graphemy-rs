@@ -1,9 +1,6 @@
 use egui::text::LayoutJob;
 
-use graphemy_syntax::{
-    Token, TokenType,
-    pos_expr::parse_pos_expr
-};
+use graphemy_syntax::{pos_expr::parse_pos_expr, Token, TokenType};
 
 use super::HighlightingStyle;
 

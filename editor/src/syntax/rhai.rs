@@ -1,9 +1,6 @@
 use egui::text::LayoutJob;
 
-use graphemy_syntax::{
-    Token, TokenType,
-    rhai::parse_rhai
-};
+use graphemy_syntax::{rhai::parse_rhai, Token, TokenType};
 
 use super::HighlightingStyle;
 

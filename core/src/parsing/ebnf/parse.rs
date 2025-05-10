@@ -36,8 +36,9 @@ fn char_class_def(input: &str) -> IResult<&str, EbnfStatement> {
                 space1,
                 alt((
                     map(ebnf_comment, |_| None),
-                    map(literal, |s| Some(s)),
-                    map(many1(none_of("\n\t ;")), |s| Some(s)),
+                    map((literal, tag(":"), literal), |(s, _, r)| Some((s, Some(r)))),
+                    map(literal, |s| Some((s, None))),
+                    map(many1(none_of("\n\t ;")), |s| Some((s, None))),
                 )),
             ),
             space0,
@@ -48,7 +49,7 @@ fn char_class_def(input: &str) -> IResult<&str, EbnfStatement> {
             characters: chars
                 .into_iter()
                 .filter_map(|o| o)
-                .map(|c| c.into_iter().collect())
+                .map(|(c, r)| (c.into_iter().collect(), r.map(|r| r.into_iter().collect())))
                 .collect(),
         },
     )
@@ -345,7 +346,7 @@ mod test {
                 "",
                 EbnfStatement::CharacterClass {
                     name: "C".to_string(),
-                    characters: vec!["a".to_string(), "b".to_string()]
+                    characters: vec![("a".to_string(), None), ("b".to_string(), None)]
                 }
             ))
         );
@@ -355,7 +356,7 @@ mod test {
                 "",
                 EbnfStatement::CharacterClass {
                     name: "C".to_string(),
-                    characters: vec!["a".to_string(), "\n ".to_string()]
+                    characters: vec![("a".to_string(), None), ("\n ".to_string(), None)]
                 }
             ))
         );

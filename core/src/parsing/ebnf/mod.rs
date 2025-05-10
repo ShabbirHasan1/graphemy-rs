@@ -11,7 +11,7 @@ mod parse;
 #[derive(Debug, PartialEq)]
 pub struct EbnfSpecification {
     /// The character classes within this specification
-    classes: HashMap<String, Vec<String>>,
+    classes: HashMap<String, Vec<(String, Option<String>)>>,
     /// The matching rules within this specification
     rules: HashMap<String, (EbnfElement, Option<String>)>,
     /// Since hashmaps aren't ordered, the specification order of the rules is listed here to use as rule priority
@@ -102,7 +102,7 @@ impl TryFrom<&str> for EbnfSpecification {
         parsed.into_iter().for_each(|statement| match statement {
             EbnfStatement::CharacterClass { name, characters } => {
                 let mut chars = characters;
-                chars.sort_by_key(|a| std::cmp::Reverse(a.len()));
+                chars.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
                 classes.insert(name, chars);
             }
             EbnfStatement::Rule {
@@ -131,7 +131,7 @@ enum EbnfStatement {
     /// A character class
     CharacterClass {
         name: String,
-        characters: Vec<String>,
+        characters: Vec<(String, Option<String>)>,
     },
     /// A matching rule
     Rule {
@@ -353,9 +353,15 @@ impl EbnfElement {
                         .filter_map(|ch| {
                             match nom::combinator::map(
                                 nom::bytes::complete::tag::<&str, &str, nom::error::Error<&str>>(
-                                    ch.as_str(),
+                                    ch.0.as_str(),
                                 ),
-                                |_| EbnfParseResult::Leaf(ch.clone()),
+                                |_| {
+                                    EbnfParseResult::Leaf(if let Some(replace) = &ch.1 {
+                                        replace.clone()
+                                    } else {
+                                        ch.0.clone()
+                                    })
+                                },
                             )
                             .parse(input)
                             {
@@ -540,7 +546,7 @@ impl EbnfElement {
                         visited.push(name.clone());
                         rule.0.can_match_empty(spec, visited)
                     } else if let Some(class) = spec.classes.get(name) {
-                        class.contains(&"".to_string())
+                        class.iter().any(|(ch, _)| ch == "")
                     } else {
                         false
                     }

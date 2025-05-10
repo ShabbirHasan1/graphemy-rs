@@ -1,9 +1,6 @@
 use egui::text::LayoutJob;
 
-use graphemy_syntax::{
-    Token, TokenType,
-    ebnf::parse_ebnf
-};
+use graphemy_syntax::{ebnf::parse_ebnf, Token, TokenType};
 
 use super::HighlightingStyle;
 
