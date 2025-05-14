@@ -1,8 +1,10 @@
 use std::cmp::Ordering;
 
-use graphemy::parsing::{self, ParseRuleType};
+use char_visualization::Visualize;
+use graphemy::parsing::{self, ParseRuleType, ParsedCharacter};
 
 use crate::syntax;
+mod char_visualization;
 
 /// The parser editor window state
 pub struct ParserEditor {
@@ -15,7 +17,11 @@ pub struct ParserEditor {
     /// The string entered in the test field
     test_str: String,
     /// The output of the parser tester
-    test_res: String,
+    test_res: Vec<ParsedCharacter>,
+    /// The parsing error, if any
+    test_err: Option<String>,
+    /// Enables the structure visualization
+    visualize: bool,
     /// An attempted action canceled by the current rule being modified
     action: Option<ParserEditAction>,
     /// Whether the currently displayed rule has been modified
@@ -37,7 +43,9 @@ impl Default for ParserEditor {
             display_rule: None,
             sel_rule: None,
             test_str: "".to_string(),
-            test_res: "".to_string(),
+            test_res: Vec::new(),
+            test_err: None,
+            visualize: false,
             action: None,
             modified: false,
         }
@@ -52,7 +60,9 @@ impl ParserEditor {
             display_rule: None,
             sel_rule: None,
             test_str: "".to_string(),
-            test_res: "".to_string(),
+            test_res: Vec::new(),
+            test_err: None,
+            visualize: false,
             action: None,
             modified: false,
         }
@@ -64,7 +74,7 @@ impl ParserEditor {
         self.display_rule = None;
         self.sel_rule = None;
         self.test_str = "".to_string();
-        self.test_res = "".to_string();
+        self.test_res = Vec::new();
         self.modified = false
     }
 
@@ -220,18 +230,59 @@ impl ParserEditor {
                     .min_height(100.0)
                     .show_inside(ui, |ui| {
                         ui.label("Test parser");
-                        let needs_reparse = ui.text_edit_singleline(&mut self.test_str).changed();
+                        let mut needs_reparse = false;
+                        ui.horizontal(|ui| {
+                            needs_reparse = ui.text_edit_singleline(&mut self.test_str).changed();
+                            if ui.selectable_label(self.visualize, "👁️").clicked() {
+                                self.visualize = !self.visualize;
+                            }
+                        });
                         if needs_reparse {
                             self.test_res = match parser.parse(&self.test_str) {
-                                Ok(cs) => cs
-                                    .iter()
-                                    .map(|c| c.to_string())
-                                    .collect::<Vec<_>>()
-                                    .join(" "),
-                                Err(e) => format!("{}", e).to_string(),
+                                Ok(cs) => {
+                                    self.test_err = None;
+                                    cs
+                                }
+                                Err(e) => {
+                                    self.test_err = Some(format!("{e}"));
+                                    Vec::new()
+                                }
                             }
                         }
-                        ui.label(&self.test_res);
+                        if self.visualize {
+                            ui.allocate_response(
+                                (0.0, 0.0).into(),
+                                egui::Sense::focusable_noninteractive(),
+                            )
+                            .show_tooltip_ui(|ui| {
+                                let viz_size = egui::ScrollArea::horizontal()
+                                    .max_width(ui.ctx().input(|r| r.screen_rect().width()) - 20.0)
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            let mut counter = 0;
+                                            self.test_res
+                                                .iter()
+                                                .for_each(|ch| ch.visualize(ui, &mut counter));
+                                        });
+                                    })
+                                    .content_size
+                                    .x;
+                                let tt_width = viz_size
+                                    .min(ui.ctx().input(|r| r.screen_rect().width() - 20.0));
+                                ui.allocate_space((tt_width, 0.0).into());
+                            });
+                        }
+                        ui.label(
+                            &self
+                                .test_res
+                                .iter()
+                                .map(|c| c.to_string())
+                                .collect::<Vec<_>>()
+                                .join(" "),
+                        );
+                        if let Some(err_str) = &self.test_err {
+                            ui.label(err_str);
+                        };
                     });
 
                 if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule
