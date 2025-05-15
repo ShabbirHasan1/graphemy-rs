@@ -31,12 +31,14 @@ impl EbnfSpecification {
                     None => rule.parse(input, self).ok()?,
                 };
                 let chars_parsed = input_len - rest.len();
-                Some((result.simplify().resolve(rule_name.clone()), chars_parsed))
+                let simplified = result.simplify();
+                let resolved = simplified.resolve(rule_name.clone());
+                Some((resolved, chars_parsed))
             })
             .next()
     }
 
-    /// Checks the validity of the rules in the specification (NYI)
+    /// Checks the validity of the rules in the specification
     pub fn check(&self) -> Result<(), EbnfParserError> {
         for (name, (rule, _)) in &self.rules {
             rule.check(self)
@@ -167,16 +169,14 @@ impl EbnfParseResult {
     /// If the flattened list contains at least one [EbnfParseResult::Name] element, it is wrapped in a [EbnfParseResult::Named] with
     /// the name specified in the first `Name` element.
     ///
-    /// Elements other than lists are passed along without modification.
+    /// Elements other than lists are passed along without modification, simplifying any inner [EbnfParseResult]s.
     fn simplify(self) -> Self {
         match self {
-            Self::Empty
-            | Self::Leaf(_)
-            | Self::Mapping(_, _)
-            | Self::Named(_, _)
-            | Self::Name(_) => self,
+            Self::Empty | Self::Leaf(_) => self,
+            Self::Mapping(content, name) => Self::Mapping(Box::new(content.simplify()), name),
+            Self::Named(content, name) => Self::Named(Box::new(content.simplify()), name),
+            Self::Name(content) => Self::Name(Box::new(content.simplify())),
             Self::List(v) => {
-                println!("{v:?}");
                 let simplified = v.into_iter().map(|res| res.simplify());
                 let mut flattened = Vec::new();
                 let mut has_mapping = false;
