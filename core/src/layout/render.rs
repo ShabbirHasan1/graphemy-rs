@@ -11,14 +11,22 @@ use resvg::{
 };
 use svg::Document;
 
+/// Settings for customizing the graphemy render output
 pub struct RenderSettings {
+    /// how to determine the size of the final output
     pub size: OutputSize,
+    /// the margin around the character bounding boxes to add to the output SVG
     pub margin: f32,
+    /// a comment to add at the end of the SVG file
     pub comment: Option<String>,
+    /// if `true`, a stylesheet is inserted which allows overriding the text color of the generated
+    /// SVG by setting the css variable `--graphemy-color-override`. Otherwise, the color set in the
+    /// file is hardcoded into the SVG data
     pub css_mode: bool,
 }
 
 impl RenderSettings {
+    /// Adds the given comment if there is no comment set yet
     pub fn fallback_comment(self, comment: String) -> Self {
         if self.comment.is_some() {
             self
@@ -32,13 +40,21 @@ impl RenderSettings {
 }
 
 #[derive(Debug, Clone)]
+/// Options for determining the output size of the rendered result
 pub enum OutputSize {
+    /// scales the output so that the larger dimension is the given size
     MaxDimension(f32),
+    /// scales the output so that the smaller dimension is the given size
     MinDimension(f32),
+    /// scales the output so that it completely fits inside a rectangle of the given height and width
     MaxRect(f32, f32),
+    /// scales the output so that it completely encloses a rectangle of the given height and width
     MinRect(f32, f32),
+    /// scales the output to have the given width
     Width(f32),
+    /// scales the output to have the given height
     Height(f32),
+    /// scales the output by the given factor
     Scale(f32),
 }
 
