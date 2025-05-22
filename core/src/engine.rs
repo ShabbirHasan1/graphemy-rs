@@ -1,13 +1,14 @@
+use glam::Affine2;
 use thiserror::Error;
 
 use crate::{
-    character::{BoundingBoxResolveError, CharContext, CharLibrary},
+    character::{BoundingBoxResolveError, CharContext, CharLibrary, Character},
     layout::{
         render::{self, RenderSettings},
         typeset::typeset,
         LayoutError,
     },
-    parsing::{ParseError, ParserInst},
+    parsing::{CharParser, ParseError, ParserInst},
     save::LoadError,
     settings::FileSettings,
     SaveFile,
@@ -31,16 +32,18 @@ pub enum EngineError {
 }
 
 /// A graphemy typesetting engine; This reflects [SaveFile] with the parser rules compiled to allow more efficient batch processing
-pub struct Engine {
+pub struct Engine<'a> {
     /// The character library
     library: CharLibrary,
     /// The compiled parser definition
     parser: ParserInst,
     /// File settings
     settings: FileSettings,
+    #[cfg(feature = "render")]
+    resvg_options: resvg::usvg::Options<'a>,
 }
 
-impl TryFrom<&std::path::PathBuf> for Engine {
+impl<'a> TryFrom<&std::path::PathBuf> for Engine<'a> {
     type Error = EngineError;
     fn try_from(value: &std::path::PathBuf) -> Result<Self, Self::Error> {
         let loaded = SaveFile::load(value)?;
@@ -48,18 +51,33 @@ impl TryFrom<&std::path::PathBuf> for Engine {
     }
 }
 
-impl TryFrom<SaveFile> for Engine {
+impl<'a> TryFrom<SaveFile> for Engine<'a> {
     type Error = EngineError;
     fn try_from(value: SaveFile) -> Result<Self, Self::Error> {
         Ok(Self {
             library: value.characters,
             parser: ParserInst::try_from(&value.parser).map_err(EngineError::Compile)?,
             settings: value.settings,
+            #[cfg(feature = "render")]
+            resvg_options: Default::default(),
         })
     }
 }
 
-impl Engine {
+impl<'a> TryFrom<(CharLibrary, CharParser, FileSettings)> for Engine<'a> {
+    type Error = EngineError;
+    fn try_from(value: (CharLibrary, CharParser, FileSettings)) -> Result<Self, Self::Error> {
+        Ok(Self {
+            library: value.0,
+            parser: ParserInst::try_from(&value.1).map_err(EngineError::Compile)?,
+            settings: value.2,
+            #[cfg(feature = "render")]
+            resvg_options: Default::default(),
+        })
+    }
+}
+
+impl<'a> Engine<'a> {
     /// Accesses the file settings of the loaded savefile
     pub fn settings(&self) -> &FileSettings {
         &self.settings
@@ -70,13 +88,11 @@ impl Engine {
         self.parser.parse(input, "").map_err(|e| e.into())
     }
 
-    /// Renders the specified input text to SVG
-    pub fn render(
+    pub fn typeset(
         &self,
         input: &str,
         line_size: f32,
-        settings: RenderSettings,
-    ) -> Result<svg::Document, EngineError> {
+    ) -> Result<Vec<(Character, Affine2)>, EngineError> {
         let parsed = self.parser.parse(input, "")?;
         let (typeset, typeset_err) = typeset(
             &parsed,
@@ -88,6 +104,17 @@ impl Engine {
         if let Some(e) = typeset_err.into_iter().next() {
             Err(e)?;
         }
+        Ok(typeset)
+    }
+
+    /// Renders the specified input text to SVG
+    pub fn render(
+        &self,
+        input: &str,
+        line_size: f32,
+        settings: RenderSettings,
+    ) -> Result<svg::Document, EngineError> {
+        let typeset = self.typeset(input, line_size)?;
         Ok(render::svg(
             typeset,
             settings.fallback_comment(input.to_string()),
@@ -105,6 +132,6 @@ impl Engine {
         settings: RenderSettings,
     ) -> Result<Pixmap, EngineError> {
         let render_svg = self.render(input, line_size, settings)?;
-        Ok(render::pixels(&render_svg))
+        Ok(render::pixels(&render_svg, &self.resvg_options))
     }
 }

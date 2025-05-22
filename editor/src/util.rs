@@ -14,3 +14,10 @@ pub(super) fn blackout(ctx: &egui::Context) {
         });
     ctx.move_to_top(area_resp.response.layer_id);
 }
+
+pub static OS_FONTDB: std::sync::LazyLock<std::sync::Arc<fontdb::Database>> =
+    std::sync::LazyLock::new(|| {
+        let mut db = fontdb::Database::default();
+        db.load_system_fonts();
+        std::sync::Arc::new(db)
+    });

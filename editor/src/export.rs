@@ -153,7 +153,8 @@ impl ExportModal {
                                     .clone()
                                     .set("height", self.height)
                                     .set("width", self.width);
-                                let pixmap = layout::render::pixels(&resized);
+                                let options = resvg::usvg::Options::default();
+                                let pixmap = layout::render::pixels(&resized, &options);
                                 let file = std::fs::File::create(self.filename.clone()).unwrap();
                                 let mut encoder = png::Encoder::new(
                                     std::io::BufWriter::new(file),

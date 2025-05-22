@@ -83,6 +83,13 @@ impl BoundingBox {
         (self.right - self.left, self.bottom - self.top)
     }
 
+    pub fn center(&self) -> (f32, f32) {
+        (
+            self.left + (self.right - self.left) / 2.0,
+            self.top + (self.bottom - self.top) / 2.0,
+        )
+    }
+
     /// Applies the given transform to the bounding box and returns a bounding box containing the result
     pub fn transform(&self, tf: &Affine2) -> BoundingBox {
         let points = [

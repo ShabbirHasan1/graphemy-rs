@@ -58,6 +58,20 @@ pub enum OutputSize {
     Scale(f32),
 }
 
+impl OutputSize {
+    pub fn find_scale(&self, bb_size: (f32, f32)) -> f32 {
+        match self {
+            OutputSize::MaxDimension(size) => (size / bb_size.0).min(size / bb_size.1),
+            OutputSize::MinDimension(size) => (size / bb_size.0).max(size / bb_size.1),
+            OutputSize::MaxRect(w, h) => (w / bb_size.0).min(h / bb_size.1),
+            OutputSize::MinRect(w, h) => (w / bb_size.0).max(h / bb_size.1),
+            OutputSize::Width(w) => w / bb_size.0,
+            OutputSize::Height(h) => h / bb_size.1,
+            OutputSize::Scale(scale) => *scale,
+        }
+    }
+}
+
 /// Generates SVG data from typeset character data produced by [super::typeset::typeset].
 pub fn svg(
     input: Vec<(Character, Affine2)>,
@@ -88,15 +102,7 @@ pub fn svg(
 
     let bb_with_margin = bbox.expand(5.0);
     let bb_size = bb_with_margin.size();
-    let scale = match settings.size {
-        OutputSize::MaxDimension(size) => (size / bb_size.0).min(size / bb_size.1),
-        OutputSize::MinDimension(size) => (size / bb_size.0).max(size / bb_size.1),
-        OutputSize::MaxRect(w, h) => (w / bb_size.0).min(h / bb_size.1),
-        OutputSize::MinRect(w, h) => (w / bb_size.0).max(h / bb_size.1),
-        OutputSize::Width(w) => w / bb_size.0,
-        OutputSize::Height(h) => h / bb_size.1,
-        OutputSize::Scale(scale) => scale,
-    };
+    let scale = settings.size.find_scale(bb_size);
     let width = bb_with_margin.size().0 * scale;
     let height = bb_with_margin.size().1 * scale;
 
@@ -121,9 +127,8 @@ pub fn svg(
 
 #[cfg(feature = "render")]
 /// Renders the SVG data to a raster image
-pub fn pixels(svg_tree: &Document) -> Pixmap {
-    let resvg_tree =
-        usvg::Tree::from_str(svg_tree.to_string().as_str(), &Default::default()).unwrap();
+pub fn pixels(svg_tree: &Document, options: &usvg::Options) -> Pixmap {
+    let resvg_tree = usvg::Tree::from_str(svg_tree.to_string().as_str(), options).unwrap();
     let w = svg_tree
         .get_attributes()
         .get("width")
@@ -136,7 +141,7 @@ pub fn pixels(svg_tree: &Document) -> Pixmap {
         .unwrap()
         .parse::<f32>()
         .unwrap() as u32;
-    let mut pixmap = tiny_skia::Pixmap::new(w, h).unwrap();
+    let mut pixmap = tiny_skia::Pixmap::new(w.max(1), h.max(1)).unwrap();
     resvg::render(
         &resvg_tree,
         usvg::Transform::identity(),

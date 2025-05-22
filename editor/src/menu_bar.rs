@@ -2,6 +2,8 @@ use std::path::{self, PathBuf};
 
 use graphemy::SaveFile;
 
+use crate::chart_editor;
+
 use super::{help_window, parser_editor, save_load, session, settings_window, typeset_editor};
 
 /// Renders the top menu bar
@@ -13,6 +15,7 @@ pub fn show(
     typesetter: &mut typeset_editor::Typesetter,
     parser_editor: &mut parser_editor::ParserEditor,
     settings_window: &mut settings_window::SettingsWindow,
+    charts_window: &mut chart_editor::ChartEditor,
     help_window: &mut help_window::HelpWindow,
     session: &session::SessionState,
     ctx: &egui::Context,
@@ -85,6 +88,13 @@ pub fn show(
                     ctx.move_to_top(egui::LayerId::new(
                         egui::Order::Middle,
                         egui::Id::from("Settings"),
+                    ));
+                }
+                if ui.button("Charts").clicked() {
+                    charts_window.open();
+                    ctx.move_to_top(egui::LayerId::new(
+                        egui::Order::Middle,
+                        egui::Id::from("Charts"),
                     ));
                 }
             });

@@ -17,6 +17,7 @@
 //! ```
 
 pub mod character;
+pub mod chart;
 mod engine;
 pub mod expression;
 pub mod layout;

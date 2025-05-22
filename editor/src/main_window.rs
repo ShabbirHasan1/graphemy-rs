@@ -3,8 +3,8 @@ use egui::FontData;
 use std::path;
 
 use super::{
-    char_editor, help_window, menu_bar, parser_editor, save_load, session, settings_window,
-    side_bar, typeset_editor,
+    char_editor, chart_editor, help_window, menu_bar, parser_editor, save_load, session,
+    settings_window, side_bar, typeset_editor,
 };
 use graphemy::SaveFile;
 
@@ -26,6 +26,8 @@ pub struct MainWindow {
     parser_editor: parser_editor::ParserEditor,
     /// The settings window state
     settings: settings_window::SettingsWindow,
+    /// The chart editor window state
+    charts: Option<chart_editor::ChartEditor>,
     /// The help window state
     help: help_window::HelpWindow,
     /// The number of editors created, used to give each a unique egui ID
@@ -49,6 +51,7 @@ impl Default for MainWindow {
             typesetter: None,
             parser_editor: parser_editor::ParserEditor::new(),
             settings: settings_window::SettingsWindow::new(),
+            charts: None,
             help: help_window::HelpWindow::new(),
             editor_counter: 0,
             modified: false,
@@ -104,6 +107,7 @@ impl App for MainWindow {
 
             self.session = session::SessionState::load();
             self.typesetter = Some(typeset_editor::Typesetter::new(ctx));
+            self.charts = Some(chart_editor::ChartEditor::new(ctx));
         }
         menu_bar::show(
             &mut self.cur_file,
@@ -113,6 +117,7 @@ impl App for MainWindow {
             &mut self.typesetter.as_mut().unwrap(),
             &mut self.parser_editor,
             &mut self.settings,
+            &mut self.charts.as_mut().unwrap(),
             &mut self.help,
             &self.session,
             ctx,
@@ -206,6 +211,11 @@ impl App for MainWindow {
                     &mut savefile.settings,
                     &mut savefile.metadata,
                     &mut self.modified,
+                );
+                self.charts.as_mut().unwrap().show(
+                    ctx,
+                    &mut savefile.charts,
+                    (&savefile.characters, &savefile.parser, &savefile.settings),
                 );
             }
             None => {

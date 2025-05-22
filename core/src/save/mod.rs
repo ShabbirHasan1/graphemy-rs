@@ -7,6 +7,7 @@ use std::str::FromStr;
 use thiserror::Error;
 
 use crate::character;
+use crate::chart::CharacterChart;
 use crate::parsing;
 use crate::settings;
 
@@ -19,6 +20,8 @@ pub struct SaveFile {
     pub settings: settings::FileSettings,
     pub characters: character::CharLibrary,
     pub parser: parsing::CharParser,
+    #[serde(default)]
+    pub charts: Vec<(String, CharacterChart)>,
     #[serde(default)]
     pub metadata: metadata::SaveMetadata,
 }

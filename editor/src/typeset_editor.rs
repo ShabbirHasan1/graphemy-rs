@@ -81,7 +81,8 @@ impl Typesetter {
                 };
                 match layout::render::svg(chars, task.render_settings, &task.settings) {
                     Ok(tree) => {
-                        let pixmap = layout::render::pixels(&tree);
+                        let options = resvg::usvg::Options::default();
+                        let pixmap = layout::render::pixels(&tree, &options);
                         let image = egui::ColorImage::from_rgba_unmultiplied(
                             [pixmap.width() as _, pixmap.height() as _],
                             pixmap.data(),
