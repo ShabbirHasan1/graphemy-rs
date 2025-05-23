@@ -216,6 +216,7 @@ impl App for MainWindow {
                     ctx,
                     &mut savefile.charts,
                     (&savefile.characters, &savefile.parser, &savefile.settings),
+                    &mut self.modified,
                 );
             }
             None => {

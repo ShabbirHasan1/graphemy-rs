@@ -153,7 +153,8 @@ impl ExportModal {
                                     .clone()
                                     .set("height", self.height)
                                     .set("width", self.width);
-                                let options = resvg::usvg::Options::default();
+                                let mut options = resvg::usvg::Options::default();
+                                options.fontdb = crate::util::OS_FONTDB.clone();
                                 let pixmap = layout::render::pixels(&resized, &options);
                                 let file = std::fs::File::create(self.filename.clone()).unwrap();
                                 let mut encoder = png::Encoder::new(

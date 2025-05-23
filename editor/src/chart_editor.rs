@@ -1,16 +1,26 @@
 use std::sync::mpsc;
 
 use graphemy::{
-    character::CharLibrary, chart::CharacterChart, layout, parsing::CharParser,
-    settings::FileSettings, Engine, OutputSize,
+    character::CharLibrary,
+    chart::{CharacterChart, ChartAlignment},
+    layout,
+    parsing::CharParser,
+    settings::{FileSettings, WritingDirection},
+    Engine, OutputSize, RenderSettings,
 };
 use svg::node::element::SVG;
+
+use crate::export::ExportModal;
 
 pub struct ChartEditor {
     open: bool,
     selected_chart: Option<usize>,
     cur_chart: Option<(String, CharacterChart)>,
     modified: bool,
+    render_size: (f32, f32),
+    render_settings_panel: bool,
+    /// The export dialog
+    exporter: Option<ExportModal>,
     preview: bool,
     /// The channel used to send requests to the render thread
     render_req: mpsc::SyncSender<ChartRenderTask>,
@@ -31,14 +41,14 @@ pub struct ChartEditor {
 struct ChartRenderTask {
     engine_data: (CharLibrary, CharParser, FileSettings),
     chart: CharacterChart,
-    size: OutputSize,
+    settings: RenderSettings,
 }
 
 fn render_chart(task: ChartRenderTask) -> Result<(SVG, egui::ColorImage), String> {
     let engine = Engine::try_from(task.engine_data).map_err(|e| e.to_string())?;
     let svg = task
         .chart
-        .typeset(&engine, &task.size)
+        .typeset(&engine, &task.settings)
         .map_err(|e| e.to_string())?;
     let mut options = resvg::usvg::Options::default();
     options.fontdb = crate::util::OS_FONTDB.clone();
@@ -81,7 +91,10 @@ impl ChartEditor {
             selected_chart: None,
             cur_chart: None,
             modified: false,
+            render_size: (500.0, 500.0),
+            render_settings_panel: false,
             preview: false,
+            exporter: None,
             render_req,
             svg_resp,
             texture_resp,
@@ -102,6 +115,7 @@ impl ChartEditor {
         ctx: &egui::Context,
         charts: &mut Vec<(String, CharacterChart)>,
         engine_data: (&CharLibrary, &CharParser, &FileSettings),
+        project_modified: &mut bool,
     ) {
         let mut open_window = self.open;
         egui::Window::new("Charts")
@@ -111,30 +125,70 @@ impl ChartEditor {
             .show(ctx, |ui| {
                 egui::TopBottomPanel::top("chart_top_panel").show_inside(ui, |ui| {
                     ui.horizontal(|ui| {
-                        self.select_menu(ui, charts);
-                        if ui.selectable_label(self.preview, "preview").clicked() {
-                            self.result_cache = None;
-                            self.texture_handle = None;
-                            self.err_str = None;
-                            if self.preview {
-                                self.preview = false;
-                            } else {
-                                if let Some((_, chart)) = &self.cur_chart {
-                                    let _ = self.render_req.try_send(ChartRenderTask {
-                                        engine_data: (
-                                            engine_data.0.clone(),
-                                            engine_data.1.clone(),
-                                            engine_data.2.clone(),
-                                        ),
-                                        chart: chart.clone(),
-                                        size: OutputSize::MaxRect(500.0, 500.0),
-                                    });
+                        let mut render = self.select_menu(ui, charts);
+                        self.options_menu(ui);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.selectable_label(self.preview, "preview").clicked() {
+                                self.result_cache = None;
+                                self.texture_handle = None;
+                                self.err_str = None;
+                                if self.preview {
+                                    self.preview = false;
+                                } else {
+                                    render = true;
+                                    self.preview = true;
                                 }
-                                self.preview = true;
+                            }
+                            if self.preview {
+                                if ui.button("↻").clicked() {
+                                    render = true;
+                                }
+                                if let Some(svg) = &self.result_cache {
+                                    if ui.button("export").clicked() {
+                                        self.exporter = Some(ExportModal::open(svg.clone(), ctx));
+                                    }
+                                }
+                            }
+                        });
+                        if render && self.preview {
+                            if let Some((chart_name, chart)) = &self.cur_chart {
+                                let settings = RenderSettings {
+                                    size: OutputSize::MaxRect(
+                                        self.render_size.0,
+                                        self.render_size.1,
+                                    ),
+                                    margin: 1.0,
+                                    comment: Some(format!(
+                                        "{} chart generated by graphemy",
+                                        chart_name
+                                    )),
+                                    css_mode: false,
+                                };
+                                let _ = self.render_req.try_send(ChartRenderTask {
+                                    engine_data: (
+                                        engine_data.0.clone(),
+                                        engine_data.1.clone(),
+                                        engine_data.2.clone(),
+                                    ),
+                                    chart: chart.clone(),
+                                    settings,
+                                });
                             }
                         }
                     });
                 });
+                egui::TopBottomPanel::bottom("chart_edit_bottom").show_inside(ui, |ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if let (Some(chart), Some(idx)) = (&self.cur_chart, self.selected_chart) {
+                            if ui.button("save").clicked() {
+                                charts.get_mut(idx).map(|c| *c = chart.clone());
+                                self.modified = false;
+                                *project_modified = true;
+                            }
+                        }
+                    });
+                });
+                self.render_size = (ui.available_width(), ui.available_height());
                 if let Some((_, chart)) = &mut self.cur_chart {
                     if self.preview {
                         if let Some(texture) = self.texture_handle.as_ref() {
@@ -165,18 +219,115 @@ impl ChartEditor {
                             self.err_str = Some(err);
                         }
                     } else {
-                        Self::show_chart(ui, chart);
+                        Self::show_chart(ui, chart, &mut self.modified);
                         ui.allocate_space(ui.available_size());
                     }
+                } else {
+                    ui.allocate_space(ui.available_size());
                 }
             });
+
+        if let Some(e) = self.exporter.as_mut() {
+            e.show(ctx)
+        };
         self.open = open_window;
     }
 
-    fn show_chart(ui: &mut egui::Ui, chart: &mut CharacterChart) {
+    fn options_menu(&mut self, ui: &mut egui::Ui) {
+        if let Some((chart_name, chart)) = &mut self.cur_chart {
+            ui.menu_button("⚙", |ui| {
+                ui.horizontal(|ui| {
+                    if ui
+                        .selectable_label(!self.render_settings_panel, "chart")
+                        .clicked()
+                    {
+                        self.render_settings_panel = false;
+                    }
+                    if ui
+                        .selectable_label(self.render_settings_panel, "render")
+                        .clicked()
+                    {
+                        self.render_settings_panel = true;
+                    }
+                });
+                ui.separator();
+                if self.render_settings_panel {
+                } else {
+                    egui::Grid::new("chart_settings")
+                        .num_columns(2)
+                        .show(ui, |ui| {
+                            ui.label("name");
+                            if ui.text_edit_singleline(chart_name).changed() {
+                                self.modified = true;
+                            };
+                            ui.end_row();
+                            ui.label("layout");
+                            let mut dir_sel = chart.settings.cell_layout.list_index();
+                            egui::ComboBox::new("chart_settings_dir", "").show_index(
+                                ui,
+                                &mut dir_sel,
+                                4,
+                                |idx| match idx {
+                                    0 => "Left",
+                                    1 => "Right",
+                                    2 => "Top",
+                                    3 => "Bottom",
+                                    _ => "???",
+                                },
+                            );
+                            if dir_sel != chart.settings.cell_layout.list_index() {
+                                chart.settings.cell_layout = WritingDirection::from_index(dir_sel);
+                                self.modified = true;
+                            }
+                            ui.end_row();
+                            ui.label("margin");
+                            ui.add(egui::DragValue::new(&mut chart.settings.cell_margin));
+                            ui.end_row();
+                            ui.label("horiz align");
+                            Self::alignment_option(
+                                ui,
+                                &mut chart.settings.align_horiz,
+                                &mut self.modified,
+                            );
+                            ui.end_row();
+                            ui.label("vert align");
+                            Self::alignment_option(
+                                ui,
+                                &mut chart.settings.align_vert,
+                                &mut self.modified,
+                            );
+                        });
+                }
+            });
+        }
+    }
+
+    fn alignment_option(ui: &mut egui::Ui, align: &mut ChartAlignment, modified: &mut bool) {
+        ui.horizontal(|ui| {
+            let is_center = matches!(align, ChartAlignment::Center);
+            if ui.selectable_label(is_center, "center").clicked() {
+                if is_center {
+                    *align = ChartAlignment::Static(0.0);
+                } else {
+                    *align = ChartAlignment::Center;
+                }
+                *modified = true;
+            };
+            if let ChartAlignment::Static(v) = &mut *align {
+                let old = *v;
+                ui.add(egui::DragValue::new(v));
+                if *v != old {
+                    *modified = true;
+                }
+            }
+        });
+    }
+
+    fn show_chart(ui: &mut egui::Ui, chart: &mut CharacterChart, modified: &mut bool) {
         egui::Grid::new("chart_editor")
             .num_columns(chart.chart.first().map(|row| row.len()).unwrap_or(0))
             .min_col_width(100.0)
+            .max_col_width(100.0)
             .show(ui, |ui| {
                 for row in &mut chart.chart {
                     for cell in row {
@@ -187,10 +338,16 @@ impl ChartEditor {
                                 .show(ui);
                             if rom_edit.response.changed() && equal {
                                 cell.to_parse = cell.romanized.clone();
+                                *modified = true;
                             }
-                            egui::TextEdit::singleline(&mut cell.to_parse)
+                            if egui::TextEdit::singleline(&mut cell.to_parse)
                                 .hint_text("to parse")
-                                .show(ui);
+                                .show(ui)
+                                .response
+                                .changed()
+                            {
+                                *modified = true;
+                            }
                         });
                     }
                     ui.end_row();
@@ -198,11 +355,17 @@ impl ChartEditor {
             });
     }
 
-    fn select_menu(&mut self, ui: &mut egui::Ui, charts: &mut Vec<(String, CharacterChart)>) {
+    fn select_menu(
+        &mut self,
+        ui: &mut egui::Ui,
+        charts: &mut Vec<(String, CharacterChart)>,
+    ) -> bool {
+        let mut ret = false;
+        let marker = if self.modified { "*" } else { "" };
         let sel_chart_name = &self
             .cur_chart
             .as_ref()
-            .map(|(name, _)| name.clone())
+            .map(|(name, _)| format!("{name}{marker}"))
             .unwrap_or("no chart selected".to_string());
 
         ui.menu_button(sel_chart_name, |ui| {
@@ -215,9 +378,13 @@ impl ChartEditor {
                 if ui.button(format!("{sel_marker}{name}")).clicked() {
                     self.selected_chart = Some(idx);
                     self.cur_chart = Some((name.clone(), chart.clone()));
+                    ret = true;
                     ui.close_menu();
                 }
             });
+            if !charts.is_empty() {
+                ui.separator();
+            }
             ui.menu_button("add chart...", |ui| {
                 let mut hovered_size = None;
                 egui::Grid::new("add_chart_menu")
@@ -237,6 +404,8 @@ impl ChartEditor {
                                         CharacterChart::new(col + 1, row + 1),
                                     ));
                                     self.cur_chart = charts.last().map(|c| c.clone());
+                                    self.selected_chart = Some(charts.len() - 1);
+                                    ret = true;
                                     ui.close_menu();
                                 }
                             }
@@ -250,5 +419,6 @@ impl ChartEditor {
                 }
             })
         });
+        ret
     }
 }

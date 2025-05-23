@@ -50,6 +50,7 @@
             rustup
             pre-commit
             xorg.libxcb
+            cloc
           ];
           RUST_SRC_PATH = rustPlatform.rustLibSrc;
           LD_LIBRARY_PATH = libPath;

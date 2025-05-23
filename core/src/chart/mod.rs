@@ -4,8 +4,9 @@ use svg::{node::element::SVG, Node};
 
 use crate::{
     character::{BoundingBox, BoundingBoxResolveError},
+    layout::render,
     settings::WritingDirection,
-    Engine, EngineError, OutputSize,
+    Engine, EngineError,
 };
 
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, Default)]
@@ -17,10 +18,10 @@ pub enum ChartAlignment {
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ChartSettings {
-    cell_layout: WritingDirection,
-    align_horiz: ChartAlignment,
-    align_vert: ChartAlignment,
-    cell_margin: f32,
+    pub cell_layout: WritingDirection,
+    pub align_horiz: ChartAlignment,
+    pub align_vert: ChartAlignment,
+    pub cell_margin: f32,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
@@ -46,7 +47,11 @@ impl CharacterChart {
         }
     }
 
-    pub fn typeset(&self, engine: &Engine, size: &OutputSize) -> Result<SVG, EngineError> {
+    pub fn typeset(
+        &self,
+        engine: &Engine,
+        settings: &render::RenderSettings,
+    ) -> Result<SVG, EngineError> {
         let num_cols = self.chart.get(0).map(|row| row.len()).unwrap_or(0);
         let num_rows = self.chart.len();
         // first, typeset each character separately
@@ -88,13 +93,16 @@ impl CharacterChart {
                     .0
                     + (2.0 * self.settings.cell_margin)
             }
-            ChartAlignment::Center => bounding_boxes
-                .iter()
-                .map(|v| v.iter())
-                .flatten()
-                .map(|bb| bb.size().0)
-                .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
-                .unwrap_or(0.0),
+            ChartAlignment::Center => {
+                bounding_boxes
+                    .iter()
+                    .map(|v| v.iter())
+                    .flatten()
+                    .map(|bb| bb.size().0)
+                    .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
+                    .unwrap_or(0.0)
+                    + (2.0 * self.settings.cell_margin)
+            }
         };
         let cell_height = match self.settings.align_vert {
             ChartAlignment::Static(_) => {
@@ -108,13 +116,16 @@ impl CharacterChart {
                     .1
                     + (2.0 * self.settings.cell_margin)
             }
-            ChartAlignment::Center => bounding_boxes
-                .iter()
-                .map(|v| v.iter())
-                .flatten()
-                .map(|bb| bb.size().1)
-                .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
-                .unwrap_or(0.0),
+            ChartAlignment::Center => {
+                bounding_boxes
+                    .iter()
+                    .map(|v| v.iter())
+                    .flatten()
+                    .map(|bb| bb.size().1)
+                    .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
+                    .unwrap_or(0.0)
+                    + (2.0 * self.settings.cell_margin)
+            }
         };
         // determine grid increments and offsets
         let (increment_x, increment_y) = match self.settings.cell_layout {
@@ -175,15 +186,18 @@ impl CharacterChart {
             }
         }
         // typeset labels
+        let fontsize = (cell_height - 2.0 * self.settings.cell_margin) * 0.5;
+        let baseline_offset = Vec2::new(0.0, fontsize * 0.3);
         let mut text_grp = svg::node::element::Group::new();
         for (row_id, row) in self.chart.iter().enumerate() {
             for (col_id, cell) in row.iter().enumerate() {
                 let pos = Vec2::new(col_id as f32 * increment_x, row_id as f32 * increment_y)
-                    + offset_rom;
+                    + offset_rom
+                    + baseline_offset;
                 let mut node = svg::node::element::Text::new(cell.romanized.clone());
                 node.assign("x", pos.x);
                 node.assign("y", pos.y);
-                node.assign("font-size", cell_height * 0.5);
+                node.assign("font-size", fontsize);
                 node.assign("font-family", "sans-serif");
                 node.assign("text-anchor", "middle");
                 node.assign("fill", "rgb(255, 255, 255)");
@@ -193,16 +207,23 @@ impl CharacterChart {
         out.append(text_grp);
         // finalize svg with various metadata
         let bb_size = (
-            cell_width * (num_cols as f32) * if is_horizontal { 2.0 } else { 1.0 },
-            cell_height * (num_rows as f32) * if !is_horizontal { 2.0 } else { 1.0 },
+            cell_width * (num_cols as f32) * if is_horizontal { 2.0 } else { 1.0 }
+                + (2.0 * settings.margin),
+            cell_height * (num_rows as f32) * if !is_horizontal { 2.0 } else { 1.0 }
+                + (2.0 * settings.margin),
         );
-        let scale = size.find_scale(bb_size);
+        let scale = settings.size.find_scale(bb_size);
         let width = bb_size.0 * scale;
         let height = bb_size.1 * scale;
         out = out
             .set(
                 "viewBox",
-                (cell_width * -0.5, cell_height * -0.5, bb_size.0, bb_size.1),
+                (
+                    cell_width * -0.5 - settings.margin,
+                    cell_height * -0.5,
+                    bb_size.0,
+                    bb_size.1,
+                ),
             )
             .set("width", width)
             .set("height", height);
