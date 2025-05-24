@@ -19,10 +19,7 @@ pub struct RenderSettings {
     pub margin: f32,
     /// a comment to add at the end of the SVG file
     pub comment: Option<String>,
-    /// if `true`, a stylesheet is inserted which allows overriding the text color of the generated
-    /// SVG by setting the css variable `--graphemy-color-override`. Otherwise, the color set in the
-    /// file is hardcoded into the SVG data
-    pub css_mode: bool,
+    pub color_mode: RenderColor,
 }
 
 impl RenderSettings {
@@ -34,6 +31,31 @@ impl RenderSettings {
             Self {
                 comment: Some(comment),
                 ..self
+            }
+        }
+    }
+}
+
+pub enum RenderColor {
+    /// inserts a stylesheet which allows overriding the text color of the generated SVG by setting the
+    /// css variable `--graphemy-color-override`, defaulting to white (`rgb(255,255,255)`)
+    Css,
+    /// hardcodes the color into the SVG data
+    Static {
+        fg: (u8, u8, u8, u8),
+        bg: Option<(u8, u8, u8, u8)>,
+    },
+}
+
+impl RenderColor {
+    pub fn string_value(&self) -> String {
+        match self {
+            RenderColor::Css => "var(--gmy-text-color)".to_string(),
+            RenderColor::Static {
+                fg: (r, g, b, a),
+                bg: _,
+            } => {
+                format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
             }
         }
     }
@@ -79,18 +101,22 @@ pub fn svg(
     file_settings: &FileSettings,
 ) -> Result<Document, Vec<BoundingBoxResolveError>> {
     let mut root = Document::new();
-    if settings.css_mode {
-        root = root.add(svg::node::element::Style::new(
+    if let RenderColor::Css = settings.color_mode {
+        // the node type needs to be included inline here because otherwise there is weirdness with the
+        // render_pixels function treating the root differently than previously
+        use svg::Node;
+        root.append(svg::node::element::Style::new(
             "svg { --gmy-text-color: var(--graphemy-color-override, rgb(255, 255, 255)) }",
         ));
-    }
+    };
+    let fgcolor = settings.color_mode.string_value();
 
     let mut bbox = BoundingBox::default();
 
     for (mut char, tf) in input {
         let bb = char.get_bb()?;
         bbox = bbox.max(&bb.transform(&tf));
-        match char.draw(&tf, file_settings, settings.css_mode) {
+        match char.draw(&tf, file_settings, &fgcolor) {
             Ok(char_node) => {
                 root = root.add(char_node);
             }

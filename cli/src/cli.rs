@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use graphemy::layout::render::RenderSettings;
+use graphemy::layout::render::{RenderColor, RenderSettings};
 
 use crate::size_spec::SizeSpec;
 
@@ -91,11 +91,19 @@ impl TypesetArgs {
         };
         let gen_start_time = std::time::Instant::now();
 
+        let color_mode = if self.png {
+            RenderColor::Static {
+                fg: engine.settings().fgcolor,
+                bg: None,
+            }
+        } else {
+            RenderColor::Css
+        };
         let render_settings = RenderSettings {
             size: self.size.unwrap_or_default().into(),
             margin: self.margin,
             comment: self.comment,
-            css_mode: !self.png,
+            color_mode,
         };
 
         if self.png {

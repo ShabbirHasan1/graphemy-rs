@@ -178,7 +178,7 @@ impl CharacterChart {
                                 + offset
                                 - center_offset,
                         );
-                    match ch.draw(&pos, engine.settings(), false) {
+                    match ch.draw(&pos, engine.settings(), &settings.color_mode.string_value()) {
                         Ok(node) => out = out.add(node),
                         Err(e) => println!("{e:?}"),
                     }
@@ -200,7 +200,7 @@ impl CharacterChart {
                 node.assign("font-size", fontsize);
                 node.assign("font-family", "sans-serif");
                 node.assign("text-anchor", "middle");
-                node.assign("fill", "rgb(255, 255, 255)");
+                node.assign("fill", settings.color_mode.string_value());
                 text_grp.append(node);
             }
         }

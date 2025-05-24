@@ -1,12 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")] // hide console window on Windows in release
 
-mod windows;
 mod main_window;
 mod menu_bar;
 mod session;
 mod side_bar;
 mod syntax;
 mod util;
+mod windows;
 
 use main_window::MainWindow;
 

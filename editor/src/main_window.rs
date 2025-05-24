@@ -5,9 +5,9 @@ use std::path;
 use super::{
     menu_bar, session, side_bar,
     windows::{
-    char_editor, chart_editor, help_window, parser_editor, save_load,
-    settings_window, typeset_editor,
-}
+        char_editor, chart_editor, help_window, parser_editor, save_load, settings_window,
+        typeset_editor,
+    },
 };
 use graphemy::SaveFile;
 

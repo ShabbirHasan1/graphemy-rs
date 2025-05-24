@@ -251,7 +251,10 @@ impl Typesetter {
                                 size: layout::render::OutputSize::MaxRect(w, h),
                                 margin: 5.0,
                                 comment: Some(self.svg_comment.clone()),
-                                css_mode: false,
+                                color_mode: layout::render::RenderColor::Static {
+                                    fg: settings.fgcolor,
+                                    bg: None,
+                                },
                             };
                             if let Ok(_) = self.render_req.send(RenderTask {
                                 text: self.text.clone(),
