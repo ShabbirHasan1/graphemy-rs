@@ -4,7 +4,7 @@ use svg::node::element::SVG;
 
 use graphemy::layout;
 
-use super::util;
+use crate::util;
 
 /// Data needed by the export dialog
 pub(super) struct ExportModal {

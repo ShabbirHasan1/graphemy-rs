@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 use graphemy::save::{LoadError, SaveFile};
 
-use crate::session::SessionState;
+use crate::{session::SessionState, util};
 
-use super::{parser_editor, settings_window, typeset_editor, util};
+use super::{parser_editor, settings_window, typeset_editor};
 
 /// The possible states of the save/load dialogs
 pub enum SaveLoadState {

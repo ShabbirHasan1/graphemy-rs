@@ -2,9 +2,7 @@ use std::path::{self, PathBuf};
 
 use graphemy::SaveFile;
 
-use crate::chart_editor;
-
-use super::{help_window, parser_editor, save_load, session, settings_window, typeset_editor};
+use crate::{session, windows::{chart_editor, help_window, parser_editor, save_load, settings_window, typeset_editor}};
 
 /// Renders the top menu bar
 pub fn show(

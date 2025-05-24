@@ -1,4 +1,4 @@
-use crate::char_editor::SelComponent;
+use super::SelComponent;
 use glam::f32::Vec2;
 
 use super::{BezierMoveMode, CharPreview, ComponentPreview, GlamToEgui, PathSegPreview};

@@ -28,7 +28,7 @@ enum ParsingSubPage {
 }
 
 /// The state of the help window
-pub(super) struct HelpWindow {
+pub struct HelpWindow {
     /// Whether the window is open
     open: bool,
     /// The currently selected page

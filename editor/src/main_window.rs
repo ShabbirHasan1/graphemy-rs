@@ -3,8 +3,11 @@ use egui::FontData;
 use std::path;
 
 use super::{
-    char_editor, chart_editor, help_window, menu_bar, parser_editor, save_load, session,
-    settings_window, side_bar, typeset_editor,
+    menu_bar, session, side_bar,
+    windows::{
+    char_editor, chart_editor, help_window, parser_editor, save_load,
+    settings_window, typeset_editor,
+}
 };
 use graphemy::SaveFile;
 

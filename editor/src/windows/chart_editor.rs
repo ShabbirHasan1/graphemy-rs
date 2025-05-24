@@ -10,7 +10,7 @@ use graphemy::{
 };
 use svg::node::element::SVG;
 
-use crate::export::ExportModal;
+use super::export::ExportModal;
 
 pub struct ChartEditor {
     open: bool,
