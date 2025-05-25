@@ -220,7 +220,7 @@ impl CharacterChart {
                 "viewBox",
                 (
                     cell_width * -0.5 - settings.margin,
-                    cell_height * -0.5,
+                    cell_height * -0.5 - settings.margin,
                     bb_size.0,
                     bb_size.1,
                 ),

@@ -11,6 +11,7 @@ use resvg::{
 };
 use svg::Document;
 
+#[derive(Debug, Clone)]
 /// Settings for customizing the graphemy render output
 pub struct RenderSettings {
     /// how to determine the size of the final output
@@ -36,6 +37,7 @@ impl RenderSettings {
     }
 }
 
+#[derive(Debug, Clone)]
 pub enum RenderColor {
     /// inserts a stylesheet which allows overriding the text color of the generated SVG by setting the
     /// css variable `--graphemy-color-override`, defaulting to white (`rgb(255,255,255)`)
