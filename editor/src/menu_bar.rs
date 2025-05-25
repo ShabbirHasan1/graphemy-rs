@@ -70,11 +70,7 @@ pub fn show(
 
             ui.add_enabled_ui(file_active, |ui| {
                 if ui.button("Typeset").clicked() {
-                    typesetter.open(&cur_file.as_ref().unwrap().settings);
-                    ctx.move_to_top(egui::LayerId::new(
-                        egui::Order::Middle,
-                        egui::Id::from("Typeset"),
-                    ));
+                    typesetter.open(&cur_file.as_ref().unwrap().settings, ctx);
                 }
                 if ui.button("Parsing").clicked() {
                     parser_editor.open = true;
@@ -94,11 +90,7 @@ pub fn show(
                     ));
                 }
                 if ui.button("Charts").clicked() {
-                    charts_window.open();
-                    ctx.move_to_top(egui::LayerId::new(
-                        egui::Order::Middle,
-                        egui::Id::from("Charts"),
-                    ));
+                    charts_window.open(ctx);
                 }
             });
             if ui.button("Help").clicked() {

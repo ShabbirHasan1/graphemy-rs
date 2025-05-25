@@ -9,6 +9,8 @@ use graphemy::{
 
 use svg::node::element::SVG;
 
+use crate::util;
+
 use super::export::ExportModal;
 
 struct RenderTask {
@@ -48,8 +50,8 @@ pub struct Typesetter {
     err_str: Option<String>,
     /// The size used for automatic linebreaks
     line_size: f32,
-    /// The SVG comment to insert into the exported document
-    svg_comment: String,
+    settings_open: bool,
+    render_settings: Option<RenderSettings>,
 }
 
 impl Typesetter {
@@ -116,7 +118,8 @@ impl Typesetter {
             redrawing: false,
             err_str: None,
             line_size: 100.0,
-            svg_comment: "".to_string(),
+            settings_open: false,
+            render_settings: None,
         }
     }
 
@@ -131,9 +134,11 @@ impl Typesetter {
     }
 
     /// Opens the typeset editor
-    pub fn open(&mut self, settings: &FileSettings) {
+    pub fn open(&mut self, settings: &FileSettings, ctx: &egui::Context) {
         self.open = true;
         self.line_size = settings.line_wrap.default_size;
+        let gui_id = egui::Id::new("typeset_editor_window");
+        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, gui_id));
     }
 
     /// Renders the typesetter window
@@ -144,81 +149,99 @@ impl Typesetter {
         parser: &parsing::CharParser,
         settings: &settings::FileSettings,
     ) {
+        if !self.open {
+            return;
+        }
+        if self.render_settings.is_none() {
+            // init render settings
+            self.render_settings = Some(RenderSettings::new(settings));
+        }
+        let gui_id = egui::Id::new("typeset_editor_window");
+        let focused = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, gui_id));
+        if !focused {
+            self.settings_open = false;
+        }
         egui::Window::new("Typeset")
+            .id(gui_id)
             .open(&mut self.open)
             .min_width(350.0)
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if ui.text_edit_multiline(&mut self.text).changed() {
-                        self.needs_redraw = true;
-                    }
-                    ui.vertical(|ui| {
-                        if ui.button("↻").on_hover_text("Redraw").clicked() {
+                egui::TopBottomPanel::top("typeset_top_panel").show_inside(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.text_edit_multiline(&mut self.text).changed() {
                             self.needs_redraw = true;
                         }
-                        ui.menu_button("⚙", |ui| {
-                            ui.allocate_space((300.0, 0.0).into());
-                            ui.horizontal(|ui| {
-                                ui.label("Line Size");
-                                ui.allocate_space((ui.available_width() - 200.0, 0.0).into());
-                                if ui
-                                    .add_sized(
-                                        (50.0, 18.0),
-                                        egui::DragValue::new(&mut self.line_size),
-                                    )
-                                    .changed()
-                                {
-                                    self.needs_redraw = true;
-                                }
-                                if ui.button("↻").on_hover_text("Reset to Default").clicked() {
-                                    self.line_size = settings.line_wrap.default_size;
-                                    self.needs_redraw = true;
-                                }
-                            });
-                            ui.horizontal(|ui| {
-                                ui.label("SVG Comment");
-                                if ui
-                                    .small_button(">")
-                                    .on_hover_text("insert input text")
-                                    .clicked()
-                                {
-                                    self.svg_comment = self.text.clone();
-                                    self.needs_redraw = true;
-                                };
-                                ui.allocate_space((ui.available_width() - 200.0, 0.0).into());
-                                if ui
-                                    .add_sized(
-                                        (ui.available_width(), 60.0),
-                                        egui::TextEdit::multiline(&mut self.svg_comment)
-                                            .code_editor(),
-                                    )
-                                    .changed()
-                                {
-                                    self.needs_redraw = true;
-                                }
-                            });
-                        })
-                        .response
-                        .on_hover_text("Typeset Settings");
-                        if ui.button("🗑").on_hover_text("Clear Text").clicked() {
-                            self.text = "".to_string();
-                            self.texture_handle = None;
-                            self.result_cache = None;
-                            self.err_str = None;
+                        ui.vertical(|ui| {
+                            if ui.button("↻").on_hover_text("Redraw").clicked() {
+                                self.needs_redraw = true;
+                            }
+                            let settings_button = ui.button("⚙").on_hover_text("Typeset Settings");
+                            if settings_button.clicked() {
+                                self.settings_open = !self.settings_open;
+                            }
+                            if self.settings_open {
+                                util::popup_panel(
+                                    "typeset_settings_panel",
+                                    &settings_button,
+                                    ui,
+                                    |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label("Line Size");
+                                            ui.allocate_space(
+                                                (ui.available_width() - 200.0, 0.0).into(),
+                                            );
+                                            if ui
+                                                .add_sized(
+                                                    (50.0, 18.0),
+                                                    egui::DragValue::new(&mut self.line_size),
+                                                )
+                                                .changed()
+                                            {
+                                                self.needs_redraw = true;
+                                            }
+                                            if ui
+                                                .button("↻")
+                                                .on_hover_text("Reset to Default")
+                                                .clicked()
+                                            {
+                                                self.line_size = settings.line_wrap.default_size;
+                                                self.needs_redraw = true;
+                                            }
+                                        });
+                                        ui.separator();
+                                        self.needs_redraw |= util::show_render_settings(
+                                            self.render_settings.as_mut().unwrap(),
+                                            "typeset_render_settings",
+                                            Some(&self.text),
+                                            ui,
+                                        );
+                                        ui.separator();
+                                        if ui.button("close").clicked() {
+                                            self.settings_open = false;
+                                        }
+                                    },
+                                );
+                            }
+                            if ui.button("🗑").on_hover_text("Clear Text").clicked() {
+                                self.text = "".to_string();
+                                self.texture_handle = None;
+                                self.result_cache = None;
+                                self.err_str = None;
+                            }
+                        });
+                        if ui
+                            .add_enabled(
+                                self.result_cache.is_some(),
+                                egui::Button::new("Export").min_size((70.0, 60.0).into()),
+                            )
+                            .clicked()
+                        {
+                            self.exporter = Some(ExportModal::open(
+                                self.result_cache.as_ref().unwrap().clone(),
+                                ctx,
+                            ));
                         }
                     });
-                    if ui
-                        .add_enabled(
-                            self.result_cache.is_some(),
-                            egui::Button::new("Export").min_size((70.0, 60.0).into()),
-                        )
-                        .clicked()
-                    {
-                        self.exporter = Some(ExportModal::open(
-                            self.result_cache.as_ref().unwrap().clone(),
-                            ctx,
-                        ));
-                    }
                 });
 
                 let (w, h) = (ui.available_width(), ui.available_height());
@@ -246,22 +269,15 @@ impl Typesetter {
                     match parser.parse(&self.text) {
                         Ok(pchars) => {
                             self.err_str = None;
+                            let rs = self.render_settings.as_mut().unwrap();
+                            rs.size = layout::render::OutputSize::MaxRect(w, h);
 
-                            let render_settings = RenderSettings {
-                                size: layout::render::OutputSize::MaxRect(w, h),
-                                margin: 5.0,
-                                comment: Some(self.svg_comment.clone()),
-                                color_mode: layout::render::RenderColor::Static {
-                                    fg: settings.fgcolor,
-                                    bg: None,
-                                },
-                            };
                             if let Ok(_) = self.render_req.send(RenderTask {
                                 text: self.text.clone(),
                                 input: pchars,
                                 library: library.clone(),
                                 settings: settings.clone(),
-                                render_settings,
+                                render_settings: rs.clone(),
                                 line_size: self.line_size,
                             }) {
                                 self.redrawing = true;

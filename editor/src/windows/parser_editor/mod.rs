@@ -211,6 +211,9 @@ impl ParserEditor {
         parser: &mut parsing::CharParser,
         project_modified: &mut bool,
     ) {
+        if !self.open {
+            return;
+        }
         let mut open = self.open;
         let mut schedule_delete = None;
         egui::Window::new("Parsing")

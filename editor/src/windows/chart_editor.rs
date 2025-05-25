@@ -111,8 +111,12 @@ impl ChartEditor {
         }
     }
 
-    pub fn open(&mut self) {
+    pub fn open(&mut self, ctx: &egui::Context) {
         self.open = true;
+        ctx.move_to_top(egui::LayerId::new(
+            egui::Order::Middle,
+            egui::Id::new("chart_editor_window"),
+        ));
     }
 
     /// Renders the window
@@ -123,6 +127,9 @@ impl ChartEditor {
         engine_data: (&CharLibrary, &CharParser, &FileSettings),
         project_modified: &mut bool,
     ) {
+        if !self.open {
+            return;
+        }
         if self.render_settings.is_none() {
             self.render_settings = Some(RenderSettings {
                 size: OutputSize::MaxRect(500.0, 500.0),

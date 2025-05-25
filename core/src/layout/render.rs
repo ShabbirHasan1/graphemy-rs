@@ -35,6 +35,18 @@ impl RenderSettings {
             }
         }
     }
+
+    pub fn new(settings: &FileSettings) -> Self {
+        Self {
+            size: OutputSize::Scale(1.0),
+            margin: 5.0,
+            comment: None,
+            color_mode: RenderColor::Static {
+                fg: settings.fgcolor,
+                bg: None,
+            },
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -128,7 +140,7 @@ pub fn svg(
         }
     }
 
-    let bb_with_margin = bbox.expand(5.0);
+    let bb_with_margin = bbox.expand(settings.margin);
     let bb_size = bb_with_margin.size();
     let scale = settings.size.find_scale(bb_size);
     let width = bb_with_margin.size().0 * scale;

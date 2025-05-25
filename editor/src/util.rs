@@ -96,15 +96,13 @@ pub fn show_render_settings(
                 fg.1 as f32 / 255.0,
                 fg.2 as f32 / 255.0,
             ];
-            let resp = ui.color_edit_button_rgb(&mut rgb);
+            ui.color_edit_button_rgb(&mut rgb);
             *fg = (
                 (rgb[0] * 255.0) as u8,
                 (rgb[1] * 255.0) as u8,
                 (rgb[2] * 255.0) as u8,
                 255,
             );
-            ui.ctx()
-                .move_to_top(egui::LayerId::new(egui::Order::Middle, resp.id));
             ui.end_row();
         }
     });

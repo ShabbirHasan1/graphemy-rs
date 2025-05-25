@@ -49,6 +49,9 @@ impl HelpWindow {
 
     /// Renders the help window
     pub fn show(&mut self, ctx: &egui::Context) {
+        if !self.open {
+            return;
+        }
         egui::Window::new("Help")
             .min_width(700.0)
             .min_height(400.0)

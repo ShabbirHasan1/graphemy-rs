@@ -192,35 +192,36 @@ impl App for MainWindow {
                     }
                     self.editor_counter += 1;
                 }
-                egui::CentralPanel::default().show(ctx, |_ui| {});
-                self.open_editors.retain_mut(|ed| {
-                    ed.show(
+                egui::CentralPanel::default().show(ctx, |_ui| {
+                    self.open_editors.retain_mut(|ed| {
+                        ed.show(
+                            ctx,
+                            &mut savefile.characters,
+                            &savefile.settings,
+                            &mut self.modified,
+                        )
+                    });
+                    self.typesetter.as_mut().unwrap().show(
                         ctx,
-                        &mut savefile.characters,
+                        &savefile.characters,
+                        &savefile.parser,
                         &savefile.settings,
+                    );
+                    self.parser_editor
+                        .show(ctx, &mut savefile.parser, &mut self.modified);
+                    self.settings.show(
+                        ctx,
+                        &mut savefile.settings,
+                        &mut savefile.metadata,
                         &mut self.modified,
-                    )
+                    );
+                    self.charts.as_mut().unwrap().show(
+                        ctx,
+                        &mut savefile.charts,
+                        (&savefile.characters, &savefile.parser, &savefile.settings),
+                        &mut self.modified,
+                    );
                 });
-                self.typesetter.as_mut().unwrap().show(
-                    ctx,
-                    &savefile.characters,
-                    &savefile.parser,
-                    &savefile.settings,
-                );
-                self.parser_editor
-                    .show(ctx, &mut savefile.parser, &mut self.modified);
-                self.settings.show(
-                    ctx,
-                    &mut savefile.settings,
-                    &mut savefile.metadata,
-                    &mut self.modified,
-                );
-                self.charts.as_mut().unwrap().show(
-                    ctx,
-                    &mut savefile.charts,
-                    (&savefile.characters, &savefile.parser, &savefile.settings),
-                    &mut self.modified,
-                );
             }
             None => {
                 self.open_editors.clear();

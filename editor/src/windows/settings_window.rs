@@ -72,6 +72,9 @@ impl SettingsWindow {
         metadata: &mut SaveMetadata,
         modified: &mut bool,
     ) {
+        if !self.open {
+            return;
+        }
         let mut open = self.open;
         let mut open_window = self.open;
         egui::Window::new("Settings")
