@@ -11,6 +11,10 @@ use nom::sequence::{delimited, pair, preceded};
 use nom::{IResult, Parser};
 use nom_unicode::complete::{space0, space1};
 
+pub fn delimited_char(input: &str) -> IResult<&str, ParsedCharacter> {
+    delimited(tag("<["), char, tag("]>")).parse(input)
+}
+
 /// Parses the contents of a slot assignment.
 ///
 /// This may be either a single [char()] or a comma-separated list of them, enclosed by square brackets.

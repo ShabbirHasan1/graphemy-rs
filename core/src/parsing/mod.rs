@@ -162,6 +162,10 @@ impl ParserInst {
 
     /// Parses one character from the given input string if possible
     fn parse_one(&self, input: &str, parent: &str) -> Option<(ParsedCharacter, usize)> {
+        let initial_len = input.len();
+        if let Ok((s, pch)) = explicit_charspec::delimited_char(input) {
+            return Some((pch, initial_len - s.len()));
+        }
         for (name, rule) in &self.rules {
             if parent != name {
                 if let Some((pchar, len)) = rule.parse(input, self, name) {
