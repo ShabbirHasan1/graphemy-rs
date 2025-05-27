@@ -122,20 +122,8 @@ impl StructureEditor {
 
         draw_grid(&painter, &transform, settings);
 
-        let bbox_min = transform.transform_point2(
-            (
-                bb.left,
-                bb.top,
-            )
-                .into(),
-        );
-        let bbox_max = transform.transform_point2(
-            (
-                bb.right,
-                bb.bottom,
-            )
-                .into(),
-        );
+        let bbox_min = transform.transform_point2((bb.left, bb.top).into());
+        let bbox_max = transform.transform_point2((bb.right, bb.bottom).into());
         painter.rect_stroke(
             egui::Rect {
                 min: (bbox_min.x, bbox_min.y).into(),

@@ -19,7 +19,7 @@ impl<'a> CharPreview<'a> {
     pub fn from_char(
         structure: &'a mut CharStructure,
         transform: &Affine2,
-        resolver: &ResolverStateRef
+        resolver: &ResolverStateRef,
     ) -> Self {
         let components_pre = structure
             .components
@@ -37,14 +37,10 @@ impl<'a> CharPreview<'a> {
     pub fn from_comp(
         component: &'a mut CharComponentSpec,
         transform: &Affine2,
-        resolver: &ResolverStateRef
+        resolver: &ResolverStateRef,
     ) -> Self {
         Self {
-            components: vec![ComponentPreview::from_comp(
-                component,
-                transform,
-                resolver,
-            )],
+            components: vec![ComponentPreview::from_comp(component, transform, resolver)],
         }
     }
 
@@ -52,13 +48,11 @@ impl<'a> CharPreview<'a> {
     pub fn from_path(
         path: &'a mut Vec<PathSegment>,
         transform: &Affine2,
-        resolver: &ResolverStateRef
+        resolver: &ResolverStateRef,
     ) -> Self {
         Self {
             components: vec![ComponentPreview::Path(path_preview(
-                path,
-                transform,
-                resolver,
+                path, transform, resolver,
             ))],
         }
     }
@@ -67,14 +61,10 @@ impl<'a> CharPreview<'a> {
     pub fn from_next(
         pos: &'a mut CharPosition,
         transform: &Affine2,
-        resolver: &ResolverStateRef
+        resolver: &ResolverStateRef,
     ) -> Self {
         Self {
-            components: vec![ComponentPreview::from_next(
-                pos,
-                transform,
-                resolver,
-            )],
+            components: vec![ComponentPreview::from_next(pos, transform, resolver)],
         }
     }
 
@@ -273,7 +263,7 @@ impl<'a> ComponentPreview<'a> {
     fn from_comp(
         comp: &'a mut CharComponentSpec,
         transform: &Affine2,
-        resolver: &ResolverStateRef
+        resolver: &ResolverStateRef,
     ) -> Self {
         let resolved_pos = comp
             .pos
@@ -311,7 +301,7 @@ impl<'a> ComponentPreview<'a> {
     fn from_next(
         next: &'a mut CharPosition,
         transform: &Affine2,
-        resolver: &ResolverStateRef
+        resolver: &ResolverStateRef,
     ) -> Self {
         let resolved_pos = next
             .resolve(transform, resolver, &None, false)
@@ -388,14 +378,9 @@ impl<'a> PathSegPreview<'a> {
     ) -> Self {
         match seg {
             PathSegment::Move(pos) => {
-                let resolved_pos = pos
-                    .resolve(transform, resolver, &None, false)
-                    .unwrap();
+                let resolved_pos = pos.resolve(transform, resolver, &None, false).unwrap();
                 let anchor = if !pos.anchor.is_origin() {
-                    Some(
-                        pos.resolve(transform, resolver, &None, true)
-                            .unwrap(),
-                    )
+                    Some(pos.resolve(transform, resolver, &None, true).unwrap())
                 } else {
                     None
                 };
@@ -406,14 +391,9 @@ impl<'a> PathSegPreview<'a> {
                 })
             }
             PathSegment::Line(pos) => {
-                let resolved_pos = pos
-                    .resolve(transform, resolver, &None, false)
-                    .unwrap();
+                let resolved_pos = pos.resolve(transform, resolver, &None, false).unwrap();
                 let anchor = if !pos.anchor.is_origin() {
-                    Some(
-                        pos.resolve(transform, resolver, &None, true)
-                            .unwrap(),
-                    )
+                    Some(pos.resolve(transform, resolver, &None, true).unwrap())
                 } else {
                     None
                 };
@@ -425,14 +405,9 @@ impl<'a> PathSegPreview<'a> {
             }
             PathSegment::Bezier(pos) => {
                 let mut res_iter = pos.iter_mut().map(|p| {
-                    let resolved_pos = p
-                        .resolve(transform, resolver, &None, false)
-                        .unwrap();
+                    let resolved_pos = p.resolve(transform, resolver, &None, false).unwrap();
                     let anchor = if !p.anchor.is_origin() {
-                        Some(
-                            p.resolve(transform, resolver, &None, true)
-                                .unwrap(),
-                        )
+                        Some(p.resolve(transform, resolver, &None, true).unwrap())
                     } else {
                         None
                     };
@@ -566,7 +541,7 @@ impl<'a> PathSegPreview<'a> {
 fn path_preview<'a>(
     path: &'a mut Vec<PathSegment>,
     transform: &Affine2,
-    resolver: &ResolverStateRef
+    resolver: &ResolverStateRef,
 ) -> Vec<PathSegPreview<'a>> {
     let components = PathSegment::to_components(path);
     let segs = components.into_iter().flat_map(|comp| {

@@ -2,9 +2,16 @@ use std::collections::HashMap;
 
 use glam::Affine2;
 
-use crate::{layout::{typeset::typeset, LayoutError}, parsing::{ParsedCharacter, ParsedCharacterSlot}, settings::FileSettings};
+use crate::{
+    layout::{typeset::typeset, LayoutError},
+    parsing::{ParsedCharacter, ParsedCharacterSlot},
+    settings::FileSettings,
+};
 
-use super::{BoundingBox, BoundingBoxResolveError, CharComponent, CharComponentSpec, CharContext, CharLibrary, CharStructure, Character, PosResolveError };
+use super::{
+    BoundingBox, BoundingBoxResolveError, CharComponent, CharComponentSpec, CharContext,
+    CharLibrary, CharStructure, Character, PosResolveError,
+};
 
 /// A resolved drawable character
 #[derive(Debug, Clone)]
@@ -17,7 +24,10 @@ pub struct UnresolvedChar<'s> {
 
 impl<'s> From<&'s CharStructure> for UnresolvedChar<'s> {
     fn from(value: &'s CharStructure) -> Self {
-        Self { structure: value, sub: HashMap::new() }
+        Self {
+            structure: value,
+            sub: HashMap::new(),
+        }
     }
 }
 
@@ -40,14 +50,18 @@ impl<'s> UnresolvedChar<'s> {
                 .filter(|c| c.has_inner())
                 .map(|CharComponentSpec { comp, pos: _, tag }| {
                     if let Some(sub_spec) = spec.content.get(tag) {
-                        let subch = SubCharacter::realize_from(sub_spec, char_lib, context, settings, tag)?;
+                        let subch =
+                            SubCharacter::realize_from(sub_spec, char_lib, context, settings, tag)?;
                         match (subch, comp) {
-                            (sch@SubCharacter::Container(_), CharComponent::Container(_)) |
-                            (sch@SubCharacter::Single(_), CharComponent::Reference) => {
+                            (sch @ SubCharacter::Container(_), CharComponent::Container(_))
+                            | (sch @ SubCharacter::Single(_), CharComponent::Reference) => {
                                 subchars.insert(tag.to_string(), sch);
                             }
                             (SubCharacter::Single(ch), CharComponent::Container(_)) => {
-                                subchars.insert(tag.to_string(), SubCharacter::Container(vec![(ch, Affine2::IDENTITY)]));
+                                subchars.insert(
+                                    tag.to_string(),
+                                    SubCharacter::Container(vec![(ch, Affine2::IDENTITY)]),
+                                );
                             }
                             _ => {}
                         }
@@ -76,7 +90,12 @@ impl<'s> UnresolvedChar<'s> {
     /// - Resolve all remaining components if possible. This is again done in repeated passes, returning an error if there are unresolved
     ///   components after a pass has not added any new resolved components.
     pub fn resolve(self) -> Result<Character<'s>, Vec<BoundingBoxResolveError>> {
-        let mut components_local = self.structure.components.iter().map(|c| c).collect::<Vec<_>>();
+        let mut components_local = self
+            .structure
+            .components
+            .iter()
+            .map(|c| c)
+            .collect::<Vec<_>>();
         let mut resolver_state = ResolverState::default();
 
         // phase 1: resolve until no resolvable components are left
@@ -127,7 +146,12 @@ impl<'s> UnresolvedChar<'s> {
         }
 
         if components_local.is_empty() {
-            Ok(Character { structure: self.structure, sub: self.sub, bb: resolver_state.bb.unwrap(), components: resolver_state.components })
+            Ok(Character {
+                structure: self.structure,
+                sub: self.sub,
+                bb: resolver_state.bb.unwrap(),
+                components: resolver_state.components,
+            })
         } else {
             Err(components_local
                 .iter()
@@ -147,7 +171,6 @@ impl<'s> UnresolvedChar<'s> {
         }
     }
 }
-
 
 /// The realization of references and containers within a character instance
 #[derive(Debug, Clone)]
@@ -178,34 +201,33 @@ impl<'s> SubCharacter<'s> {
         tag: &str,
     ) -> Result<Self, LayoutError> {
         match spec {
-                ParsedCharacterSlot::Single(pchar) => {
-                    if let Some(ch) = UnresolvedChar::realize_from(
-                        pchar,
-                        char_lib,
-                        context.clone().enter_container(tag.to_string(), 1),
-                        settings,
-                    )? {
-                        Ok(Self::Single(ch.resolve().map_err(|v| v.iter().next().unwrap().clone())?))
-                    } else {
-                        Ok(Self::Empty)
-                    }
-                }
-                ParsedCharacterSlot::Container { contents } => {
-                    let (chars, _) = typeset(
-                        contents,
-                        char_lib,
-                        context.clone().enter_container(
-                            tag.to_string(),
-                            contents.len() as u32,
-                        ),
-                        settings,
-                        0.0,
-                    );
-                    Ok(Self::Container(chars))
-                }
-                ParsedCharacterSlot::Empty => {
+            ParsedCharacterSlot::Single(pchar) => {
+                if let Some(ch) = UnresolvedChar::realize_from(
+                    pchar,
+                    char_lib,
+                    context.clone().enter_container(tag.to_string(), 1),
+                    settings,
+                )? {
+                    Ok(Self::Single(
+                        ch.resolve().map_err(|v| v.iter().next().unwrap().clone())?,
+                    ))
+                } else {
                     Ok(Self::Empty)
                 }
+            }
+            ParsedCharacterSlot::Container { contents } => {
+                let (chars, _) = typeset(
+                    contents,
+                    char_lib,
+                    context
+                        .clone()
+                        .enter_container(tag.to_string(), contents.len() as u32),
+                    settings,
+                    0.0,
+                );
+                Ok(Self::Container(chars))
+            }
+            ParsedCharacterSlot::Empty => Ok(Self::Empty),
         }
     }
 }
@@ -221,24 +243,33 @@ pub struct ResolverState {
 
 impl<'s> ResolverState {
     pub fn as_ref(&'s self) -> ResolverStateRef<'s> {
-        ResolverStateRef { bb: self.bb.as_ref(), components: &self.components }
+        ResolverStateRef {
+            bb: self.bb.as_ref(),
+            components: &self.components,
+        }
     }
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct ResolverStateRef<'s> {
     pub bb: Option<&'s BoundingBox>,
-    pub components: &'s HashMap<String, (Affine2, BoundingBox)>
+    pub components: &'s HashMap<String, (Affine2, BoundingBox)>,
 }
 
 impl<'s> From<&'s ResolverState> for ResolverStateRef<'s> {
     fn from(value: &'s ResolverState) -> Self {
-        Self { bb: value.bb.as_ref(), components: &value.components }
+        Self {
+            bb: value.bb.as_ref(),
+            components: &value.components,
+        }
     }
 }
 
 impl<'s> ResolverStateRef<'s> {
     pub fn to_owned(&self) -> ResolverState {
-        ResolverState { bb: self.bb.cloned(), components: self.components.clone() }
+        ResolverState {
+            bb: self.bb.cloned(),
+            components: self.components.clone(),
+        }
     }
 }

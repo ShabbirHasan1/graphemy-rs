@@ -95,10 +95,12 @@ impl CharStructure {
     }
 
     pub fn get_default_resolver(&self) -> Result<ResolverState, Vec<BoundingBoxResolveError>> {
-        Ok(UnresolvedChar::from(self).resolve()?.resolve_res().to_owned())
+        Ok(UnresolvedChar::from(self)
+            .resolve()?
+            .resolve_res()
+            .to_owned())
     }
 }
-
 
 /// A character variant is a named [CharStructure] with conditions for its selection.
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -13,7 +13,7 @@ use nom::{
 use nom_unicode::complete::space0;
 use serde::{Deserialize, Serialize};
 
-use crate::character::{ResolverStateRef, PosResolveError, SubCharacter};
+use crate::character::{PosResolveError, ResolverStateRef, SubCharacter};
 
 use super::CoordDirection;
 

@@ -152,6 +152,9 @@ impl<'s> Character<'s> {
     }
 
     pub fn resolve_res(&'s self) -> ResolverStateRef<'s> {
-        ResolverStateRef { bb: Some(&self.bb), components: &self.components }
+        ResolverStateRef {
+            bb: Some(&self.bb),
+            components: &self.components,
+        }
     }
 }
