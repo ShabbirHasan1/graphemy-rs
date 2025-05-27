@@ -7,6 +7,7 @@ use super::component::*;
 use super::position::*;
 use super::CharCondition;
 use super::CharContext;
+use super::ResolverState;
 use super::UnresolvedChar;
 use crate::settings::FileSettings;
 
@@ -91,6 +92,10 @@ impl CharStructure {
 
     pub fn get_default_bb(&self) -> Result<BoundingBox, Vec<BoundingBoxResolveError>> {
         Ok(UnresolvedChar::from(self).resolve()?.get_bb().clone())
+    }
+
+    pub fn get_default_resolver(&self) -> Result<ResolverState, Vec<BoundingBoxResolveError>> {
+        Ok(UnresolvedChar::from(self).resolve()?.resolve_res().to_owned())
     }
 }
 

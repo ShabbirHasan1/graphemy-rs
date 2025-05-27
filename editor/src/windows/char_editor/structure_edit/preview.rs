@@ -3,7 +3,7 @@ use super::{
     PathSegment, SelectPos, SelectPosRef,
 };
 use glam::f32::{Affine2, Vec2};
-use graphemy::character::{ResolverStateRef, UnresolvedChar};
+use graphemy::character::ResolverStateRef;
 
 /// A character preview is a representation of the character structure for the editor and includes all resolved positions to avoid
 /// having to recompute coordinate transforms.
@@ -19,16 +19,16 @@ impl<'a> CharPreview<'a> {
     pub fn from_char(
         structure: &'a mut CharStructure,
         transform: &Affine2,
+        resolver: &ResolverStateRef
     ) -> Self {
-        let resolver = UnresolvedChar::from(&*structure).resolve().unwrap().resolve_res().to_owned();
         let components_pre = structure
             .components
             .iter_mut()
-            .map(|comp| ComponentPreview::from_comp(comp, transform, &resolver.as_ref()));
+            .map(|comp| ComponentPreview::from_comp(comp, transform, resolver));
         let next = structure
             .next
             .iter_mut()
-            .map(|next| ComponentPreview::from_next(&mut next.0, transform, &resolver.as_ref()));
+            .map(|next| ComponentPreview::from_next(&mut next.0, transform, resolver));
         let components = components_pre.chain(next).collect();
         Self { components }
     }

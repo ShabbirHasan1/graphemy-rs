@@ -59,7 +59,7 @@ impl CharEditor {
     ) -> Option<Self> {
         let character = library.get(name)?;
         let variant = character.variants.first()?;
-        let char_bb = variant.structure.get_default_bb().unwrap();
+        let char_bb = variant.structure.get_default_bb().unwrap_or_default();
         let with_base = char_bb.max(&BoundingBox::from_settings(
             &settings.main_direction,
             settings.char_size,

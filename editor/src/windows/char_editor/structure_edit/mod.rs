@@ -84,10 +84,8 @@ impl StructureEditor {
 
         let num_comp = structure.components.len();
 
-        let resolver = UnresolvedChar::from(&*structure).resolve().unwrap().resolve_res().to_owned();
-
-        let bb = match structure.get_default_bb() {
-            Ok(bb) => bb,
+        let preview_resolution = match UnresolvedChar::from(&*structure).resolve() {
+            Ok(ch) => ch,
             Err(err) => {
                 let error_str = err
                     .iter()
@@ -104,6 +102,8 @@ impl StructureEditor {
                 return;
             }
         };
+
+        let bb = preview_resolution.get_bb();
         let size = self.view.size();
         let clip_rect = painter.clip_rect();
         let scale = (clip_rect.size().x / size.0).min(clip_rect.size().y / size.1);
@@ -151,9 +151,11 @@ impl StructureEditor {
                 tf_inv.transform_point2((pos.x, pos.y).into()),
             )
         });
+        // unwrap is fine here because we already check the resolution earlier
+        let resolver = preview_resolution.resolve_res().to_owned();
 
         let mut preview =
-            preview::CharPreview::from_char(structure, &transform);
+            preview::CharPreview::from_char(structure, &transform, &resolver.as_ref());
         self.selection.update(&preview);
         self.selection.draw_anchors(&painter, &preview);
         preview.draw(&painter);
