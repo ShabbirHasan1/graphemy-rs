@@ -84,8 +84,10 @@ impl StructureEditor {
 
         let num_comp = structure.components.len();
 
-        let resolved = match structure.resolve_bb(None) {
-            Ok(resolved) => resolved,
+        let resolver = UnresolvedChar::from(&*structure).resolve().unwrap().resolve_res().to_owned();
+
+        let bb = match structure.get_default_bb() {
+            Ok(bb) => bb,
             Err(err) => {
                 let error_str = err
                     .iter()
@@ -102,7 +104,6 @@ impl StructureEditor {
                 return;
             }
         };
-        let as_partially_resolved = PartiallyResolvedChar::from(resolved);
         let size = self.view.size();
         let clip_rect = painter.clip_rect();
         let scale = (clip_rect.size().x / size.0).min(clip_rect.size().y / size.1);
@@ -123,15 +124,15 @@ impl StructureEditor {
 
         let bbox_min = transform.transform_point2(
             (
-                as_partially_resolved.bb.as_ref().unwrap().left,
-                as_partially_resolved.bb.as_ref().unwrap().top,
+                bb.left,
+                bb.top,
             )
                 .into(),
         );
         let bbox_max = transform.transform_point2(
             (
-                as_partially_resolved.bb.as_ref().unwrap().right,
-                as_partially_resolved.bb.as_ref().unwrap().bottom,
+                bb.right,
+                bb.bottom,
             )
                 .into(),
         );
@@ -152,7 +153,7 @@ impl StructureEditor {
         });
 
         let mut preview =
-            preview::CharPreview::from_char(structure, &transform, &as_partially_resolved);
+            preview::CharPreview::from_char(structure, &transform);
         self.selection.update(&preview);
         self.selection.draw_anchors(&painter, &preview);
         preview.draw(&painter);
@@ -319,7 +320,7 @@ impl StructureEditor {
                 }
             }
             EditState::PlaceComponent(comp) => {
-                let mut preview = CharPreview::from_comp(comp, &transform, &as_partially_resolved);
+                let mut preview = CharPreview::from_comp(comp, &transform, &resolver.as_ref());
                 preview.draw(&painter);
                 let mut comp_selection = Selection::from_char(&preview);
                 if let Some(new_pos) = snapped_hover_pos {
@@ -336,7 +337,7 @@ impl StructureEditor {
                 }
             }
             EditState::PlaceNext(pos) => {
-                let mut preview = CharPreview::from_next(pos, &transform, &as_partially_resolved);
+                let mut preview = CharPreview::from_next(pos, &transform, &resolver.as_ref());
                 preview.draw(&painter);
                 let mut comp_selection = Selection::from_char(&preview);
                 if let Some(new_pos) = snapped_hover_pos {
@@ -356,7 +357,7 @@ impl StructureEditor {
                 path_draw.show(
                     &painter,
                     &transform,
-                    &as_partially_resolved,
+                    &resolver.as_ref(),
                     &response,
                     snapped_hover_pos.unwrap_or_default(),
                 );
@@ -378,7 +379,7 @@ impl StructureEditor {
                 path_draw.show(
                     &painter,
                     &transform,
-                    &as_partially_resolved,
+                    &resolver.as_ref(),
                     &response,
                     snapped_hover_pos.unwrap_or_default(),
                 );

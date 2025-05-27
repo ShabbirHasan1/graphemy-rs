@@ -141,7 +141,7 @@ impl CharPosition {
     pub fn resolve(
         &self,
         transform: &Affine2,
-        resolver_state: &PartiallyResolvedChar,
+        resolver_state: &ResolverStateRef,
         components: &Option<&HashMap<String, SubCharacter>>,
         anchor: bool,
     ) -> Result<Vec2, PosResolveError> {

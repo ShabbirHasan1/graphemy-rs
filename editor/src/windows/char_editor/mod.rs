@@ -59,17 +59,14 @@ impl CharEditor {
     ) -> Option<Self> {
         let character = library.get(name)?;
         let variant = character.variants.first()?;
-        let initial_bb = if let Ok(resolved) = variant.structure.resolve_bb(None) {
-            let with_base = resolved.bb.max(&BoundingBox::from_settings(
-                &settings.main_direction,
-                settings.char_size,
-            ));
-            let size = with_base.size();
-            let max = size.0.max(size.1) + 1.0;
-            with_base.expand(max * 0.1)
-        } else {
-            BoundingBox::default().expand(10.0)
-        };
+        let char_bb = variant.structure.get_default_bb().unwrap();
+        let with_base = char_bb.max(&BoundingBox::from_settings(
+            &settings.main_direction,
+            settings.char_size,
+        ));
+        let size = with_base.size();
+        let max = size.0.max(size.1) + 1.0;
+        let initial_bb = with_base.expand(max * 0.1);
         Some(CharEditor {
             id,
             char_name: name.clone(),

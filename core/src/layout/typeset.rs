@@ -1,4 +1,4 @@
-use crate::character::{BoundingBox, CharContext, CharLibrary, Character};
+use crate::character::{BoundingBox, CharContext, CharLibrary, Character, UnresolvedChar};
 use crate::parsing::ParsedCharacter;
 use crate::settings::FileSettings;
 
@@ -7,13 +7,13 @@ use glam::f32::{Affine2, Vec2};
 use super::{linebreak::*, LayoutError};
 
 /// Resolves and sets the given characters.
-pub fn typeset(
+pub fn typeset<'s>(
     pchars: &Vec<ParsedCharacter>,
-    library: &CharLibrary,
+    library: &'s CharLibrary,
     container_context: &CharContext,
     settings: &FileSettings,
     line_size: f32,
-) -> (Vec<(Character, Affine2)>, Vec<LayoutError>) {
+) -> (Vec<(Character<'s>, Affine2)>, Vec<LayoutError>) {
     let mut context = container_context.clone();
     context.container_size = pchars.len() as u32;
 
@@ -26,26 +26,26 @@ pub fn typeset(
 }
 
 /// The state of the typesetting algorithm
-struct Typesetter {
+struct Typesetter<'s> {
     /// The maximum dimension in the main writing direction for the linebreak algorithm
     line_size: f32,
 
     /// Stores the completed lines
-    lines: Vec<Vec<(Character, Affine2)>>,
+    lines: Vec<Vec<(Character<'s>, Affine2)>>,
     /// The list of typesetting errors that ocurred
     errors: Vec<LayoutError>,
 
     /// The transform used for the next character in the line buffer
     line_tf: Affine2,
     /// The characters in the line currently being typeset
-    line_buf: Vec<(Character, Affine2)>,
+    line_buf: Vec<(Character<'s>, Affine2)>,
     /// The transform used for the next character in the word buffer
     word_tf: Affine2,
     /// The characters in the word currently being typeset
-    word_buf: Vec<(ParsedCharacter, Character, Affine2)>,
+    word_buf: Vec<(ParsedCharacter, Character<'s>, Affine2)>,
 }
 
-impl Typesetter {
+impl<'s> Typesetter<'s> {
     /// Initializes the typesetter state
     fn new(line_size: f32) -> Self {
         Self {
@@ -81,7 +81,7 @@ impl Typesetter {
     fn append(
         &mut self,
         pch: &ParsedCharacter,
-        library: &CharLibrary,
+        library: &'s CharLibrary,
         context: &mut CharContext,
         settings: &FileSettings,
     ) {
@@ -100,7 +100,7 @@ impl Typesetter {
             let word_bb = self
                 .word_buf
                 .iter_mut()
-                .map(|(_, ch, tf)| ch.get_bb().unwrap_or_default().transform(tf))
+                .map(|(_, ch, tf)| ch.get_bb().transform(tf))
                 .reduce(|a, b| a.max(&b))
                 .unwrap_or_default()
                 .transform(&self.line_tf);
@@ -139,7 +139,7 @@ impl Typesetter {
         mut self,
         context: &mut CharContext,
         settings: &FileSettings,
-    ) -> (Vec<(Character, Affine2)>, Vec<LayoutError>) {
+    ) -> (Vec<(Character<'s>, Affine2)>, Vec<LayoutError>) {
         self.commit_word();
         self.commit_line(context);
         match &settings.line_wrap.skip {
@@ -168,7 +168,7 @@ impl Typesetter {
                     .flat_map(|mut line| {
                         let cur_line_bb = line
                             .iter_mut()
-                            .map(|(ch, tf)| ch.get_bb().unwrap_or_default().transform(tf))
+                            .map(|(ch, tf)| ch.get_bb().transform(tf))
                             .reduce(|a, b| a.max(&b))
                             .unwrap_or_default();
                         let offset = match &prev_line_bb {
@@ -194,15 +194,16 @@ impl Typesetter {
 }
 
 /// Resolves one character and its next character
-fn typeset_one(
+fn typeset_one<'s>(
     pch: &ParsedCharacter,
-    library: &CharLibrary,
+    library: &'s CharLibrary,
     context: &CharContext,
     settings: &FileSettings,
-) -> Result<(Character, Vec2), LayoutError> {
-    let mut ch = Character::realize_from(pch, library, context, settings)?
-        .ok_or(LayoutError::NoCharVariant)?;
-    ch.get_bb().map_err(|e| e.first().unwrap().clone())?;
+) -> Result<(Character<'s>, Vec2), LayoutError> {
+    let ch = UnresolvedChar::realize_from(pch, library, context, settings)?
+        .ok_or(LayoutError::NoCharVariant)?
+        .resolve()
+        .map_err(|v| v.iter().next().unwrap().clone())?;
     let next = ch.next(context).ok_or(LayoutError::NoCharNext)?;
     Ok((ch, next))
 }

@@ -13,7 +13,7 @@ use nom::{
 use nom_unicode::complete::space0;
 use serde::{Deserialize, Serialize};
 
-use crate::character::{PartiallyResolvedChar, PosResolveError, SubCharacter};
+use crate::character::{ResolverStateRef, PosResolveError, SubCharacter};
 
 use super::CoordDirection;
 
@@ -94,7 +94,7 @@ impl PosExpression {
     /// while `components` is used for container sizes.
     pub fn eval(
         &self,
-        resolver_state: &PartiallyResolvedChar,
+        resolver_state: &ResolverStateRef,
         components: &Option<&HashMap<String, SubCharacter>>,
     ) -> Result<f32, PosResolveError> {
         match self {

@@ -21,7 +21,7 @@ impl PathSegment {
     pub fn get_bb(
         &self,
         transform: &Affine2,
-        resolver_state: &PartiallyResolvedChar,
+        resolver_state: &ResolverStateRef,
         components: &Option<&HashMap<String, SubCharacter>>,
     ) -> Result<BoundingBox, PosResolveError> {
         match self {
@@ -256,8 +256,8 @@ impl CharComponentSpec {
     /// Gets the component's bounding box, either for editor display when `realization` is `None` or for typesetting otherwise.
     pub fn get_bb(
         &self,
-        resolver_state: &PartiallyResolvedChar,
-        realization: Option<&mut SubCharacter>,
+        resolver_state: &ResolverStateRef,
+        realization: Option<&SubCharacter>,
         components: &Option<&HashMap<String, SubCharacter>>,
     ) -> Result<(Affine2, BoundingBox), PosResolveError> {
         let resolved_pos =
@@ -279,16 +279,16 @@ impl CharComponentSpec {
             }
             CharComponent::Reference => match realization {
                 None | Some(SubCharacter::Empty) => Ok((self_tf, BoundingBox::default())),
-                Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb()?)),
+                Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb().clone())),
                 Some(SubCharacter::Container(_)) => unreachable!(),
             },
             CharComponent::Container(_) => match realization {
                 None | Some(SubCharacter::Empty) => Ok((self_tf, BoundingBox::default())),
-                Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb()?)),
+                Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb().clone())),
                 Some(SubCharacter::Container(chars)) => {
                     let bbs = chars
-                        .iter_mut()
-                        .map(|(ch, tf)| Ok(ch.get_bb()?.transform(tf)))
+                        .iter()
+                        .map(|(ch, tf)| Ok(ch.get_bb().transform(tf)))
                         .collect::<Result<Vec<_>, PosResolveError>>()?;
                     let bb = bbs.iter().fold(BoundingBox::default(), |a, b| a.max(b));
                     Ok((self_tf, bb))

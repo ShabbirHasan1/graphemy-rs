@@ -72,7 +72,7 @@ impl CharacterChart {
                     .map(|cell| {
                         Ok(cell
                             .iter_mut()
-                            .map(|(ch, tf)| Ok(ch.get_bb()?.transform(tf)))
+                            .map(|(ch, tf)| Ok(ch.get_bb().transform(tf)))
                             .reduce(|a: Result<_, Vec<BoundingBoxResolveError>>, b| Ok(a?.max(&b?)))
                             .unwrap_or(Ok(BoundingBox::NOTHING))
                             .map_err(|es| es.into_iter().next().unwrap())?)

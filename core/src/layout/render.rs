@@ -127,8 +127,8 @@ pub fn svg(
 
     let mut bbox = BoundingBox::default();
 
-    for (mut char, tf) in input {
-        let bb = char.get_bb()?;
+    for (char, tf) in input {
+        let bb = char.get_bb();
         bbox = bbox.max(&bb.transform(&tf));
         match char.draw(&tf, file_settings, &fgcolor) {
             Ok(char_node) => {

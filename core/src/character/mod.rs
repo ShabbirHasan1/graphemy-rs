@@ -14,9 +14,9 @@ mod stroke_settings;
 pub use stroke_settings::*;
 mod library;
 pub use library::*;
+mod resolve;
+pub use resolve::*;
 
-use crate::layout::{typeset::typeset, LayoutError};
-use crate::parsing::*;
 use crate::settings::FileSettings;
 
 use glam::f32::{Affine2, Vec2};
@@ -25,109 +25,18 @@ use svg::Node;
 
 /// A resolved drawable character
 #[derive(Debug, Clone)]
-pub struct Character {
+pub struct Character<'s> {
     /// The underlying character structure this character is an instance of
-    structure: CharStructure,
+    structure: &'s CharStructure,
     /// The subcharacters contained within the character
-    sub: HashMap<String, SubCharacter>,
-    /// The resolved bounding box information
-    resolved: Option<ResolvedChar>,
+    sub: HashMap<String, SubCharacter<'s>>,
+    /// The character's bounding box, cached for convenience
+    bb: BoundingBox,
+    /// The component bounding boxes
+    components: HashMap<String, (Affine2, BoundingBox)>,
 }
 
-impl Character {
-    /// Creates a drawable character from a `CharStructure` and a `ParsedCharacter`, choosing variants based on `context`
-    pub fn realize_from(
-        spec: &ParsedCharacter,
-        char_lib: &CharLibrary,
-        context: &CharContext,
-        settings: &FileSettings,
-    ) -> Result<Option<Character>, LayoutError> {
-        let mut subchars: HashMap<String, SubCharacter> = HashMap::new();
-        if let Some(structure) = char_lib
-            .get(&spec.name)
-            .and_then(|d| d.get_structure(context))
-        {
-            structure
-                .components
-                .iter()
-                .filter(|c| c.has_inner())
-                .map(|CharComponentSpec { comp, pos: _, tag }| {
-                    if let Some(sub_spec) = spec.content.get(tag) {
-                        match comp {
-                            CharComponent::Container(_) => match sub_spec {
-                                ParsedCharacterSlot::Single(pchar) => {
-                                    if let Some(new_char) = Character::realize_from(
-                                        pchar,
-                                        char_lib,
-                                        context.clone().enter_container(tag.to_string(), 1),
-                                        settings,
-                                    )? {
-                                        subchars.insert(
-                                            tag.to_string(),
-                                            SubCharacter::Container(vec![(
-                                                new_char,
-                                                Affine2::IDENTITY,
-                                            )]),
-                                        );
-                                    }
-                                }
-                                ParsedCharacterSlot::Container { contents } => {
-                                    let (chars, _) = typeset(
-                                        contents,
-                                        char_lib,
-                                        context.clone().enter_container(
-                                            tag.to_string(),
-                                            contents.len() as u32,
-                                        ),
-                                        settings,
-                                        0.0,
-                                    );
-                                    subchars
-                                        .insert(tag.to_string(), SubCharacter::Container(chars));
-                                }
-                                ParsedCharacterSlot::Empty => {
-                                    subchars.insert(tag.to_string(), SubCharacter::Empty);
-                                }
-                            },
-                            CharComponent::Reference => {
-                                if let ParsedCharacterSlot::Single(pchar) = sub_spec {
-                                    if let Some(new_char) = Character::realize_from(
-                                        pchar,
-                                        char_lib,
-                                        context.clone().enter_container(tag.to_string(), 1),
-                                        settings,
-                                    )? {
-                                        subchars.insert(
-                                            tag.to_string(),
-                                            SubCharacter::Single(new_char),
-                                        );
-                                    }
-                                } else {
-                                    subchars.insert(tag.to_string(), SubCharacter::Empty);
-                                }
-                            }
-                            CharComponent::Path {
-                                segments: _,
-                                fill: _,
-                                stroke: _,
-                            } => unreachable!(),
-                        }
-                    } else {
-                        subchars.insert(tag.to_string(), SubCharacter::Empty);
-                    }
-                    Ok(())
-                })
-                .collect::<Result<Vec<_>, LayoutError>>()?;
-            Ok(Some(Character {
-                structure: structure.clone(),
-                sub: subchars,
-                resolved: None,
-            }))
-        } else {
-            Ok(None)
-        }
-    }
-
+impl<'s> Character<'s> {
     /// Draws the character into an SVG node at the position given by `at`
     pub fn draw(
         &self,
@@ -137,11 +46,7 @@ impl Character {
     ) -> Result<svg::node::element::Group, PosResolveError> {
         let mut node = svg::node::element::Group::new();
 
-        let resolver = if let Some(resolved) = &self.resolved {
-            resolved.clone().into()
-        } else {
-            todo!()
-        };
+        let resolver = self.resolve_res();
 
         for comp in &self.structure.components {
             let resolved_pos = comp.pos.resolve(at, &resolver, &Some(&self.sub), false)?;
@@ -229,14 +134,8 @@ impl Character {
     }
 
     /// Returns the bounding box of the character, resolving it if necessary
-    pub fn get_bb(&mut self) -> Result<BoundingBox, Vec<BoundingBoxResolveError>> {
-        if let Some(res) = &self.resolved {
-            Ok(res.bb.clone())
-        } else {
-            let res = self.structure.resolve_bb(Some(&mut self.sub))?;
-            self.resolved = Some(res.clone());
-            Ok(res.bb)
-        }
+    pub fn get_bb(&self) -> &BoundingBox {
+        &self.bb
     }
 
     /// Returns the position of the next character in the given context
@@ -245,32 +144,14 @@ impl Character {
             .get_next(context)?
             .resolve(
                 &Affine2::IDENTITY,
-                &PartiallyResolvedChar::from(self.resolved.as_ref().unwrap().clone()),
+                &self.resolve_res(),
                 &Some(&self.sub),
                 false,
             )
             .ok()
     }
-}
 
-/// The realization of references and containers within a character instance
-#[derive(Debug, Clone)]
-pub enum SubCharacter {
-    /// A single character, applicable for references and containers
-    Single(Character),
-    /// A container with multiple characters which may be at different positions
-    Container(Vec<(Character, Affine2)>),
-    /// No character contained in the slot
-    Empty,
-}
-
-impl SubCharacter {
-    /// Returns the number of sub-characters contained
-    pub fn num_contained(&self) -> usize {
-        match self {
-            Self::Single(_) => 1,
-            Self::Container(v) => v.len(),
-            Self::Empty => 0,
-        }
+    pub fn resolve_res(&'s self) -> ResolverStateRef<'s> {
+        ResolverStateRef { bb: Some(&self.bb), components: &self.components }
     }
 }
