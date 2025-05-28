@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use glam::Affine2;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     layout::{typeset::typeset, LayoutError},
@@ -24,9 +25,28 @@ pub struct UnresolvedChar<'s> {
 
 impl<'s> From<&'s CharStructure> for UnresolvedChar<'s> {
     fn from(value: &'s CharStructure) -> Self {
+        let sub = value
+            .components
+            .iter()
+            .filter_map(|comp| {
+                let subchar = match (&comp.comp, &comp.dummy) {
+                    (
+                        CharComponent::Path {
+                            segments: _,
+                            fill: _,
+                            stroke: _,
+                        },
+                        _,
+                    ) => None,
+                    (_, Some(dummy)) => Some(SubCharacter::Dummy(dummy.clone())),
+                    (_, None) => Some(SubCharacter::Empty),
+                };
+                subchar.map(|sch| (comp.tag.clone(), sch))
+            })
+            .collect();
         Self {
             structure: value,
-            sub: HashMap::new(),
+            sub,
         }
     }
 }
@@ -48,28 +68,36 @@ impl<'s> UnresolvedChar<'s> {
                 .components
                 .iter()
                 .filter(|c| c.has_inner())
-                .map(|CharComponentSpec { comp, pos: _, tag }| {
-                    if let Some(sub_spec) = spec.content.get(tag) {
-                        let subch =
-                            SubCharacter::realize_from(sub_spec, char_lib, context, settings, tag)?;
-                        match (subch, comp) {
-                            (sch @ SubCharacter::Container(_), CharComponent::Container(_))
-                            | (sch @ SubCharacter::Single(_), CharComponent::Reference) => {
-                                subchars.insert(tag.to_string(), sch);
+                .map(
+                    |CharComponentSpec {
+                         comp,
+                         pos: _,
+                         tag,
+                         dummy: _,
+                     }| {
+                        if let Some(sub_spec) = spec.content.get(tag) {
+                            let subch = SubCharacter::realize_from(
+                                sub_spec, char_lib, context, settings, tag,
+                            )?;
+                            match (subch, comp) {
+                                (sch @ SubCharacter::Container(_), CharComponent::Container(_))
+                                | (sch @ SubCharacter::Single(_), CharComponent::Reference) => {
+                                    subchars.insert(tag.to_string(), sch);
+                                }
+                                (SubCharacter::Single(ch), CharComponent::Container(_)) => {
+                                    subchars.insert(
+                                        tag.to_string(),
+                                        SubCharacter::Container(vec![(ch, Affine2::IDENTITY)]),
+                                    );
+                                }
+                                _ => {}
                             }
-                            (SubCharacter::Single(ch), CharComponent::Container(_)) => {
-                                subchars.insert(
-                                    tag.to_string(),
-                                    SubCharacter::Container(vec![(ch, Affine2::IDENTITY)]),
-                                );
-                            }
-                            _ => {}
+                        } else {
+                            subchars.insert(tag.to_string(), SubCharacter::Empty);
                         }
-                    } else {
-                        subchars.insert(tag.to_string(), SubCharacter::Empty);
-                    }
-                    Ok(())
-                })
+                        Ok(())
+                    },
+                )
                 .collect::<Result<Vec<_>, LayoutError>>()?;
             Ok(Some(UnresolvedChar {
                 structure: structure,
@@ -181,6 +209,7 @@ pub enum SubCharacter<'s> {
     Container(Vec<(Character<'s>, Affine2)>),
     /// No character contained in the slot
     Empty,
+    Dummy(DummyComponent),
 }
 
 impl<'s> SubCharacter<'s> {
@@ -190,6 +219,7 @@ impl<'s> SubCharacter<'s> {
             Self::Single(_) => 1,
             Self::Container(v) => v.len(),
             Self::Empty => 0,
+            Self::Dummy(dc) => dc.num_contained,
         }
     }
 
@@ -271,5 +301,21 @@ impl<'s> ResolverStateRef<'s> {
             bb: self.bb.cloned(),
             components: self.components.clone(),
         }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DummyComponent {
+    pub bb: BoundingBox,
+    pub num_contained: usize,
+}
+
+impl DummyComponent {
+    pub fn is_default(&self) -> bool {
+        self.num_contained == 0
+            && self.bb.top == 0.0
+            && self.bb.bottom == 0.0
+            && self.bb.left == 0.0
+            && self.bb.right == 0.0
     }
 }

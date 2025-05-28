@@ -194,6 +194,8 @@ pub struct CharComponentSpec {
     pub comp: CharComponent,
     pub pos: CharPosition,
     pub tag: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dummy: Option<DummyComponent>,
 }
 
 impl CharComponentSpec {
@@ -203,6 +205,7 @@ impl CharComponentSpec {
             comp,
             pos: CharPosition::new(Vec2::ZERO),
             tag,
+            dummy: None,
         }
     }
 
@@ -281,6 +284,7 @@ impl CharComponentSpec {
                 None | Some(SubCharacter::Empty) => Ok((self_tf, BoundingBox::default())),
                 Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb().clone())),
                 Some(SubCharacter::Container(_)) => unreachable!(),
+                Some(SubCharacter::Dummy(dc)) => Ok((self_tf, dc.bb.clone())),
             },
             CharComponent::Container(_) => match realization {
                 None | Some(SubCharacter::Empty) => Ok((self_tf, BoundingBox::default())),
@@ -293,6 +297,7 @@ impl CharComponentSpec {
                     let bb = bbs.iter().fold(BoundingBox::default(), |a, b| a.max(b));
                     Ok((self_tf, bb))
                 }
+                Some(SubCharacter::Dummy(dc)) => Ok((self_tf, dc.bb.clone())),
             },
         }
     }

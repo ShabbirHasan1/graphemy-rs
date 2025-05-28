@@ -3,7 +3,7 @@ use super::{
     PathSegment, SelectPos, SelectPosRef,
 };
 use glam::f32::{Affine2, Vec2};
-use graphemy::character::ResolverStateRef;
+use graphemy::character::{BoundingBox, ResolverStateRef};
 
 /// A character preview is a representation of the character structure for the editor and includes all resolved positions to avoid
 /// having to recompute coordinate transforms.
@@ -103,9 +103,8 @@ impl<'a> CharPreview<'a> {
     /// Gets the resolved position of the component at the given index
     pub fn get_comp_pos(&self, idx: usize) -> Option<Vec2> {
         match self.components.get(idx) {
-            Some(ComponentPreview::Container(ppos)) | Some(ComponentPreview::Reference(ppos)) => {
-                Some(ppos.resolved_pos)
-            }
+            Some(ComponentPreview::Container(ppos, _, _))
+            | Some(ComponentPreview::Reference(ppos, _, _)) => Some(ppos.resolved_pos),
             _ => None,
         }
     }
@@ -131,8 +130,8 @@ impl<'a> CharPreview<'a> {
     pub fn move_pos(&mut self, pos: &SelectPos, increment: Vec2, bezier_move: &BezierMoveMode) {
         match pos.reference {
             SelectPosRef::Component(idx) => match self.components.get_mut(idx) {
-                Some(ComponentPreview::Container(ppos))
-                | Some(ComponentPreview::Reference(ppos)) => {
+                Some(ComponentPreview::Container(ppos, _, _))
+                | Some(ComponentPreview::Reference(ppos, _, _)) => {
                     ppos.source.offset += increment;
                 }
                 _ => {}
@@ -206,8 +205,8 @@ impl<'a> CharPreview<'a> {
     pub fn move_pos_to(&mut self, pos: &SelectPos, new_pos: Vec2) {
         match pos.reference {
             SelectPosRef::Component(idx) => match self.components.get_mut(idx) {
-                Some(ComponentPreview::Container(ppos))
-                | Some(ComponentPreview::Reference(ppos)) => {
+                Some(ComponentPreview::Container(ppos, _, _))
+                | Some(ComponentPreview::Reference(ppos, _, _)) => {
                     ppos.source.offset = new_pos;
                 }
                 _ => {}
@@ -252,8 +251,8 @@ pub struct PreviewPosition<'a> {
 /// The preview of a character component
 #[derive(Debug)]
 pub(super) enum ComponentPreview<'a> {
-    Reference(PreviewPosition<'a>),
-    Container(PreviewPosition<'a>),
+    Reference(PreviewPosition<'a>, Option<BoundingBox>, &'a str),
+    Container(PreviewPosition<'a>, Option<BoundingBox>, &'a str),
     Path(Vec<PathSegPreview<'a>>),
     Next(PreviewPosition<'a>),
 }
@@ -278,17 +277,34 @@ impl<'a> ComponentPreview<'a> {
         } else {
             None
         };
+        let bb = comp.dummy.as_ref().map(|dummy| {
+            let comp_pos = comp
+                .pos
+                .resolve(&Affine2::IDENTITY, resolver, &None, false)
+                .unwrap_or_default();
+            dummy
+                .bb
+                .transform(&(*transform * Affine2::from_translation(comp_pos)))
+        });
         match comp.comp {
-            CharComponent::Reference => Self::Reference(PreviewPosition {
-                resolved_pos,
-                source: &mut comp.pos,
-                anchor,
-            }),
-            CharComponent::Container(_) => Self::Container(PreviewPosition {
-                resolved_pos,
-                source: &mut comp.pos,
-                anchor,
-            }),
+            CharComponent::Reference => Self::Reference(
+                PreviewPosition {
+                    resolved_pos,
+                    source: &mut comp.pos,
+                    anchor,
+                },
+                bb,
+                &comp.tag,
+            ),
+            CharComponent::Container(_) => Self::Container(
+                PreviewPosition {
+                    resolved_pos,
+                    source: &mut comp.pos,
+                    anchor,
+                },
+                bb,
+                &comp.tag,
+            ),
             CharComponent::Path {
                 ref mut segments,
                 fill: _,
@@ -324,10 +340,44 @@ impl<'a> ComponentPreview<'a> {
     /// Draws the component preview
     fn draw(&self, painter: &egui::Painter) {
         match self {
-            Self::Reference(ppos) => {
+            Self::Reference(ppos, bb, name) => {
+                if let Some(bb) = bb {
+                    painter.rect_stroke(
+                        egui::Rect::from_min_max(
+                            egui::Pos2::new(bb.left, bb.top),
+                            egui::Pos2::new(bb.right, bb.bottom),
+                        ),
+                        egui::Rounding::ZERO,
+                        egui::Stroke::new(1.0, egui::Color32::DARK_GREEN),
+                    );
+                    painter.text(
+                        egui::Pos2::new(bb.left + 5.0, bb.bottom + 5.0),
+                        egui::Align2::LEFT_TOP,
+                        name,
+                        egui::FontId::monospace(15.0),
+                        egui::Color32::DARK_GREEN,
+                    );
+                }
                 painter.circle_filled(ppos.resolved_pos.to_egui(), 5.0, egui::Color32::GREEN);
             }
-            Self::Container(ppos) => {
+            Self::Container(ppos, bb, name) => {
+                if let Some(bb) = bb {
+                    painter.rect_stroke(
+                        egui::Rect::from_min_max(
+                            egui::Pos2::new(bb.left, bb.top),
+                            egui::Pos2::new(bb.right, bb.bottom),
+                        ),
+                        egui::Rounding::ZERO,
+                        egui::Stroke::new(1.0, egui::Color32::DARK_RED),
+                    );
+                    painter.text(
+                        egui::Pos2::new(bb.left + 5.0, bb.bottom + 5.0),
+                        egui::Align2::LEFT_TOP,
+                        name,
+                        egui::FontId::monospace(15.0),
+                        egui::Color32::DARK_RED,
+                    );
+                }
                 painter.circle_filled(ppos.resolved_pos.to_egui(), 5.0, egui::Color32::RED);
             }
             Self::Path(segs) => {
@@ -345,7 +395,7 @@ impl<'a> ComponentPreview<'a> {
     /// Draws the anchors of the component preview where applicable
     pub fn draw_anchor(&self, painter: &egui::Painter) {
         match self {
-            Self::Reference(ppos) | Self::Container(ppos) | Self::Next(ppos) => {
+            Self::Reference(ppos, _, _) | Self::Container(ppos, _, _) | Self::Next(ppos) => {
                 if let Some(anchor) = ppos.anchor {
                     painter.line_segment(
                         [anchor.to_egui(), ppos.resolved_pos.to_egui()],

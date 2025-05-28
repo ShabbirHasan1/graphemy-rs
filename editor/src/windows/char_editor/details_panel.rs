@@ -58,10 +58,12 @@ pub(super) fn show(
                         modified,
                     ),
                     CharComponent::Reference => {
+                        dummy_edit(ui, &mut c.dummy, modified);
                         ui.allocate_space(ui.available_size());
                         None
                     }
                     CharComponent::Container(_layout) => {
+                        dummy_edit(ui, &mut c.dummy, modified);
                         ui.allocate_space(ui.available_size());
                         None
                     }
@@ -610,4 +612,41 @@ fn path_seg_common(ui: &mut egui::Ui, idx: usize, normal: bool) -> Option<PathEd
     });
     ui.add_sized((30.0, 18.0), egui::Label::new(format!("{idx}")));
     ret
+}
+
+fn dummy_edit(ui: &mut egui::Ui, dummy: &mut Option<DummyComponent>, modified: &mut bool) {
+    let mut local = if let Some(d) = dummy.as_ref().map(|d| d.clone()) {
+        d
+    } else {
+        DummyComponent::default()
+    };
+    egui::Grid::new("comp_details_dummy")
+        .num_columns(2)
+        .show(ui, |ui| {
+            ui.label("Preview Bounding Box").on_hover_text("the bounding box to show in the editor");
+            ui.vertical_centered(|ui| {
+                if ui.add(egui::DragValue::new(&mut local.bb.top)).changed() {
+                    *modified = true;
+                };
+                ui.horizontal(|ui| {
+                    if ui.add(egui::DragValue::new(&mut local.bb.left)).changed() {
+                        *modified = true;
+                    }
+                    if ui.add(egui::DragValue::new(&mut local.bb.right)).changed() {
+                        *modified = true;
+                    }
+                });
+                if ui.add(egui::DragValue::new(&mut local.bb.bottom)).changed() {
+                    *modified = true;
+                };
+            });
+            ui.end_row();
+            ui.label("Preview Subchar Count").on_hover_text("the amount of sub-characters to use for this component when evaluating positions expressions in the editor");
+            ui.add(egui::DragValue::new(&mut local.num_contained));
+        });
+    if !local.is_default() {
+        *dummy = Some(local)
+    } else {
+        *dummy = None
+    }
 }

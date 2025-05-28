@@ -37,9 +37,11 @@ impl Selection {
     /// Creates a selection from a single character component preview
     pub fn from_comp(component: &ComponentPreview, idx: usize) -> Self {
         match component {
-            ComponentPreview::Reference(ppos) | ComponentPreview::Container(ppos) => Self {
-                points: vec![SelectPos::comp(ppos.resolved_pos, idx)],
-            },
+            ComponentPreview::Reference(ppos, _, _) | ComponentPreview::Container(ppos, _, _) => {
+                Self {
+                    points: vec![SelectPos::comp(ppos.resolved_pos, idx)],
+                }
+            }
             ComponentPreview::Next(ppos) => Self {
                 points: vec![SelectPos::next(ppos.resolved_pos, idx)],
             },

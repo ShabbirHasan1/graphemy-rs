@@ -23,6 +23,17 @@ impl Default for BoundingBox {
     }
 }
 
+impl From<Vec2> for BoundingBox {
+    fn from(value: Vec2) -> Self {
+        Self {
+            top: value.y,
+            bottom: value.y,
+            left: value.x,
+            right: value.x,
+        }
+    }
+}
+
 impl BoundingBox {
     /// An empty bounding box, calling [BoundingBox::max] on this will always return the second operand as-is.
     pub const NOTHING: BoundingBox = BoundingBox {
@@ -31,16 +42,6 @@ impl BoundingBox {
         left: f32::INFINITY,
         right: -f32::INFINITY,
     };
-
-    /// Creates a bounding box from an x/y position, containing only that point
-    pub fn from(pos: Vec2) -> BoundingBox {
-        BoundingBox {
-            top: pos.y,
-            bottom: pos.y,
-            left: pos.x,
-            right: pos.x,
-        }
-    }
 
     /// Creates a bounding box for determining the view of an empty character based on the configured writing direction
     pub fn from_settings(dir: &WritingDirection, size: f32) -> Self {

@@ -157,4 +157,8 @@ impl<'s> Character<'s> {
             components: &self.components,
         }
     }
+
+    pub fn sub_chars(&'s self) -> &'s HashMap<String, SubCharacter<'s>> {
+        &self.sub
+    }
 }
