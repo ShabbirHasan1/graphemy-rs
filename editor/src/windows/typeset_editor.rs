@@ -65,14 +65,10 @@ impl Typesetter {
 
         std::thread::spawn(move || loop {
             if let Ok(task) = render_rec.recv() {
-                let context = CharContext {
-                    container_size: task.input.len() as u32,
-                    ..CharContext::default()
-                };
+                let mut context = CharContext::new(&task.input);
                 let (chars, errs) = layout::typeset::typeset(
-                    &task.input,
                     &task.library,
-                    &context,
+                    &mut context,
                     &task.settings,
                     task.line_size,
                 );

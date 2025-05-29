@@ -95,9 +95,8 @@ impl<'a> Engine<'a> {
     ) -> Result<Vec<(Character, Affine2)>, EngineError> {
         let parsed = self.parser.parse(input, "")?;
         let (typeset, typeset_err) = typeset(
-            &parsed,
             &self.library,
-            &CharContext::default(),
+            &mut CharContext::new(&parsed),
             &self.settings,
             line_size,
         );

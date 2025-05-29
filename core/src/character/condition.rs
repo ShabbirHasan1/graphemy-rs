@@ -21,20 +21,20 @@ impl CharCondition {
     /// Checks if the condition passes in the given context.
     pub fn check(&self, context: &CharContext) -> bool {
         match self {
-            Self::TopLevel => context.container_name.is_none(),
+            Self::TopLevel => context.container_name().is_none(),
             Self::ContainerName(name) => {
-                if let Some(ref actual) = context.container_name {
+                if let Some(ref actual) = context.container_name() {
                     *name == *actual
                 } else {
                     false
                 }
             }
-            Self::ContainerDepth(depth) => *depth == context.container_depth,
+            Self::ContainerDepth(depth) => *depth == context.hierarchy_depth() as u32,
             Self::ContainerPos(pos) => {
                 if *pos >= 0 {
-                    *pos == context.container_pos as i32
+                    *pos == context.position() as i32
                 } else {
-                    *pos == context.container_pos as i32 - context.container_size as i32
+                    *pos == context.position() as i32 - context.position() as i32
                 }
             }
         }

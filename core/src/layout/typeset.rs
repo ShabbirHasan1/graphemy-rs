@@ -8,21 +8,17 @@ use super::{linebreak::*, LayoutError};
 
 /// Resolves and sets the given characters.
 pub fn typeset<'s>(
-    pchars: &Vec<ParsedCharacter>,
     library: &'s CharLibrary,
-    container_context: &CharContext,
+    context: &mut CharContext,
     settings: &FileSettings,
     line_size: f32,
 ) -> (Vec<(Character<'s>, Affine2)>, Vec<LayoutError>) {
-    let mut context = container_context.clone();
-    context.container_size = pchars.len() as u32;
-
     let mut typesetter = Typesetter::new(line_size);
 
-    for pch in pchars {
-        typesetter.append(pch, library, &mut context, settings);
+    while !context.end() {
+        typesetter.advance(library, context, settings);
     }
-    typesetter.finalize(&mut context, settings)
+    typesetter.finalize(settings)
 }
 
 /// The state of the typesetting algorithm
@@ -60,10 +56,9 @@ impl<'s> Typesetter<'s> {
     }
 
     /// Commits the current line to the primary typesetting buffer, clearing the line buffer
-    fn commit_line(&mut self, context: &mut CharContext) {
+    fn commit_line(&mut self) {
         self.lines.push(self.line_buf.drain(0..).collect());
         self.line_tf = Affine2::IDENTITY;
-        context.incr_line();
     }
 
     /// Commits the current word to the line buffer, clearing the word buffer
@@ -78,19 +73,22 @@ impl<'s> Typesetter<'s> {
     }
 
     /// Appends a character to the typesetter
-    fn append(
+    fn advance(
         &mut self,
-        pch: &ParsedCharacter,
         library: &'s CharLibrary,
         context: &mut CharContext,
         settings: &FileSettings,
     ) {
+        let pch = context.current().unwrap();
+        // flags for how to advance the context to avoid borrow checker issues
+        let mut start_word = false;
+        let mut reset_word = false;
+        let mut next_line = false;
         if !["__blank", "__newline"].contains(&pch.name.as_str()) {
             let char_tf = self.word_tf;
             match typeset_one(pch, library, context, settings) {
                 Ok((ch, next)) => {
                     self.word_tf *= Affine2::from_translation(next);
-                    context.incr_pos();
                     self.word_buf.push((pch.clone(), ch, char_tf))
                 }
                 Err(e) => self.errors.push(e),
@@ -105,43 +103,50 @@ impl<'s> Typesetter<'s> {
                 .unwrap_or_default()
                 .transform(&self.line_tf);
             if word_bb.in_direction(&settings.main_direction).abs() > self.line_size {
-                self.commit_line(context);
-                self.word_tf = Affine2::IDENTITY;
-                self.word_buf = self
-                    .word_buf
-                    .iter_mut()
-                    .filter_map(|(pch, _, _)| {
-                        let char_tf = self.word_tf;
-                        match typeset_one(pch, library, context, settings) {
-                            Ok((ch, next)) => {
-                                self.word_tf *= Affine2::from_translation(next);
-                                context.incr_pos();
-                                Some((pch.clone(), ch, char_tf))
-                            }
-                            Err(e) => {
-                                self.errors.push(e);
-                                None
-                            }
-                        }
-                    })
-                    .collect();
+                // if the word is an entire line, commit it anyway
+                if context.line_pos() == 0 {
+                    self.commit_word();
+                }
+                self.commit_line();
+                next_line = true;
+                // if the word isn't an entire line, reset
+                if context.line_pos() != 0 {
+                    self.word_tf = Affine2::IDENTITY;
+                    self.word_buf.clear();
+                    reset_word = true;
+                }
+            } else {
+                self.commit_word();
+                start_word = true;
             }
-            self.commit_word();
         }
-        if pch.name == "__newline" {
+        if pch.name == "__newline" && !next_line {
             println!("committing at newline");
-            self.commit_line(context);
+            self.commit_line();
+            next_line = true;
+            start_word = true;
+        }
+        // advance context state at the end
+        if reset_word {
+            context.reset_word();
+        } else {
+            if start_word {
+                context.start_word();
+            }
+            context.advance();
+        }
+        if next_line {
+            context.new_line();
         }
     }
 
     /// Finalizes the typesetting results, laying out the lines using the configured line offset mode
     fn finalize(
         mut self,
-        context: &mut CharContext,
         settings: &FileSettings,
     ) -> (Vec<(Character<'s>, Affine2)>, Vec<LayoutError>) {
         self.commit_word();
-        self.commit_line(context);
+        self.commit_line();
         match &settings.line_wrap.skip {
             LineSkip::Static(offset) => {
                 let mut main_tf = Affine2::IDENTITY;

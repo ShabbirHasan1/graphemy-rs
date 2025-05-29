@@ -228,14 +228,14 @@ impl<'s> SubCharacter<'s> {
         char_lib: &'s CharLibrary,
         context: &CharContext,
         settings: &FileSettings,
-        tag: &str,
+        tag: &String,
     ) -> Result<Self, LayoutError> {
         match spec {
             ParsedCharacterSlot::Single(pchar) => {
                 if let Some(ch) = UnresolvedChar::realize_from(
                     pchar,
                     char_lib,
-                    context.clone().enter_container(tag.to_string(), 1),
+                    &context.descend(tag).unwrap(),
                     settings,
                 )? {
                     Ok(Self::Single(
@@ -245,16 +245,9 @@ impl<'s> SubCharacter<'s> {
                     Ok(Self::Empty)
                 }
             }
-            ParsedCharacterSlot::Container { contents } => {
-                let (chars, _) = typeset(
-                    contents,
-                    char_lib,
-                    context
-                        .clone()
-                        .enter_container(tag.to_string(), contents.len() as u32),
-                    settings,
-                    0.0,
-                );
+            ParsedCharacterSlot::Container { contents: _ } => {
+                let (chars, _) =
+                    typeset(char_lib, &mut context.descend(tag).unwrap(), settings, 0.0);
                 Ok(Self::Container(chars))
             }
             ParsedCharacterSlot::Empty => Ok(Self::Empty),
