@@ -1,7 +1,7 @@
 use glam::f32::{Affine2, Vec2};
 use graphemy::character::ResolverStateRef;
 
-use super::{CharPosition, CharPreview, PathSegment};
+use super::{preview::IgnoreSubChars, CharPosition, CharPreview, PathSegment};
 
 /// Sub-States of the path drawing state
 enum PathDrawState {
@@ -61,7 +61,7 @@ impl PathDraw {
             Vec2::ZERO
         };
 
-        let preview = CharPreview::from_path(&mut self.path, transform, resolver);
+        let preview = CharPreview::from_path(&mut self.path, transform, resolver, &IgnoreSubChars);
         preview.draw(painter);
 
         match self.state {

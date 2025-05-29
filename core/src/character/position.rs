@@ -1,4 +1,4 @@
-use crate::expression::position::{ExpressionAnchor, PosExpression};
+use crate::expression::position::{ExpressionAnchor, PosExpression, SubCharCounts};
 
 use super::*;
 use glam::f32::{Affine2, Vec2};
@@ -142,7 +142,7 @@ impl CharPosition {
         &self,
         transform: &Affine2,
         resolver_state: &ResolverStateRef,
-        components: &Option<&HashMap<String, SubCharacter>>,
+        components: &impl SubCharCounts,
         anchor: bool,
     ) -> Result<Vec2, PosResolveError> {
         let base = if anchor {

@@ -1,9 +1,30 @@
+use std::collections::HashMap;
+
 use super::{
     BezierMoveMode, CharComponent, CharComponentSpec, CharPosition, CharStructure, GlamToEgui,
     PathSegment, SelectPos, SelectPosRef,
 };
 use glam::f32::{Affine2, Vec2};
-use graphemy::character::{BoundingBox, ResolverStateRef};
+use graphemy::{
+    character::{BoundingBox, ResolverStateRef},
+    expression::position::SubCharCounts,
+};
+
+struct SubCharCounter(HashMap<String, usize>);
+
+impl SubCharCounts for SubCharCounter {
+    fn get(&self, key: &String) -> Option<usize> {
+        self.0.get(key).map(|count| *count)
+    }
+}
+
+pub struct IgnoreSubChars;
+
+impl SubCharCounts for IgnoreSubChars {
+    fn get(&self, _key: &String) -> Option<usize> {
+        Some(0)
+    }
+}
 
 /// A character preview is a representation of the character structure for the editor and includes all resolved positions to avoid
 /// having to recompute coordinate transforms.
@@ -21,14 +42,24 @@ impl<'a> CharPreview<'a> {
         transform: &Affine2,
         resolver: &ResolverStateRef,
     ) -> Self {
+        let sub_counts = SubCharCounter(
+            structure
+                .components
+                .iter()
+                .map(|comp| match &comp.dummy {
+                    Some(dummy) => (comp.tag.to_string(), dummy.num_contained),
+                    None => (comp.tag.to_string(), 0),
+                })
+                .collect(),
+        );
         let components_pre = structure
             .components
             .iter_mut()
-            .map(|comp| ComponentPreview::from_comp(comp, transform, resolver));
+            .map(|comp| ComponentPreview::from_comp(comp, transform, resolver, &sub_counts));
         let next = structure
             .next
             .iter_mut()
-            .map(|next| ComponentPreview::from_next(&mut next.0, transform, resolver));
+            .map(|next| ComponentPreview::from_next(&mut next.0, transform, resolver, &sub_counts));
         let components = components_pre.chain(next).collect();
         Self { components }
     }
@@ -38,9 +69,12 @@ impl<'a> CharPreview<'a> {
         component: &'a mut CharComponentSpec,
         transform: &Affine2,
         resolver: &ResolverStateRef,
+        sub_counts: &impl SubCharCounts,
     ) -> Self {
         Self {
-            components: vec![ComponentPreview::from_comp(component, transform, resolver)],
+            components: vec![ComponentPreview::from_comp(
+                component, transform, resolver, sub_counts,
+            )],
         }
     }
 
@@ -49,10 +83,11 @@ impl<'a> CharPreview<'a> {
         path: &'a mut Vec<PathSegment>,
         transform: &Affine2,
         resolver: &ResolverStateRef,
+        sub_counts: &impl SubCharCounts,
     ) -> Self {
         Self {
             components: vec![ComponentPreview::Path(path_preview(
-                path, transform, resolver,
+                path, transform, resolver, sub_counts,
             ))],
         }
     }
@@ -62,9 +97,12 @@ impl<'a> CharPreview<'a> {
         pos: &'a mut CharPosition,
         transform: &Affine2,
         resolver: &ResolverStateRef,
+        sub_counts: &impl SubCharCounts,
     ) -> Self {
         Self {
-            components: vec![ComponentPreview::from_next(pos, transform, resolver)],
+            components: vec![ComponentPreview::from_next(
+                pos, transform, resolver, sub_counts,
+            )],
         }
     }
 
@@ -263,15 +301,16 @@ impl<'a> ComponentPreview<'a> {
         comp: &'a mut CharComponentSpec,
         transform: &Affine2,
         resolver: &ResolverStateRef,
+        sub_counts: &impl SubCharCounts,
     ) -> Self {
         let resolved_pos = comp
             .pos
-            .resolve(transform, resolver, &None, false)
+            .resolve(transform, resolver, sub_counts, false)
             .unwrap_or_default();
         let anchor = if !comp.pos.anchor.is_origin() {
             Some(
                 comp.pos
-                    .resolve(transform, resolver, &None, true)
+                    .resolve(transform, resolver, sub_counts, true)
                     .unwrap_or_default(),
             )
         } else {
@@ -280,7 +319,7 @@ impl<'a> ComponentPreview<'a> {
         let bb = comp.dummy.as_ref().map(|dummy| {
             let comp_pos = comp
                 .pos
-                .resolve(&Affine2::IDENTITY, resolver, &None, false)
+                .resolve(&Affine2::IDENTITY, resolver, sub_counts, false)
                 .unwrap_or_default();
             dummy
                 .bb
@@ -309,7 +348,7 @@ impl<'a> ComponentPreview<'a> {
                 ref mut segments,
                 fill: _,
                 stroke: _,
-            } => Self::Path(path_preview(segments, transform, resolver)),
+            } => Self::Path(path_preview(segments, transform, resolver, sub_counts)),
         }
     }
 
@@ -318,13 +357,14 @@ impl<'a> ComponentPreview<'a> {
         next: &'a mut CharPosition,
         transform: &Affine2,
         resolver: &ResolverStateRef,
+        sub_counts: &impl SubCharCounts,
     ) -> Self {
         let resolved_pos = next
-            .resolve(transform, resolver, &None, false)
+            .resolve(transform, resolver, sub_counts, false)
             .unwrap_or_default();
         let anchor = if !next.anchor.is_origin() {
             Some(
-                next.resolve(transform, resolver, &None, true)
+                next.resolve(transform, resolver, sub_counts, true)
                     .unwrap_or_default(),
             )
         } else {
@@ -424,13 +464,14 @@ impl<'a> PathSegPreview<'a> {
         seg: &'a mut PathSegment,
         transform: &Affine2,
         resolver: &ResolverStateRef,
+        sub_counts: &impl SubCharCounts,
         comp_first: Vec2,
     ) -> Self {
         match seg {
             PathSegment::Move(pos) => {
-                let resolved_pos = pos.resolve(transform, resolver, &None, false).unwrap();
+                let resolved_pos = pos.resolve(transform, resolver, sub_counts, false).unwrap();
                 let anchor = if !pos.anchor.is_origin() {
-                    Some(pos.resolve(transform, resolver, &None, true).unwrap())
+                    Some(pos.resolve(transform, resolver, sub_counts, true).unwrap())
                 } else {
                     None
                 };
@@ -441,9 +482,9 @@ impl<'a> PathSegPreview<'a> {
                 })
             }
             PathSegment::Line(pos) => {
-                let resolved_pos = pos.resolve(transform, resolver, &None, false).unwrap();
+                let resolved_pos = pos.resolve(transform, resolver, sub_counts, false).unwrap();
                 let anchor = if !pos.anchor.is_origin() {
-                    Some(pos.resolve(transform, resolver, &None, true).unwrap())
+                    Some(pos.resolve(transform, resolver, sub_counts, true).unwrap())
                 } else {
                     None
                 };
@@ -455,9 +496,9 @@ impl<'a> PathSegPreview<'a> {
             }
             PathSegment::Bezier(pos) => {
                 let mut res_iter = pos.iter_mut().map(|p| {
-                    let resolved_pos = p.resolve(transform, resolver, &None, false).unwrap();
+                    let resolved_pos = p.resolve(transform, resolver, sub_counts, false).unwrap();
                     let anchor = if !p.anchor.is_origin() {
-                        Some(p.resolve(transform, resolver, &None, true).unwrap())
+                        Some(p.resolve(transform, resolver, sub_counts, true).unwrap())
                     } else {
                         None
                     };
@@ -592,6 +633,7 @@ fn path_preview<'a>(
     path: &'a mut Vec<PathSegment>,
     transform: &Affine2,
     resolver: &ResolverStateRef,
+    sub_counts: &impl SubCharCounts,
 ) -> Vec<PathSegPreview<'a>> {
     let components = PathSegment::to_components(path);
     let segs = components.into_iter().flat_map(|comp| {
@@ -600,14 +642,14 @@ fn path_preview<'a>(
             .map(|c| {
                 c.last_pos()
                     .map(|pos| {
-                        pos.resolve(transform, resolver, &None, false)
+                        pos.resolve(transform, resolver, sub_counts, false)
                             .unwrap_or_default()
                     })
                     .unwrap_or_default()
             })
             .unwrap_or_default();
         comp.into_iter()
-            .map(move |seg| PathSegPreview::from_seg(seg, transform, resolver, first))
+            .map(move |seg| PathSegPreview::from_seg(seg, transform, resolver, sub_counts, first))
     });
     segs.collect()
 }

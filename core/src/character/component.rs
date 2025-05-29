@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::expression::position::SubCharCounts;
+
 use super::*;
 
 /// A segment of a path
@@ -22,7 +24,7 @@ impl PathSegment {
         &self,
         transform: &Affine2,
         resolver_state: &ResolverStateRef,
-        components: &Option<&HashMap<String, SubCharacter>>,
+        components: &impl SubCharCounts,
     ) -> Result<BoundingBox, PosResolveError> {
         match self {
             PathSegment::Line(pos) | PathSegment::Move(pos) => {
@@ -261,7 +263,7 @@ impl CharComponentSpec {
         &self,
         resolver_state: &ResolverStateRef,
         realization: Option<&SubCharacter>,
-        components: &Option<&HashMap<String, SubCharacter>>,
+        components: &impl SubCharCounts,
     ) -> Result<(Affine2, BoundingBox), PosResolveError> {
         let resolved_pos =
             self.pos

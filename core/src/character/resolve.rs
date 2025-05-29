@@ -134,7 +134,7 @@ impl<'s> UnresolvedChar<'s> {
                 match comp.get_bb(
                     &(&resolver_state).into(),
                     self.sub.get(&comp.tag),
-                    &Some(&self.sub),
+                    &self.sub,
                 ) {
                     Ok(bb) => {
                         resolver_state.components.insert(comp.tag.clone(), bb);
@@ -162,7 +162,7 @@ impl<'s> UnresolvedChar<'s> {
                 match comp.get_bb(
                     &(&resolver_state).into(),
                     self.sub.get(&comp.tag),
-                    &Some(&self.sub),
+                    &self.sub,
                 ) {
                     Ok(bb) => {
                         resolver_state.components.insert(comp.tag.clone(), bb);
@@ -189,7 +189,7 @@ impl<'s> UnresolvedChar<'s> {
                         comp.get_bb(
                             &(&resolver_state).into(),
                             self.sub.get(&comp.tag),
-                            &Some(&self.sub),
+                            &self.sub,
                         )
                         .err()
                         .unwrap_or(PosResolveError::InvalidSpec("unknown error".to_string())),

@@ -49,7 +49,7 @@ impl<'s> Character<'s> {
         let resolver = self.resolve_res();
 
         for comp in &self.structure.components {
-            let resolved_pos = comp.pos.resolve(at, &resolver, &Some(&self.sub), false)?;
+            let resolved_pos = comp.pos.resolve(at, &resolver, &self.sub, false)?;
             let comp_tf = Affine2::from_translation(resolved_pos);
             match &comp.comp {
                 CharComponent::Path {
@@ -63,20 +63,18 @@ impl<'s> Character<'s> {
                         match seg {
                             PathSegment::Move(to) => {
                                 let resolved_to =
-                                    to.resolve(&comp_tf, &resolver, &Some(&self.sub), false)?;
+                                    to.resolve(&comp_tf, &resolver, &self.sub, false)?;
                                 path_data = path_data.move_to((resolved_to.x, resolved_to.y));
                             }
                             PathSegment::Line(to) => {
                                 let resolved_to =
-                                    to.resolve(&comp_tf, &resolver, &Some(&self.sub), false)?;
+                                    to.resolve(&comp_tf, &resolver, &self.sub, false)?;
                                 path_data = path_data.line_to((resolved_to.x, resolved_to.y));
                             }
                             PathSegment::Bezier(positions) => {
                                 let resolved = positions
                                     .iter()
-                                    .map(|p| {
-                                        p.resolve(&comp_tf, &resolver, &Some(&self.sub), false)
-                                    })
+                                    .map(|p| p.resolve(&comp_tf, &resolver, &self.sub, false))
                                     .collect::<Result<Vec<_>, _>>()?;
                                 path_data = path_data.cubic_curve_to((
                                     resolved[0].x,
@@ -142,12 +140,7 @@ impl<'s> Character<'s> {
     pub fn next(&self, context: &CharContext) -> Option<Vec2> {
         self.structure
             .get_next(context)?
-            .resolve(
-                &Affine2::IDENTITY,
-                &self.resolve_res(),
-                &Some(&self.sub),
-                false,
-            )
+            .resolve(&Affine2::IDENTITY, &self.resolve_res(), &self.sub, false)
             .ok()
     }
 

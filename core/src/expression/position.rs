@@ -17,6 +17,16 @@ use crate::character::{PosResolveError, ResolverStateRef, SubCharacter};
 
 use super::CoordDirection;
 
+pub trait SubCharCounts {
+    fn get(&self, key: &String) -> Option<usize>;
+}
+
+impl<'s> SubCharCounts for HashMap<String, SubCharacter<'s>> {
+    fn get(&self, key: &String) -> Option<usize> {
+        self.get(key).map(|sc| sc.num_contained())
+    }
+}
+
 /// Data used for an expression-based position anchor
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExpressionAnchor {
@@ -95,7 +105,7 @@ impl PosExpression {
     pub fn eval(
         &self,
         resolver_state: &ResolverStateRef,
-        components: &Option<&HashMap<String, SubCharacter>>,
+        components: &impl SubCharCounts,
     ) -> Result<f32, PosResolveError> {
         match self {
             Self::Immediate(val) => Ok(*val),
@@ -173,12 +183,9 @@ impl PosExpression {
                 },
                 None => Err(PosResolveError::NeedsParent),
             },
-            Self::SubCharCount(name) => match components {
-                Some(components) => match components.get(name) {
-                    Some(subchar) => Ok(subchar.num_contained() as f32),
-                    None => Err(PosResolveError::NeedsSibling(name.clone())),
-                },
-                None => Ok(0.0),
+            Self::SubCharCount(name) => match components.get(name) {
+                Some(count) => Ok(count as f32),
+                None => Err(PosResolveError::NeedsSibling(name.clone())),
             },
         }
     }

@@ -310,7 +310,8 @@ impl StructureEditor {
                 }
             }
             EditState::PlaceComponent(comp) => {
-                let mut preview = CharPreview::from_comp(comp, &transform, &resolver.as_ref());
+                let mut preview =
+                    CharPreview::from_comp(comp, &transform, &resolver.as_ref(), &IgnoreSubChars);
                 preview.draw(&painter);
                 let mut comp_selection = Selection::from_char(&preview);
                 if let Some(new_pos) = snapped_hover_pos {
@@ -327,7 +328,8 @@ impl StructureEditor {
                 }
             }
             EditState::PlaceNext(pos) => {
-                let mut preview = CharPreview::from_next(pos, &transform, &resolver.as_ref());
+                let mut preview =
+                    CharPreview::from_next(pos, &transform, &resolver.as_ref(), &IgnoreSubChars);
                 preview.draw(&painter);
                 let mut comp_selection = Selection::from_char(&preview);
                 if let Some(new_pos) = snapped_hover_pos {
