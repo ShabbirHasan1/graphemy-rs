@@ -1,3 +1,5 @@
+use crate::expression::condition::ExpressionCondition;
+
 use super::*;
 
 use serde::{Deserialize, Serialize};
@@ -15,6 +17,7 @@ pub enum CharCondition {
     ContainerPos(i32),
     /// Passes if the character is being instantiated at the given depth within the character hierarchy.
     ContainerDepth(u32),
+    Expression(ExpressionCondition),
 }
 
 impl CharCondition {
@@ -37,6 +40,9 @@ impl CharCondition {
                     *pos == context.position() as i32 - context.position() as i32
                 }
             }
+            Self::Expression(expr) => expr.evaluate(context).unwrap_or(false),
         }
     }
+
+    pub fn compile_expressions(&mut self) {}
 }

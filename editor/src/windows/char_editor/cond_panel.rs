@@ -1,4 +1,4 @@
-use graphemy::character::*;
+use graphemy::{character::*, expression::condition::ExpressionCondition};
 
 /// Shows the condition editing panel
 pub(super) fn show(
@@ -35,6 +35,7 @@ pub(super) fn show(
                         CharCondition::ContainerName(_) => "Container Name",
                         CharCondition::ContainerPos(_) => "Position in Container",
                         CharCondition::ContainerDepth(_) => "Hierarchy Depth",
+                        CharCondition::Expression(_) => "Expression",
                     },
                     |ui| {
                         if ui.selectable_label(false, "Top Level").clicked() {
@@ -56,6 +57,10 @@ pub(super) fn show(
                             *cond = CharCondition::ContainerDepth(0);
                             *modified = true;
                         }
+                        if ui.selectable_label(false, "Expression").clicked() {
+                            *cond = CharCondition::Expression(ExpressionCondition::new());
+                            *modified = true;
+                        }
                     },
                 );
                 match cond {
@@ -74,6 +79,17 @@ pub(super) fn show(
                         if ui.add(egui::DragValue::new(depth)).changed() {
                             *modified = true;
                         };
+                    }
+                    CharCondition::Expression(expr) => {
+                        if ui.text_edit_multiline(&mut expr.src).changed() {
+                            *modified = true;
+                            expr.invalidate();
+                        };
+                    }
+                }
+                if let CharCondition::Expression(expr@ExpressionCondition{ src:_, compiled: None}) = cond {
+                    if let Err(e) = expr.compile() {
+                        ui.label(format!("{e}"));
                     }
                 }
                 ui.end_row();

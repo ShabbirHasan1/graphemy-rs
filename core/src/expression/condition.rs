@@ -1,0 +1,448 @@
+use crate::character::CharContext;
+use nom::{
+    branch::alt,
+    bytes::complete::tag,
+    character::complete::none_of,
+    combinator::{map, recognize},
+    multi::{many1, separated_list1},
+    sequence::{delimited, preceded},
+    IResult, Parser,
+};
+use nom_unicode::complete::space0;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum CondExprError {
+    #[error("type error")]
+    Type,
+    #[error("invalid parent access")]
+    NoParent,
+    #[error("invalid child access")]
+    NoChild,
+    #[error("invalid index access")]
+    InvalidIndex,
+    #[error("parser error")]
+    Parse,
+}
+
+enum CondExprType {
+    Num,
+    Str,
+    Bool,
+}
+
+impl CondExprType {
+    fn is_str(&self) -> bool {
+        matches!(self, Self::Str)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum CondExprValue {
+    Num(i32),
+    Str(String),
+    Bool(bool),
+}
+
+impl CondExprValue {
+    fn to_bool(self) -> Result<bool, CondExprError> {
+        match self {
+            Self::Bool(b) => Ok(b),
+            Self::Num(n) => Ok(n != 0),
+            Self::Str(_) => Err(CondExprError::Type),
+        }
+    }
+
+    pub fn to_num(self) -> Result<i32, CondExprError> {
+        match self {
+            Self::Bool(b) => Ok(if b { 1 } else { 0 }),
+            Self::Num(n) => Ok(n),
+            Self::Str(_) => Err(CondExprError::Type),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExpressionCondition {
+    pub src: String,
+    #[serde(default, skip_serializing, skip_deserializing)]
+    pub compiled: Option<CondExpression>,
+}
+
+impl ExpressionCondition {
+    pub fn new() -> Self {
+        Self {
+            src: String::new(),
+            compiled: None,
+        }
+    }
+
+    pub fn compile(&mut self) -> Result<(), CondExprError> {
+        match CondExpression::parse(&self.src) {
+            Ok(expr) => {
+                self.compiled = Some(expr);
+                Ok(())
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    pub fn invalidate(&mut self) {
+        self.compiled = None
+    }
+
+    pub fn evaluate(&self, context: &CharContext) -> Result<bool, CondExprError> {
+        match &self.compiled {
+            Some(expr) => match expr.eval(context)? {
+                CondExprValue::Bool(b) => Ok(b),
+                CondExprValue::Num(n) => Ok(n != 0),
+                _ => Err(CondExprError::Type),
+            },
+            None => match CondExpression::parse(&self.src)?.eval(context)? {
+                CondExprValue::Bool(b) => Ok(b),
+                CondExprValue::Num(n) => Ok(n != 0),
+                _ => Err(CondExprError::Type),
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum CondExpression {
+    ImmediateNum(i32),
+    ImmediateBool(bool),
+    ImmediateStr(String),
+    CharName,
+    ContainerName,
+    ContainerPos,
+    ContainerSize,
+    HierarchyDepth,
+    LineNumber,
+    LinePos,
+    Parent(Box<CondExpression>),
+    Child(String, Box<CondExpression>),
+    AtIdx(i32, Box<CondExpression>),
+    Equal(Box<CondExpression>, Box<CondExpression>),
+    Greater(Box<CondExpression>, Box<CondExpression>),
+    Or(Vec<CondExpression>),
+    And(Vec<CondExpression>),
+    Not(Box<CondExpression>),
+}
+
+impl CondExpression {
+    pub fn eval(&self, context: &CharContext) -> Result<CondExprValue, CondExprError> {
+        match self {
+            Self::ImmediateNum(imm) => Ok(CondExprValue::Num(*imm)),
+            Self::ImmediateBool(imm) => Ok(CondExprValue::Bool(*imm)),
+            Self::ImmediateStr(imm) => Ok(CondExprValue::Str(imm.clone())),
+            Self::CharName => Ok(CondExprValue::Str(
+                context
+                    .current()
+                    .map(|ch| ch.name.clone())
+                    .ok_or(CondExprError::InvalidIndex)?,
+            )),
+            Self::ContainerName => context
+                .container_name()
+                .map(|s| CondExprValue::Str(s.to_string()))
+                .ok_or_else(|| CondExprError::NoParent),
+            Self::ContainerPos => Ok(CondExprValue::Num(context.position() as i32)),
+            Self::ContainerSize => Ok(CondExprValue::Num(context.container_size() as i32)),
+            Self::HierarchyDepth => Ok(CondExprValue::Num(context.hierarchy_depth() as i32)),
+            Self::LineNumber => Ok(CondExprValue::Num(context.line() as i32)),
+            Self::LinePos => Ok(CondExprValue::Num(context.line_pos() as i32)),
+            Self::Parent(expr) => expr.eval(context.parent().ok_or(CondExprError::NoParent)?),
+            Self::Child(name, expr) => {
+                expr.eval(&context.descend(name).ok_or(CondExprError::NoChild)?)
+            }
+            Self::AtIdx(idx, expr) => {
+                let pos = context.position() as i32 + idx;
+                if pos < 0 || pos >= context.container_size() as i32 {
+                    Err(CondExprError::InvalidIndex)
+                } else {
+                    expr.eval(&context.at(pos as usize))
+                }
+            }
+            Self::Equal(a, b) => match (a.eval(context)?, b.eval(context)?) {
+                (CondExprValue::Bool(a), b) => Ok(CondExprValue::Bool(a == b.to_bool()?)),
+                (CondExprValue::Num(a), b) => Ok(CondExprValue::Bool(a == b.to_num()?)),
+                (CondExprValue::Str(a), CondExprValue::Str(b)) => Ok(CondExprValue::Bool(a == b)),
+                _ => Err(CondExprError::Type),
+            },
+            Self::Greater(a, b) => Ok(CondExprValue::Bool(
+                a.eval(context)?.to_num()? > b.eval(context)?.to_num()?,
+            )),
+            Self::Or(terms) => Ok(CondExprValue::Bool(
+                terms
+                    .iter()
+                    .map(|expr| Ok(expr.eval(context)?.to_bool()?))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .iter()
+                    .any(|b| *b),
+            )),
+            Self::And(terms) => Ok(CondExprValue::Bool(
+                terms
+                    .iter()
+                    .map(|expr| Ok(expr.eval(context)?.to_bool()?))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .iter()
+                    .all(|b| *b),
+            )),
+            Self::Not(expr) => Ok(CondExprValue::Bool(!expr.eval(context)?.to_bool()?)),
+        }
+    }
+
+    pub fn check(&self) -> Result<(), CondExprError> {
+        self.type_check()?;
+        if matches!(self.get_type(), CondExprType::Bool) {
+            Ok(())
+        } else {
+            Err(CondExprError::Type)
+        }
+    }
+
+    fn type_check(&self) -> Result<(), CondExprError> {
+        match self {
+            Self::ImmediateNum(_) | Self::ImmediateBool(_) | Self::ImmediateStr(_) => Ok(()),
+            Self::ContainerPos
+            | Self::ContainerSize
+            | Self::ContainerName
+            | Self::CharName
+            | Self::HierarchyDepth
+            | Self::LineNumber
+            | Self::LinePos => Ok(()),
+            Self::Parent(expr) | Self::Child(_, expr) | Self::AtIdx(_, expr) => expr.type_check(),
+            Self::Equal(a, b) | Self::Greater(a, b) => {
+                if a.get_type().is_str() ^ b.get_type().is_str() {
+                    Err(CondExprError::Type)
+                } else {
+                    Ok(())
+                }
+            }
+            Self::And(exprs) | Self::Or(exprs) => {
+                if exprs.iter().any(|e| e.get_type().is_str()) {
+                    Err(CondExprError::Type)
+                } else {
+                    Ok(())
+                }
+            }
+            Self::Not(expr) => {
+                if expr.get_type().is_str() {
+                    Err(CondExprError::Type)
+                } else {
+                    Ok(())
+                }
+            }
+        }
+    }
+
+    fn get_type(&self) -> CondExprType {
+        match self {
+            Self::ImmediateNum(_) => CondExprType::Num,
+            Self::ImmediateBool(_) => CondExprType::Bool,
+            Self::ImmediateStr(_) => CondExprType::Str,
+            Self::ContainerPos
+            | Self::ContainerSize
+            | Self::HierarchyDepth
+            | Self::LineNumber
+            | Self::LinePos => CondExprType::Num,
+            Self::ContainerName | Self::CharName => CondExprType::Str,
+            Self::Parent(expr) | Self::Child(_, expr) | Self::AtIdx(_, expr) => expr.get_type(),
+            Self::Equal(_, _) | Self::Greater(_, _) | Self::Or(_) | Self::And(_) | Self::Not(_) => {
+                CondExprType::Bool
+            }
+        }
+    }
+
+    pub fn parse(input: &str) -> Result<Self, CondExprError> {
+        match parse_expr(input) {
+            Ok((rest, expr)) => {
+                if rest.len() > 0 {
+                    Err(CondExprError::Parse)
+                } else {
+                    expr.check()?;
+                    Ok(expr)
+                }
+            }
+            Err(_) => Err(CondExprError::Parse),
+        }
+    }
+}
+
+fn parse_expr(input: &str) -> IResult<&str, CondExpression> {
+    alt((parse_or, parse_expr_low_precedence)).parse(input)
+}
+fn parse_expr_low_precedence(input: &str) -> IResult<&str, CondExpression> {
+    alt((parse_and, parse_expr_mid_precedence)).parse(input)
+}
+
+fn parse_expr_mid_precedence(input: &str) -> IResult<&str, CondExpression> {
+    alt((parse_comparison, parse_expr_high_precedence)).parse(input)
+}
+
+fn parse_expr_high_precedence(input: &str) -> IResult<&str, CondExpression> {
+    alt((
+        parse_group,
+        parse_not,
+        parse_indexed,
+        parse_function,
+        parse_child,
+        parse_context_val,
+        parse_immediate,
+    ))
+    .parse(input)
+}
+
+fn parse_or(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        (
+            parse_expr_low_precedence,
+            space0,
+            tag("||"),
+            space0,
+            separated_list1((space0, tag("||"), space0), parse_expr_low_precedence),
+        ),
+        |(first, _, _, _, mut rest)| {
+            rest.push(first);
+            CondExpression::Or(rest)
+        },
+    )
+    .parse(input)
+}
+
+fn parse_and(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        (
+            parse_expr_mid_precedence,
+            space0,
+            tag("&&"),
+            space0,
+            separated_list1((space0, tag("&&"), space0), parse_expr_mid_precedence),
+        ),
+        |(first, _, _, _, mut rest)| {
+            rest.push(first);
+            CondExpression::And(rest)
+        },
+    )
+    .parse(input)
+}
+
+fn parse_not(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        preceded((tag("!"), space0), parse_expr_high_precedence),
+        |expr| CondExpression::Not(Box::new(expr)),
+    )
+    .parse(input)
+}
+
+fn parse_comparison(input: &str) -> IResult<&str, CondExpression> {
+    map((
+        parse_expr_high_precedence,
+        space0,
+        alt((
+            tag("=="),
+            tag("!="),
+            tag(">"),
+            tag(">="),
+            tag("<"),
+            tag("<="),
+        )),
+        space0,
+        parse_expr_high_precedence
+    ), |(a, _, op, _, b)| {
+        match op {
+            "==" => CondExpression::Equal(Box::new(a), Box::new(b)),
+            "!=" => CondExpression::Not(Box::new(CondExpression::Equal(Box::new(a), Box::new(b)))),
+            ">" => CondExpression::Greater(Box::new(a), Box::new(b)),
+            ">=" => CondExpression::Not(Box::new(CondExpression::Greater(Box::new(b), Box::new(a)))),
+            "<" => CondExpression::Not(Box::new(CondExpression::Greater(Box::new(a), Box::new(b)))),
+            "<=" => CondExpression::Greater(Box::new(b), Box::new(a)),
+            _ => unreachable!()
+        }
+    }).parse(input)
+}
+
+fn parse_group(input: &str) -> IResult<&str, CondExpression> {
+    delimited((tag("("), space0), parse_expr, (space0, tag(")"))).parse(input)
+}
+
+fn parse_indexed(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        (
+            tag("at"),
+            space0,
+            delimited(
+                (tag("["), space0),
+                nom::character::complete::i32,
+                (space0, tag("]")),
+            ),
+            space0,
+            delimited((tag("("), space0), parse_expr, (space0, tag(")"))),
+        ),
+        |(_, _, idx, _, expr)| CondExpression::AtIdx(idx, Box::new(expr)),
+    )
+    .parse(input)
+}
+
+fn parse_function(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        (
+            tag("parent"),
+            space0,
+            delimited((tag("("), space0), parse_expr, (space0, tag(")"))),
+        ),
+        |(_, _, expr)| CondExpression::Parent(Box::new(expr)),
+    )
+    .parse(input)
+}
+
+fn parse_child(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        (
+            tag("$"),
+            parse_identifier,
+            space0,
+            delimited((tag("("), space0), parse_expr, (space0, tag(")"))),
+        ),
+        |(_, name, _, expr)| CondExpression::Child(name.to_string(), Box::new(expr)),
+    )
+    .parse(input)
+}
+
+fn parse_context_val(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        alt((
+            tag("name"),
+            tag("container"),
+            tag("size"),
+            tag("pos"),
+            tag("depth"),
+            tag("line"),
+            tag("line_pos"),
+        )),
+        |val| match val {
+            "name" => CondExpression::CharName,
+            "container" => CondExpression::ContainerName,
+            "size" => CondExpression::ContainerSize,
+            "pos" => CondExpression::ContainerPos,
+            "depth" => CondExpression::HierarchyDepth,
+            "line" => CondExpression::LineNumber,
+            "line_pos" => CondExpression::LinePos,
+            _ => unreachable!(),
+        },
+    )
+    .parse(input)
+}
+
+fn parse_immediate(input: &str) -> IResult<&str, CondExpression> {
+    alt((
+        map(nom::character::complete::i32, |n| CondExpression::ImmediateNum(n)),
+        map(tag("true"), |_| CondExpression::ImmediateBool(true)),
+        map(tag("false"), |_| CondExpression::ImmediateBool(false)),
+        map(delimited(tag("\""), recognize(many1(none_of("\""))), tag("\"")), |s: &str| CondExpression::ImmediateStr(s.to_string())),
+    )).parse(input)
+}
+
+fn parse_identifier(input: &str) -> IResult<&str, &str> {
+    recognize(many1(none_of(" ()[]|&.$"))).parse(input)
+}

@@ -31,6 +31,10 @@ impl<'c> CharContext<'c> {
         self.container_name
     }
 
+    pub fn container_size(&self) -> usize {
+        self.chars.count()
+    }
+
     pub fn parent(&self) -> Option<&CharContext> {
         self.parent
     }
@@ -84,6 +88,19 @@ impl<'c> CharContext<'c> {
             line: self.line,
             line_pos: self.line_pos,
         })
+    }
+
+    pub fn at(&'c self, idx: usize) -> CharContext<'c> {
+        Self {
+            chars: self.chars.clone(),
+            parent: self.parent.clone(),
+            container_name: self.container_name.clone(),
+            position: idx,
+            word_start: self.word_start,
+            hierarchy_depth: self.hierarchy_depth,
+            line: self.line,
+            line_pos: self.line_pos,
+        }
     }
 
     pub fn hierarchy_depth(&self) -> usize {
