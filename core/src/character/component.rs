@@ -275,12 +275,13 @@ impl CharComponentSpec {
                 fill: _,
                 stroke: _,
             } => {
-                let seg_bb = segments
-                    .iter()
-                    .map(|seg| seg.get_bb(&Affine2::IDENTITY, resolver_state, components))
-                    .collect::<Result<Vec<_>, _>>()?;
-                let path_bb = seg_bb.iter().fold(BoundingBox::NOTHING, |a, b| a.max(b));
-                Ok((self_tf, path_bb))
+                let bb = ResolvedPath::resolve(
+                    segments,
+                    &Affine2::IDENTITY,
+                    resolver_state,
+                    components,
+                )?;
+                Ok((self_tf, bb.tight_bounding_box()))
             }
             CharComponent::Reference => match realization {
                 None | Some(SubCharacter::Empty) => Ok((self_tf, BoundingBox::default())),

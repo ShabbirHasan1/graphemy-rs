@@ -16,6 +16,8 @@ mod library;
 pub use library::*;
 mod resolve;
 pub use resolve::*;
+mod path;
+pub use path::*;
 
 use crate::settings::FileSettings;
 
