@@ -81,22 +81,33 @@ pub(super) fn show(
                         };
                     }
                     CharCondition::Expression(expr) => {
-                        if ui.text_edit_multiline(&mut expr.src).changed() {
+                        let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {
+                            let mut layout_job = crate::syntax::cond_expr::highlight(
+                                ui.ctx(),
+                                &crate::syntax::HighlightingStyle::default(),
+                                string,
+                            );
+                            layout_job.wrap.max_width = wrap_width;
+                            ui.fonts(|f| f.layout_job(layout_job))
+                        };
+
+                        if ui
+                            .add(
+                                egui::TextEdit::multiline(&mut expr.src)
+                                    .font(egui::FontSelection::Style(egui::TextStyle::Monospace))
+                                    .layouter(&mut layouter),
+                            )
+                            .changed()
+                        {
                             *modified = true;
                             expr.invalidate();
                         };
                     }
                 }
                 if let CharCondition::Expression(expr) = cond {
-                    let _ = expr.compile();
-                }
-                if let CharCondition::Expression(ExpressionCondition {
-                    src: _,
-                    compiled: _,
-                    err: Some(e),
-                }) = cond
-                {
-                    ui.label(format!("{e}"));
+                    if let Err(e) = expr.compile() {
+                        ui.label(format!("{e}"));
+                    }
                 }
                 ui.end_row();
             }

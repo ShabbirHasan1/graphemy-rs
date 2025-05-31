@@ -5,6 +5,7 @@ use graphemy::parsing::ParseRuleType;
 
 use graphemy_syntax::{Token, TokenType};
 
+pub mod cond_expr;
 pub mod ebnf;
 pub mod pos_expr;
 pub mod rhai;
