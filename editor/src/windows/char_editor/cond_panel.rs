@@ -87,10 +87,16 @@ pub(super) fn show(
                         };
                     }
                 }
-                if let CharCondition::Expression(expr@ExpressionCondition{ src:_, compiled: None}) = cond {
-                    if let Err(e) = expr.compile() {
-                        ui.label(format!("{e}"));
-                    }
+                if let CharCondition::Expression(expr) = cond {
+                    let _ = expr.compile();
+                }
+                if let CharCondition::Expression(ExpressionCondition {
+                    src: _,
+                    compiled: _,
+                    err: Some(e),
+                }) = cond
+                {
+                    ui.label(format!("{e}"));
                 }
                 ui.end_row();
             }

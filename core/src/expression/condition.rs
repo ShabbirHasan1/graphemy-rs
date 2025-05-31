@@ -12,7 +12,7 @@ use nom_unicode::complete::space0;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-#[derive(Debug, Error)]
+#[derive(Debug, Error, Clone)]
 pub enum CondExprError {
     #[error("type error")]
     Type,
@@ -22,8 +22,19 @@ pub enum CondExprError {
     NoChild,
     #[error("invalid index access")]
     InvalidIndex,
-    #[error("parser error")]
-    Parse,
+    #[error("parser error at {0}")]
+    Parse(String),
+}
+
+impl From<nom::Err<nom::error::Error<&str>>> for CondExprError {
+    fn from(value: nom::Err<nom::error::Error<&str>>) -> Self {
+        match value {
+            nom::Err::Error(e) | nom::Err::Failure(e) => {
+                Self::Parse(format!("{} ({:?})", e.input, e.code))
+            }
+            _ => Self::Parse("incomplete (this should not happen)".to_string()),
+        }
+    }
 }
 
 enum CondExprType {
@@ -68,6 +79,8 @@ pub struct ExpressionCondition {
     pub src: String,
     #[serde(default, skip_serializing, skip_deserializing)]
     pub compiled: Option<CondExpression>,
+    #[serde(default, skip_serializing, skip_deserializing)]
+    pub err: Option<CondExprError>,
 }
 
 impl ExpressionCondition {
@@ -75,6 +88,7 @@ impl ExpressionCondition {
         Self {
             src: String::new(),
             compiled: None,
+            err: None,
         }
     }
 
@@ -82,14 +96,20 @@ impl ExpressionCondition {
         match CondExpression::parse(&self.src) {
             Ok(expr) => {
                 self.compiled = Some(expr);
+                self.err = None;
                 Ok(())
             }
-            Err(e) => Err(e),
+            Err(e) => {
+                self.compiled = None;
+                self.err = Some(e.clone());
+                Err(e)
+            }
         }
     }
 
     pub fn invalidate(&mut self) {
-        self.compiled = None
+        self.compiled = None;
+        self.err = None;
     }
 
     pub fn evaluate(&self, context: &CharContext) -> Result<bool, CondExprError> {
@@ -128,6 +148,9 @@ pub enum CondExpression {
     Or(Vec<CondExpression>),
     And(Vec<CondExpression>),
     Not(Box<CondExpression>),
+    Add(Vec<CondExpression>),
+    Mul(Vec<CondExpression>),
+    Mod(Box<CondExpression>, Box<CondExpression>),
 }
 
 impl CondExpression {
@@ -176,7 +199,7 @@ impl CondExpression {
                 terms
                     .iter()
                     .map(|expr| Ok(expr.eval(context)?.to_bool()?))
-                    .collect::<Result<Vec<_>, _>>()?
+                    .collect::<Result<Vec<_>, CondExprError>>()?
                     .iter()
                     .any(|b| *b),
             )),
@@ -184,11 +207,30 @@ impl CondExpression {
                 terms
                     .iter()
                     .map(|expr| Ok(expr.eval(context)?.to_bool()?))
-                    .collect::<Result<Vec<_>, _>>()?
+                    .collect::<Result<Vec<_>, CondExprError>>()?
                     .iter()
                     .all(|b| *b),
             )),
             Self::Not(expr) => Ok(CondExprValue::Bool(!expr.eval(context)?.to_bool()?)),
+            Self::Add(terms) => Ok(CondExprValue::Num(
+                terms
+                    .iter()
+                    .map(|expr| Ok(expr.eval(context)?.to_num()?))
+                    .collect::<Result<Vec<_>, CondExprError>>()?
+                    .iter()
+                    .sum(),
+            )),
+            Self::Mul(terms) => Ok(CondExprValue::Num(
+                terms
+                    .iter()
+                    .map(|expr| Ok(expr.eval(context)?.to_num()?))
+                    .collect::<Result<Vec<_>, CondExprError>>()?
+                    .iter()
+                    .product(),
+            )),
+            Self::Mod(a, b) => Ok(CondExprValue::Num(
+                a.eval(context)?.to_num()? % b.eval(context)?.to_num()?,
+            )),
         }
     }
 
@@ -212,14 +254,21 @@ impl CondExpression {
             | Self::LineNumber
             | Self::LinePos => Ok(()),
             Self::Parent(expr) | Self::Child(_, expr) | Self::AtIdx(_, expr) => expr.type_check(),
-            Self::Equal(a, b) | Self::Greater(a, b) => {
+            Self::Equal(a, b) => {
                 if a.get_type().is_str() ^ b.get_type().is_str() {
                     Err(CondExprError::Type)
                 } else {
                     Ok(())
                 }
             }
-            Self::And(exprs) | Self::Or(exprs) => {
+            Self::Greater(a, b) => {
+                if a.get_type().is_str() | b.get_type().is_str() {
+                    Err(CondExprError::Type)
+                } else {
+                    Ok(())
+                }
+            }
+            Self::And(exprs) | Self::Or(exprs) | Self::Add(exprs) | Self::Mul(exprs) => {
                 if exprs.iter().any(|e| e.get_type().is_str()) {
                     Err(CondExprError::Type)
                 } else {
@@ -228,6 +277,13 @@ impl CondExpression {
             }
             Self::Not(expr) => {
                 if expr.get_type().is_str() {
+                    Err(CondExprError::Type)
+                } else {
+                    Ok(())
+                }
+            }
+            Self::Mod(a, b) => {
+                if a.get_type().is_str() | b.get_type().is_str() {
                     Err(CondExprError::Type)
                 } else {
                     Ok(())
@@ -251,39 +307,50 @@ impl CondExpression {
             Self::Equal(_, _) | Self::Greater(_, _) | Self::Or(_) | Self::And(_) | Self::Not(_) => {
                 CondExprType::Bool
             }
+            Self::Add(_) | Self::Mul(_) | Self::Mod(_, _) => CondExprType::Num,
         }
     }
 
     pub fn parse(input: &str) -> Result<Self, CondExprError> {
-        match parse_expr(input) {
-            Ok((rest, expr)) => {
-                if rest.len() > 0 {
-                    Err(CondExprError::Parse)
-                } else {
-                    expr.check()?;
-                    Ok(expr)
-                }
-            }
-            Err(_) => Err(CondExprError::Parse),
+        let (rest, expr) = parse_expr(input)?;
+        if rest.len() > 0 {
+            Err(CondExprError::Parse(rest.to_string()))
+        } else {
+            expr.check()?;
+            Ok(expr)
         }
     }
 }
 
 fn parse_expr(input: &str) -> IResult<&str, CondExpression> {
-    alt((parse_or, parse_expr_low_precedence)).parse(input)
+    alt((parse_or, parse_expr_and)).parse(input)
 }
-fn parse_expr_low_precedence(input: &str) -> IResult<&str, CondExpression> {
+
+fn parse_expr_and(input: &str) -> IResult<&str, CondExpression> {
     alt((parse_and, parse_expr_mid_precedence)).parse(input)
 }
 
 fn parse_expr_mid_precedence(input: &str) -> IResult<&str, CondExpression> {
-    alt((parse_comparison, parse_expr_high_precedence)).parse(input)
+    alt((parse_comparison, parse_expr_add)).parse(input)
+}
+
+fn parse_expr_add(input: &str) -> IResult<&str, CondExpression> {
+    alt((parse_add, parse_expr_mul)).parse(input)
+}
+
+fn parse_expr_mul(input: &str) -> IResult<&str, CondExpression> {
+    alt((parse_mul, parse_expr_mod)).parse(input)
+}
+
+fn parse_expr_mod(input: &str) -> IResult<&str, CondExpression> {
+    alt((parse_mod, parse_expr_high_precedence)).parse(input)
 }
 
 fn parse_expr_high_precedence(input: &str) -> IResult<&str, CondExpression> {
     alt((
         parse_group,
         parse_not,
+        parse_negate,
         parse_indexed,
         parse_function,
         parse_child,
@@ -296,11 +363,11 @@ fn parse_expr_high_precedence(input: &str) -> IResult<&str, CondExpression> {
 fn parse_or(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
-            parse_expr_low_precedence,
+            parse_expr_and,
             space0,
             tag("||"),
             space0,
-            separated_list1((space0, tag("||"), space0), parse_expr_low_precedence),
+            separated_list1((space0, tag("||"), space0), parse_expr_and),
         ),
         |(first, _, _, _, mut rest)| {
             rest.push(first);
@@ -335,31 +402,94 @@ fn parse_not(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+fn parse_add(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        (
+            parse_expr_mul,
+            many1((space0, alt((tag("+"), tag("-"))), space0, parse_expr_mul)),
+        ),
+        |(first, others)| {
+            CondExpression::Add(
+                others
+                    .into_iter()
+                    .map(|(_, op, _, term)| match op {
+                        "+" => term,
+                        "-" => CondExpression::Mul(vec![CondExpression::ImmediateNum(-1), term]),
+                        _ => unreachable!(),
+                    })
+                    .chain(std::iter::once(first))
+                    .collect(),
+            )
+        },
+    )
+    .parse(input)
+}
+
+fn parse_mul(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        (
+            parse_expr_mod,
+            many1(preceded((space0, tag("*"), space0), parse_expr_mod)),
+        ),
+        |(first, mut others)| {
+            others.push(first);
+            CondExpression::Mul(others)
+        },
+    )
+    .parse(input)
+}
+
+fn parse_mod(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        (
+            parse_expr_high_precedence,
+            space0,
+            tag("%"),
+            space0,
+            parse_expr_high_precedence,
+        ),
+        |(a, _, _, _, b)| CondExpression::Mod(Box::new(a), Box::new(b)),
+    )
+    .parse(input)
+}
+
+fn parse_negate(input: &str) -> IResult<&str, CondExpression> {
+    map(
+        preceded((tag("-"), space0), parse_expr_high_precedence),
+        |expr| CondExpression::Mul(vec![CondExpression::ImmediateNum(-1), expr]),
+    )
+    .parse(input)
+}
+
 fn parse_comparison(input: &str) -> IResult<&str, CondExpression> {
-    map((
-        parse_expr_high_precedence,
-        space0,
-        alt((
-            tag("=="),
-            tag("!="),
-            tag(">"),
-            tag(">="),
-            tag("<"),
-            tag("<="),
-        )),
-        space0,
-        parse_expr_high_precedence
-    ), |(a, _, op, _, b)| {
-        match op {
+    map(
+        (
+            parse_expr_add,
+            space0,
+            alt((
+                tag("=="),
+                tag("!="),
+                tag(">"),
+                tag(">="),
+                tag("<"),
+                tag("<="),
+            )),
+            space0,
+            parse_expr_add,
+        ),
+        |(a, _, op, _, b)| match op {
             "==" => CondExpression::Equal(Box::new(a), Box::new(b)),
             "!=" => CondExpression::Not(Box::new(CondExpression::Equal(Box::new(a), Box::new(b)))),
             ">" => CondExpression::Greater(Box::new(a), Box::new(b)),
-            ">=" => CondExpression::Not(Box::new(CondExpression::Greater(Box::new(b), Box::new(a)))),
+            ">=" => {
+                CondExpression::Not(Box::new(CondExpression::Greater(Box::new(b), Box::new(a))))
+            }
             "<" => CondExpression::Not(Box::new(CondExpression::Greater(Box::new(a), Box::new(b)))),
             "<=" => CondExpression::Greater(Box::new(b), Box::new(a)),
-            _ => unreachable!()
-        }
-    }).parse(input)
+            _ => unreachable!(),
+        },
+    )
+    .parse(input)
 }
 
 fn parse_group(input: &str) -> IResult<&str, CondExpression> {
@@ -436,13 +566,19 @@ fn parse_context_val(input: &str) -> IResult<&str, CondExpression> {
 
 fn parse_immediate(input: &str) -> IResult<&str, CondExpression> {
     alt((
-        map(nom::character::complete::i32, |n| CondExpression::ImmediateNum(n)),
+        map(nom::character::complete::i32, |n| {
+            CondExpression::ImmediateNum(n)
+        }),
         map(tag("true"), |_| CondExpression::ImmediateBool(true)),
         map(tag("false"), |_| CondExpression::ImmediateBool(false)),
-        map(delimited(tag("\""), recognize(many1(none_of("\""))), tag("\"")), |s: &str| CondExpression::ImmediateStr(s.to_string())),
-    )).parse(input)
+        map(
+            delimited(tag("\""), recognize(many1(none_of("\""))), tag("\"")),
+            |s: &str| CondExpression::ImmediateStr(s.to_string()),
+        ),
+    ))
+    .parse(input)
 }
 
 fn parse_identifier(input: &str) -> IResult<&str, &str> {
-    recognize(many1(none_of(" ()[]|&.$"))).parse(input)
+    recognize(many1(none_of(" ()[]|&.$+-*%"))).parse(input)
 }
