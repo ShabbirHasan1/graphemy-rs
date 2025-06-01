@@ -1,3 +1,8 @@
+mod pen;
+pub use pen::*;
+mod basic_stroke;
+pub use basic_stroke::*;
+
 use glam::Affine2;
 use kurbo::{BezPath, PathEl, Shape};
 
@@ -5,8 +10,18 @@ use crate::expression::position::SubCharCounts;
 
 use super::{BoundingBox, PathSegment, PosResolveError, ResolverStateRef};
 
+pub trait Stroke {
+    fn draw(&self, path: ResolvedPath, color: &str, fill: bool) -> svg::node::element::Path;
+}
+
 pub struct ResolvedPath {
     data: BezPath,
+}
+
+impl From<BezPath> for ResolvedPath {
+    fn from(value: BezPath) -> Self {
+        Self { data: value }
+    }
 }
 
 impl ResolvedPath {
@@ -61,6 +76,10 @@ impl ResolvedPath {
             left: rect.x0 as f32,
             right: rect.x1 as f32,
         }
+    }
+
+    pub fn to_svg(&self) -> String {
+        self.data.to_svg()
     }
 }
 

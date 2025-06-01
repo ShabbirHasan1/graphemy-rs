@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use super::{ResolvedPath, Stroke};
+
 /// Stroke settings for path components
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StrokeSettings {
@@ -66,5 +68,19 @@ impl ToString for LineJoin {
             Self::Round => "round".to_string(),
             Self::Bevel => "bevel".to_string(),
         }
+    }
+}
+
+impl Stroke for StrokeSettings {
+    fn draw(&self, path: ResolvedPath, color: &str, fill: bool) -> svg::node::element::Path {
+        let mut final_path = svg::node::element::Path::new();
+
+        final_path = self.apply_to(final_path, &color);
+        if fill {
+            final_path = final_path.set("fill", color);
+        } else {
+            final_path = final_path.set("fill", "none");
+        }
+        final_path.set("d", path.to_svg())
     }
 }

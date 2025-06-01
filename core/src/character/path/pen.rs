@@ -1,0 +1,206 @@
+use kurbo::{
+    Affine, BezPath, Line, ParamCurve, ParamCurveDeriv, ParamCurveExtrema, PathEl, PathSeg, Point,
+    Vec2,
+};
+use serde::{Deserialize, Serialize};
+
+use super::{ResolvedPath, Stroke};
+
+trait StrokePolygon {
+    fn to_points(&self) -> Vec<Vec2>;
+
+    fn to_segments(&self) -> Vec<StrokePolySegment> {
+        let mut pts = self.to_points();
+        pts.push(pts[0].clone());
+        pts.push(pts[1].clone());
+        pts.windows(2)
+            .map(|items| match items {
+                [p0, p1, p2] => StrokePolySegment {
+                    offset: p1.clone(),
+                    angle0: (*p1 - *p0).angle(),
+                    angle1: (*p2 - *p1).angle(),
+                },
+                _ => unreachable!(),
+            })
+            .collect()
+    }
+}
+
+struct StrokePolySegment {
+    pub offset: Vec2,
+    pub angle0: f64,
+    pub angle1: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum PenStroke {
+    Rect(RectanglePen),
+}
+
+impl Stroke for PenStroke {
+    fn draw(&self, path: ResolvedPath, color: &str, fill: bool) -> svg::node::element::Path {
+        let mut final_path = svg::node::element::Path::new();
+        final_path = final_path.set("fill", color);
+        final_path.set("d", self.apply(path.data, fill).to_svg())
+    }
+}
+
+impl PenStroke {
+    fn apply(&self, path: BezPath, fill: bool) -> ResolvedPath {
+        let pen_segments = match self {
+            Self::Rect(r) => r.to_segments(),
+        };
+
+        // split the path into components
+        let mut components = Vec::new();
+        let mut cur_component = Vec::new();
+        for seg in path {
+            match seg {
+                PathEl::MoveTo(_) => {
+                    if cur_component.len() > 0 {
+                        let comp = cur_component.drain(..).collect();
+                        components.push((BezPath::from_vec(comp), false));
+                        cur_component.push(seg);
+                    }
+                }
+                PathEl::ClosePath => {
+                    cur_component.push(seg);
+                    let comp = cur_component.drain(..).collect();
+                    components.push((BezPath::from_vec(comp), true));
+                }
+                e => cur_component.push(e),
+            }
+        }
+        if cur_component.len() > 0 {
+            let comp = cur_component.drain(..).collect();
+            components.push((BezPath::from_vec(comp), false));
+        }
+
+        // create a new path for each component
+        let mut final_path = BezPath::new();
+        for (mut comp, closed) in components {
+            let mut pen_idx = 0;
+            let mut first_pen_idx = 0;
+            let mut first_seg = true;
+            if !(closed && fill) {
+                comp.extend(comp.reverse_subpaths());
+            }
+            for seg in comp.segments() {
+                // determine derivative of the segment; unify to quadratic bezier for simplicity
+                let deriv = match seg {
+                    PathSeg::Line(l) => {
+                        let pt = l.deriv().eval(0.0);
+                        PathSeg::Line(Line::new(pt, pt))
+                    }
+                    PathSeg::Quad(q) => PathSeg::Line(q.deriv()),
+
+                    PathSeg::Cubic(c) => PathSeg::Quad(c.deriv()),
+                };
+                // get the bounding box of the derivative to scale the direction vectors
+                let bb = deriv.bounding_box();
+                // easy overestimation for simplicity
+                let deriv_size = (bb.width() * bb.width() + bb.height() * bb.height()).sqrt();
+
+                // get the initial angle
+                let initial_angle = deriv.eval(0.0).to_vec2().angle();
+                let mut new_pen_idx = pen_segments
+                    .iter()
+                    .position(|pen_seg| {
+                        pen_seg.angle0 <= initial_angle && initial_angle < pen_seg.angle1
+                    })
+                    .unwrap_or(0);
+                // if we're on the first segment of a component, create an initial move element
+                if first_seg {
+                    pen_idx = new_pen_idx;
+                    final_path.move_to(seg.eval(0.0) + pen_segments[pen_idx].offset);
+                    first_seg = false;
+                    first_pen_idx = pen_idx;
+                }
+                let mut t = 0.0;
+                while t < 1.0 {
+                    // connect to the previous subsegment by tracing along the polygon
+                    while pen_idx != new_pen_idx {
+                        pen_idx = (pen_idx + 1) % pen_segments.len();
+                        final_path.line_to(seg.eval(t) + pen_segments[pen_idx].offset);
+                    }
+                    // find intersections of the derivative with the path directions
+                    let intersect_prev =
+                        find_angle_intersect(&deriv, pen_segments[pen_idx].angle0, deriv_size, t);
+                    let intersect_next =
+                        find_angle_intersect(&deriv, pen_segments[pen_idx].angle1, deriv_size, t);
+
+                    // determine where to split the path
+                    let (new_t, new_pen) = match (intersect_prev, intersect_next) {
+                        (Some(next_t), None) => (next_t, (pen_idx - 1) % pen_segments.len()),
+                        (None, Some(next_t)) => (next_t, (pen_idx + 1) % pen_segments.len()),
+                        (Some(back_t), Some(fwd_t)) => {
+                            if back_t < fwd_t {
+                                (back_t, (pen_idx - 1) % pen_segments.len())
+                            } else {
+                                (fwd_t, (pen_idx + 1) % pen_segments.len())
+                            }
+                        }
+                        (None, None) => (1.0, pen_idx),
+                    };
+
+                    // add an offset version of the relevant part of the path to the output
+                    final_path.push(
+                        Affine::translate(pen_segments[pen_idx].offset)
+                            * seg.subsegment(t..new_t).as_path_el(),
+                    );
+                    t = new_t;
+                    new_pen_idx = new_pen;
+                }
+                // finalize the path by looping back around to
+                if pen_idx == first_pen_idx {
+                    final_path.close_path();
+                }
+                while pen_idx != first_pen_idx {
+                    pen_idx = (pen_idx + 1) % pen_segments.len();
+                    if pen_idx == first_pen_idx {
+                        final_path.close_path();
+                    } else {
+                        final_path.line_to(seg.eval(t) + pen_segments[pen_idx].offset);
+                    }
+                }
+            }
+        }
+
+        ResolvedPath::from(final_path)
+    }
+}
+
+fn find_angle_intersect(deriv: &PathSeg, angle: f64, size: f64, min_t: f64) -> Option<f64> {
+    deriv
+        .intersect_line(Line::new(
+            Point::ZERO,
+            Point::ZERO + Vec2::from_angle(angle) * size,
+        ))
+        .iter()
+        .find_map(|res| {
+            if res.segment_t > min_t {
+                Some(res.segment_t)
+            } else {
+                None
+            }
+        })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RectanglePen {
+    pub width: f32,
+    pub height: f32,
+    pub angle: f32,
+}
+
+impl StrokePolygon for RectanglePen {
+    fn to_points(&self) -> Vec<Vec2> {
+        let tf = Affine::rotate(self.angle as f64);
+        vec![
+            (tf * Point::new((self.width / 2.0) as f64, (self.height / 2.0) as f64)).to_vec2(),
+            (tf * Point::new((self.width / 2.0) as f64, (-self.height / 2.0) as f64)).to_vec2(),
+            (tf * Point::new((-self.width / 2.0) as f64, (-self.height / 2.0) as f64)).to_vec2(),
+            (tf * Point::new((-self.width / 2.0) as f64, (self.height / 2.0) as f64)).to_vec2(),
+        ]
+    }
+}

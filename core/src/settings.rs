@@ -4,7 +4,7 @@ use glam::f32::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    character::{self, BoundingBoxAnchor},
+    character::{self, BoundingBoxAnchor, PenStroke},
     layout::linebreak::LineWrapSettings,
 };
 
@@ -20,6 +20,8 @@ pub struct FileSettings {
     /// The library of available stroke types
     #[serde(default)]
     pub stroke_settings: HashMap<String, character::StrokeSettings>,
+    #[serde(default)]
+    pub pens: HashMap<String, PenStroke>,
     /// The color of output text
     #[serde(default)]
     pub fgcolor: (u8, u8, u8, u8),
@@ -40,6 +42,7 @@ impl Default for FileSettings {
                 "default".to_string(),
                 character::StrokeSettings::default(),
             )]),
+            pens: HashMap::new(),
             fgcolor: (255, 255, 255, 255),
             main_direction: WritingDirection::LeftRight,
             line_wrap: LineWrapSettings::default(),

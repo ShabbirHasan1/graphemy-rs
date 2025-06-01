@@ -10,8 +10,6 @@ mod context;
 pub use context::*;
 mod condition;
 pub use condition::*;
-mod stroke_settings;
-pub use stroke_settings::*;
 mod library;
 pub use library::*;
 mod resolve;
@@ -59,55 +57,21 @@ impl<'s> Character<'s> {
                     fill,
                     stroke,
                 } => {
-                    let mut path_data = svg::node::element::path::Data::new();
-
-                    for seg in segments {
-                        match seg {
-                            PathSegment::Move(to) => {
-                                let resolved_to =
-                                    to.resolve(&comp_tf, &resolver, &self.sub, false)?;
-                                path_data = path_data.move_to((resolved_to.x, resolved_to.y));
-                            }
-                            PathSegment::Line(to) => {
-                                let resolved_to =
-                                    to.resolve(&comp_tf, &resolver, &self.sub, false)?;
-                                path_data = path_data.line_to((resolved_to.x, resolved_to.y));
-                            }
-                            PathSegment::Bezier(positions) => {
-                                let resolved = positions
-                                    .iter()
-                                    .map(|p| p.resolve(&comp_tf, &resolver, &self.sub, false))
-                                    .collect::<Result<Vec<_>, _>>()?;
-                                path_data = path_data.cubic_curve_to((
-                                    resolved[0].x,
-                                    resolved[0].y,
-                                    resolved[1].x,
-                                    resolved[1].y,
-                                    resolved[2].x,
-                                    resolved[2].y,
-                                ));
-                            }
-                            PathSegment::Close => {
-                                path_data = path_data.close();
-                            }
-                        }
-                    }
-
-                    let mut final_path = svg::node::element::Path::new();
-
-                    if let Some(stroke_name) = stroke {
-                        if let Some(stroke_setting) = settings.stroke_settings.get(stroke_name) {
-                            final_path = stroke_setting.apply_to(final_path, &fgcolor);
-                        }
-                    }
-                    if *fill {
+                    if let Some(stroke) = stroke
+                        .as_ref()
+                        .map(|stroke_name| settings.stroke_settings.get(stroke_name))
+                        .flatten()
+                    {
+                        let resolved =
+                            ResolvedPath::resolve(segments, &comp_tf, &resolver, &self.sub)?;
+                        node.append(stroke.draw(resolved, fgcolor, *fill));
+                    } else if *fill {
+                        let resolved =
+                            ResolvedPath::resolve(segments, &comp_tf, &resolver, &self.sub)?;
+                        let mut final_path = svg::node::element::Path::new();
                         final_path = final_path.set("fill", fgcolor);
-                    } else {
-                        final_path = final_path.set("fill", "none");
+                        node.append(final_path.set("d", resolved.to_svg()))
                     }
-                    final_path = final_path.set("d", path_data);
-
-                    node.append(final_path);
                 }
                 CharComponent::Container(_layout) => {
                     if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {
