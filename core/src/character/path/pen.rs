@@ -129,9 +129,7 @@ impl PenStroke {
                 let initial_angle = deriv.eval(0.0).to_vec2().angle();
                 let mut new_pen_idx = pen_segments
                     .iter()
-                    .position(|pen_seg| {
-                        pen_seg.contains(initial_angle)
-                    })
+                    .position(|pen_seg| pen_seg.contains(initial_angle))
                     .unwrap_or(pen_segments.len() - 1);
                 // if we're on the first segment of a component, create an initial move element
                 if first_seg {
@@ -167,14 +165,15 @@ impl PenStroke {
                         (None, Some(next_t)) => (next_t, (pen_idx + 1) % pen_segments.len()),
                         (Some(back_t), Some(fwd_t)) => {
                             if back_t < fwd_t {
-                                (back_t, (pen_idx + pen_segments.len() - 1) % pen_segments.len())
+                                (
+                                    back_t,
+                                    (pen_idx + pen_segments.len() - 1) % pen_segments.len(),
+                                )
                             } else {
                                 (fwd_t, (pen_idx + 1) % pen_segments.len())
                             }
                         }
-                        (None, None) => {
-                            (1.0, pen_idx)
-                        },
+                        (None, None) => (1.0, pen_idx),
                     };
                     if t <= 0.001 {
                         // corner case: intersections near the beginning might not get properly detected,
@@ -182,7 +181,10 @@ impl PenStroke {
                         let mid_angle = deriv.eval(new_t / 2.0).to_vec2().angle();
                         if !pen_segments[pen_idx].contains(mid_angle) {
                             new_t = t;
-                            new_pen = pen_segments.iter().position(|seg| seg.contains(mid_angle)).unwrap_or(0);
+                            new_pen = pen_segments
+                                .iter()
+                                .position(|seg| seg.contains(mid_angle))
+                                .unwrap_or(0);
                         }
                     }
 
@@ -198,7 +200,9 @@ impl PenStroke {
             // finalize the path by looping back around to the initial pen segment
             while pen_idx != first_pen_idx {
                 pen_idx = (pen_idx + 1) % pen_segments.len();
-                final_path.line_to(comp.segments().last().unwrap().eval(1.0) + pen_segments[pen_idx].offset);
+                final_path.line_to(
+                    comp.segments().last().unwrap().eval(1.0) + pen_segments[pen_idx].offset,
+                );
             }
             final_path.close_path();
         }
