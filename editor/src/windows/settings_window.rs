@@ -5,8 +5,6 @@ use graphemy::{
     settings::{FileSettings, WritingDirection},
 };
 
-use crate::util::popup_panel;
-
 /// The settings window state
 pub struct SettingsWindow {
     /// Whether the window is open
@@ -334,7 +332,7 @@ impl SettingsWindow {
                         match pen {
                             PenStroke::Rect(rect) => {
                                 ui.label("rectangle");
-                                let settings_btn = ui.menu_button("settings", |ui| {
+                                ui.menu_button("settings", |ui| {
                                     ui.horizontal(|ui| {
                                         ui.add(egui::DragValue::new(&mut rect.height));
                                         ui.add(egui::DragValue::new(&mut rect.width));

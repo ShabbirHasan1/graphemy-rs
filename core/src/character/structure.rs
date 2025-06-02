@@ -136,6 +136,12 @@ impl CharVariant {
 
     /// Compiles any position expressions in the character variant
     pub fn compile_expressions(&mut self) {
+        for cond in &mut self.conditions {
+            let _ = match cond {
+                CharCondition::Expression(expr) => expr.compile(),
+                _ => {Ok(())}
+            };
+        }
         for comp in &mut self.structure.components {
             comp.compile_expressions();
         }
