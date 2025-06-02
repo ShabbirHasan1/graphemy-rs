@@ -4,7 +4,7 @@ use glam::f32::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    character::{self, BoundingBoxAnchor, PenStroke},
+    character::{self, BoundingBoxAnchor, PenStroke, StrokeWrap},
     layout::linebreak::LineWrapSettings,
 };
 
@@ -31,6 +31,25 @@ pub struct FileSettings {
     /// Line wrapping settings
     #[serde(default)]
     pub line_wrap: LineWrapSettings,
+}
+
+impl FileSettings {
+    pub fn get_stroke(&self, name: &String) -> Option<StrokeWrap> {
+        if let Some(basic) = self.stroke_settings.get(name) {
+            Some(StrokeWrap::Basic(basic))
+        } else if let Some(pen) = self.pens.get(name) {
+            Some(StrokeWrap::Pen(pen))
+        } else {
+            None
+        }
+    }
+
+    pub fn strokes(&self) -> Vec<&String> {
+        self.stroke_settings
+            .keys()
+            .chain(self.pens.keys())
+            .collect()
+    }
 }
 
 impl Default for FileSettings {

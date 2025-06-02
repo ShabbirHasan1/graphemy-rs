@@ -337,7 +337,7 @@ fn path_edit(
                     *modified = true;
                     ui.close_menu()
                 }
-                for stroke_option in settings.stroke_settings.keys() {
+                for stroke_option in settings.strokes() {
                     if ui
                         .add_sized(
                             (ui.available_width(), 18.0),

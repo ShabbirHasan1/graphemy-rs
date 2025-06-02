@@ -59,7 +59,7 @@ impl<'s> Character<'s> {
                 } => {
                     if let Some(stroke) = stroke
                         .as_ref()
-                        .map(|stroke_name| settings.stroke_settings.get(stroke_name))
+                        .map(|stroke_name| settings.get_stroke(stroke_name))
                         .flatten()
                     {
                         let resolved =

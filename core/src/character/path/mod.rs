@@ -10,6 +10,20 @@ use crate::expression::position::SubCharCounts;
 
 use super::{BoundingBox, PathSegment, PosResolveError, ResolverStateRef};
 
+pub enum StrokeWrap<'s> {
+    Basic(&'s StrokeSettings),
+    Pen(&'s PenStroke),
+}
+
+impl<'s> Stroke for StrokeWrap<'s> {
+    fn draw(&self, path: ResolvedPath, color: &str, fill: bool) -> svg::node::element::Path {
+        match self {
+            Self::Basic(b) => b.draw(path, color, fill),
+            Self::Pen(p) => p.draw(path, color, fill),
+        }
+    }
+}
+
 pub trait Stroke {
     fn draw(&self, path: ResolvedPath, color: &str, fill: bool) -> svg::node::element::Path;
 }

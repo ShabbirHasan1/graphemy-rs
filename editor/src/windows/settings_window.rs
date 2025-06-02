@@ -1,9 +1,11 @@
 use graphemy::{
-    character::{LineCap, LineJoin, StrokeSettings},
+    character::{LineCap, LineJoin, PenStroke, RectanglePen, StrokeSettings},
     layout::linebreak::{LineSkip, LineWrapTrigger},
     save::metadata::SaveMetadata,
     settings::{FileSettings, WritingDirection},
 };
+
+use crate::util::popup_panel;
 
 /// The settings window state
 pub struct SettingsWindow {
@@ -15,6 +17,8 @@ pub struct SettingsWindow {
     local_metadata: Option<SaveMetadata>,
     /// The local copy of the stroke settings
     strokes_local: Vec<(String, StrokeSettings)>,
+    /// The local copy of the stroke settings
+    pens_local: Vec<(String, PenStroke)>,
     /// A local copy of the line break trigger characters
     linebreak_allowed_local: String,
     /// The currently active tab
@@ -38,6 +42,7 @@ impl SettingsWindow {
             local_state: None,
             local_metadata: None,
             strokes_local: Vec::new(),
+            pens_local: Vec::new(),
             linebreak_allowed_local: "".to_string(),
             active_tab: SettingsTab::General,
         }
@@ -50,6 +55,11 @@ impl SettingsWindow {
         self.local_metadata = Some(metadata.clone());
         self.strokes_local = settings
             .stroke_settings
+            .iter()
+            .map(|(name, stroke)| (name.clone(), stroke.clone()))
+            .collect();
+        self.pens_local = settings
+            .pens
             .iter()
             .map(|(name, stroke)| (name.clone(), stroke.clone()))
             .collect();
@@ -150,6 +160,7 @@ impl SettingsWindow {
         *settings = self.local_state.as_ref().unwrap().clone();
         *metadata = self.local_metadata.as_ref().unwrap().clone();
         settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
+        settings.pens = self.pens_local.clone().into_iter().collect();
         *modified = true;
     }
 
@@ -230,6 +241,7 @@ impl SettingsWindow {
     /// Renders the stroke settings tab
     fn show_stroke(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.heading("Uniform Strokes");
             egui::Grid::new("settings_stroke_list")
                 .num_columns(5)
                 .striped(true)
@@ -305,6 +317,52 @@ impl SettingsWindow {
                             count += 1;
                         }
                         self.strokes_local.push((name, StrokeSettings::default()));
+                    };
+                });
+            ui.separator();
+            ui.label("Pens");
+            egui::Grid::new("settings_pen_list")
+                .num_columns(4)
+                .striped(true)
+                .show(ui, |ui| {
+                    let mut queue_delete = None;
+                    for (idx, (name, pen)) in &mut self.pens_local.iter_mut().enumerate() {
+                        if ui.button("-").clicked() {
+                            queue_delete = Some(idx);
+                        };
+                        ui.add_sized((100.0, 18.0), egui::TextEdit::singleline(name));
+                        match pen {
+                            PenStroke::Rect(rect) => {
+                                ui.label("rectangle");
+                                let settings_btn = ui.menu_button("settings", |ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.add(egui::DragValue::new(&mut rect.height));
+                                        ui.add(egui::DragValue::new(&mut rect.width));
+                                        ui.drag_angle(&mut rect.angle);
+                                    });
+                                });
+                            }
+                        }
+                        ui.end_row();
+                    }
+                    if let Some(idx) = queue_delete {
+                        self.pens_local.remove(idx);
+                    }
+                    if ui.button("+").clicked() {
+                        let mut name = "new".to_string();
+                        let mut count = 1;
+                        while self
+                            .pens_local
+                            .iter()
+                            .map(|(sn, _)| *sn == name)
+                            .reduce(|a, b| a | b)
+                            .unwrap_or(false)
+                        {
+                            name = format!("new {count}");
+                            count += 1;
+                        }
+                        self.pens_local
+                            .push((name, PenStroke::Rect(RectanglePen::default())));
                     };
                 });
             ui.allocate_space(ui.available_size());

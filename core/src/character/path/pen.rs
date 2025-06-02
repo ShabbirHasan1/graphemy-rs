@@ -11,9 +11,15 @@ trait StrokePolygon {
 
     fn to_segments(&self) -> Vec<StrokePolySegment> {
         let mut pts = self.to_points();
+        pts.sort_by(|a, b| {
+            a.angle()
+                .partial_cmp(&b.angle())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         pts.push(pts[0].clone());
         pts.push(pts[1].clone());
-        pts.windows(2)
+        let mut res = pts
+            .windows(3)
             .map(|items| match items {
                 [p0, p1, p2] => StrokePolySegment {
                     offset: p1.clone(),
@@ -22,14 +28,31 @@ trait StrokePolygon {
                 },
                 _ => unreachable!(),
             })
-            .collect()
+            .collect::<Vec<_>>();
+        res.sort_by(|a, b| {
+            a.angle0
+                .partial_cmp(&b.angle0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        res
     }
 }
 
+#[derive(Debug)]
 struct StrokePolySegment {
     pub offset: Vec2,
     pub angle0: f64,
     pub angle1: f64,
+}
+
+impl StrokePolySegment {
+    pub fn contains(&self, angle: f64) -> bool {
+        if self.angle0 < self.angle1 {
+            angle >= self.angle0 && angle < self.angle1
+        } else {
+            angle >= self.angle0 || angle < self.angle1
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,6 +73,7 @@ impl PenStroke {
         let pen_segments = match self {
             Self::Rect(r) => r.to_segments(),
         };
+        println!("pen: {pen_segments:?}");
 
         // split the path into components
         let mut components = Vec::new();
@@ -60,8 +84,8 @@ impl PenStroke {
                     if cur_component.len() > 0 {
                         let comp = cur_component.drain(..).collect();
                         components.push((BezPath::from_vec(comp), false));
-                        cur_component.push(seg);
                     }
+                    cur_component.push(seg);
                 }
                 PathEl::ClosePath => {
                     cur_component.push(seg);
@@ -86,7 +110,7 @@ impl PenStroke {
                 comp.extend(comp.reverse_subpaths());
             }
             for seg in comp.segments() {
-                // determine derivative of the segment; unify to quadratic bezier for simplicity
+                // determine derivative of the segment
                 let deriv = match seg {
                     PathSeg::Line(l) => {
                         let pt = l.deriv().eval(0.0);
@@ -106,9 +130,9 @@ impl PenStroke {
                 let mut new_pen_idx = pen_segments
                     .iter()
                     .position(|pen_seg| {
-                        pen_seg.angle0 <= initial_angle && initial_angle < pen_seg.angle1
+                        pen_seg.contains(initial_angle)
                     })
-                    .unwrap_or(0);
+                    .unwrap_or(pen_segments.len() - 1);
                 // if we're on the first segment of a component, create an initial move element
                 if first_seg {
                     pen_idx = new_pen_idx;
@@ -120,28 +144,47 @@ impl PenStroke {
                 while t < 1.0 {
                     // connect to the previous subsegment by tracing along the polygon
                     while pen_idx != new_pen_idx {
-                        pen_idx = (pen_idx + 1) % pen_segments.len();
+                        if new_pen_idx == (pen_idx + pen_segments.len() - 1) % pen_segments.len() {
+                            // todo: make this also work for more than one segment distance, probably by tracking angle
+                            pen_idx = (pen_idx + pen_segments.len() - 1) % pen_segments.len()
+                        } else {
+                            pen_idx = (pen_idx + 1) % pen_segments.len();
+                        }
                         final_path.line_to(seg.eval(t) + pen_segments[pen_idx].offset);
                     }
-                    // find intersections of the derivative with the path directions
+                    // find tangents via intersections of the derivative with the path directions
                     let intersect_prev =
                         find_angle_intersect(&deriv, pen_segments[pen_idx].angle0, deriv_size, t);
                     let intersect_next =
                         find_angle_intersect(&deriv, pen_segments[pen_idx].angle1, deriv_size, t);
 
                     // determine where to split the path
-                    let (new_t, new_pen) = match (intersect_prev, intersect_next) {
-                        (Some(next_t), None) => (next_t, (pen_idx - 1) % pen_segments.len()),
+                    let (mut new_t, mut new_pen) = match (intersect_prev, intersect_next) {
+                        (Some(next_t), None) => (
+                            next_t,
+                            (pen_idx + pen_segments.len() - 1) % pen_segments.len(),
+                        ),
                         (None, Some(next_t)) => (next_t, (pen_idx + 1) % pen_segments.len()),
                         (Some(back_t), Some(fwd_t)) => {
                             if back_t < fwd_t {
-                                (back_t, (pen_idx - 1) % pen_segments.len())
+                                (back_t, (pen_idx + pen_segments.len() - 1) % pen_segments.len())
                             } else {
                                 (fwd_t, (pen_idx + 1) % pen_segments.len())
                             }
                         }
-                        (None, None) => (1.0, pen_idx),
+                        (None, None) => {
+                            (1.0, pen_idx)
+                        },
                     };
+                    if t <= 0.001 {
+                        // corner case: intersections near the beginning might not get properly detected,
+                        // so we check if the midpoint of the detected subsegment is still in the right segments and switch if not
+                        let mid_angle = deriv.eval(new_t / 2.0).to_vec2().angle();
+                        if !pen_segments[pen_idx].contains(mid_angle) {
+                            new_t = t;
+                            new_pen = pen_segments.iter().position(|seg| seg.contains(mid_angle)).unwrap_or(0);
+                        }
+                    }
 
                     // add an offset version of the relevant part of the path to the output
                     final_path.push(
@@ -151,20 +194,16 @@ impl PenStroke {
                     t = new_t;
                     new_pen_idx = new_pen;
                 }
-                // finalize the path by looping back around to
-                if pen_idx == first_pen_idx {
-                    final_path.close_path();
-                }
-                while pen_idx != first_pen_idx {
-                    pen_idx = (pen_idx + 1) % pen_segments.len();
-                    if pen_idx == first_pen_idx {
-                        final_path.close_path();
-                    } else {
-                        final_path.line_to(seg.eval(t) + pen_segments[pen_idx].offset);
-                    }
-                }
             }
+            // finalize the path by looping back around to the initial pen segment
+            while pen_idx != first_pen_idx {
+                pen_idx = (pen_idx + 1) % pen_segments.len();
+                final_path.line_to(comp.segments().last().unwrap().eval(1.0) + pen_segments[pen_idx].offset);
+            }
+            final_path.close_path();
         }
+
+        println!("{final_path:?}");
 
         ResolvedPath::from(final_path)
     }
@@ -198,9 +237,19 @@ impl StrokePolygon for RectanglePen {
         let tf = Affine::rotate(self.angle as f64);
         vec![
             (tf * Point::new((self.width / 2.0) as f64, (self.height / 2.0) as f64)).to_vec2(),
-            (tf * Point::new((self.width / 2.0) as f64, (-self.height / 2.0) as f64)).to_vec2(),
-            (tf * Point::new((-self.width / 2.0) as f64, (-self.height / 2.0) as f64)).to_vec2(),
             (tf * Point::new((-self.width / 2.0) as f64, (self.height / 2.0) as f64)).to_vec2(),
+            (tf * Point::new((-self.width / 2.0) as f64, (-self.height / 2.0) as f64)).to_vec2(),
+            (tf * Point::new((self.width / 2.0) as f64, (-self.height / 2.0) as f64)).to_vec2(),
         ]
+    }
+}
+
+impl Default for RectanglePen {
+    fn default() -> Self {
+        Self {
+            width: 1.0,
+            height: 1.0,
+            angle: 0.0,
+        }
     }
 }
