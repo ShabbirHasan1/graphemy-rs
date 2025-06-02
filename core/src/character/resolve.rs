@@ -14,7 +14,8 @@ use super::{
     CharLibrary, CharStructure, Character, PosResolveError,
 };
 
-/// A resolved drawable character
+/// A character which has been instantiated and has had variants selected, but has not yet had its
+/// final subcharacter positioning and bounding box resolved
 #[derive(Debug, Clone)]
 pub struct UnresolvedChar<'s> {
     /// The underlying character structure this character is an instance of
@@ -209,6 +210,7 @@ pub enum SubCharacter<'s> {
     Container(Vec<(Character<'s>, Affine2)>),
     /// No character contained in the slot
     Empty,
+    /// A dummy component used to customize the character appearance in previews
     Dummy(DummyComponent),
 }
 
@@ -223,6 +225,7 @@ impl<'s> SubCharacter<'s> {
         }
     }
 
+    /// Creates the subcharacter from a parser result
     pub fn realize_from(
         spec: &ParsedCharacterSlot,
         char_lib: &'s CharLibrary,
@@ -273,6 +276,7 @@ impl<'s> ResolverState {
     }
 }
 
+/// A (hopefully) efficient way of referencing resolver states, partial or complete
 #[derive(Debug, Clone, Copy)]
 pub struct ResolverStateRef<'s> {
     pub bb: Option<&'s BoundingBox>,
@@ -297,6 +301,7 @@ impl<'s> ResolverStateRef<'s> {
     }
 }
 
+/// A dummy component which has a fixed bounding box and number of fake subcharacters
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DummyComponent {
     pub bb: BoundingBox,

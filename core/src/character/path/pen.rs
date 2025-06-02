@@ -6,9 +6,14 @@ use serde::{Deserialize, Serialize};
 
 use super::{ResolvedPath, Stroke};
 
+/// Describes a polygon which can be used with a [PenStroke]. Types implementing this trait should
+/// ensure that polygons are convex.
 trait StrokePolygon {
+    /// Returns the points of the polygon. There is no requirement on the ordering as this is
+    /// enforced by [StrokePolygon::to_segments].
     fn to_points(&self) -> Vec<Vec2>;
 
+    /// Generates [StrokePolySegment]s from the polygon, ordered correctly.
     fn to_segments(&self) -> Vec<StrokePolySegment> {
         let mut pts = self.to_points();
         pts.sort_by(|a, b| {
@@ -38,6 +43,7 @@ trait StrokePolygon {
     }
 }
 
+/// Represents a point on a stroke polygon with the angles of the adjacent edges
 #[derive(Debug)]
 struct StrokePolySegment {
     pub offset: Vec2,
@@ -46,6 +52,7 @@ struct StrokePolySegment {
 }
 
 impl StrokePolySegment {
+    /// Checks if the angle is within the angles of the segment, wrapping around correctly
     pub fn contains(&self, angle: f64) -> bool {
         if self.angle0 < self.angle1 {
             angle >= self.angle0 && angle < self.angle1
@@ -55,6 +62,7 @@ impl StrokePolySegment {
     }
 }
 
+/// A pen stroke
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum PenStroke {
     Rect(RectanglePen),
@@ -69,11 +77,34 @@ impl Stroke for PenStroke {
 }
 
 impl PenStroke {
+    /// Traces the pen polygon across the path and generates a closed path that can be filled.
+    /// If `fill` is set, no inner loops are generated for closed paths. Filling is not supported
+    /// on open paths with this algorithm.
+    /// 
+    /// The algorithm works as follows:
+    /// 
+    /// - Split the path into components
+    /// - For each component:
+    ///   - Append a reversed copy as a basis for the return part of the output path
+    ///     (omitted when filling closed components)
+    ///   - For each segment:
+    ///     - Compute the derivative
+    ///     - Determine the initial [StrokePolySegment] based on the derivative at the start point
+    ///     - If the new polygon segment is not the previous segment, move along the polygon
+    ///       outline until the new polygon segment is reached. For the first segment of a component,
+    ///       create a move segment to the appropriate position
+    ///     - Find the next tangent by intersecting the derivative with lines generated from the
+    ///       stroke polygon angles
+    ///     - Append the subsegment of the input path segment until the tangent point, offset by the
+    ///       stroke polygon point vector
+    ///     - Set the start point to the tangent point and the next polygon segment based on the angle
+    ///       which caused the intersection
+    ///     - Repeat until there are no more intersections and the end of the segment is reached
+    ///   - Finalize the component by tracing along the stroke polygon and closing the path
     fn apply(&self, path: BezPath, fill: bool) -> ResolvedPath {
         let pen_segments = match self {
             Self::Rect(r) => r.to_segments(),
         };
-        println!("pen: {pen_segments:?}");
 
         // split the path into components
         let mut components = Vec::new();
@@ -213,6 +244,7 @@ impl PenStroke {
     }
 }
 
+/// Finds the intersection of a derivative (really any path segment) with the given angle, starting ag `min_t`
 fn find_angle_intersect(deriv: &PathSeg, angle: f64, size: f64, min_t: f64) -> Option<f64> {
     deriv
         .intersect_line(Line::new(

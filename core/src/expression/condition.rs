@@ -12,6 +12,7 @@ use nom_unicode::complete::space0;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+/// Errors in condition expressions
 #[derive(Debug, Error, Clone)]
 pub enum CondExprError {
     #[error("type error")]
@@ -37,6 +38,7 @@ impl From<nom::Err<nom::error::Error<&str>>> for CondExprError {
     }
 }
 
+/// Types within condition expressions; used for type checks, actual values use [CondExprValue]
 enum CondExprType {
     Num,
     Str,
@@ -49,6 +51,7 @@ impl CondExprType {
     }
 }
 
+/// Values within a condition expression
 #[derive(Debug, Clone)]
 pub enum CondExprValue {
     Num(i32),
@@ -57,6 +60,7 @@ pub enum CondExprValue {
 }
 
 impl CondExprValue {
+    /// Converts to a boolean, if possible
     fn to_bool(self) -> Result<bool, CondExprError> {
         match self {
             Self::Bool(b) => Ok(b),
@@ -65,6 +69,7 @@ impl CondExprValue {
         }
     }
 
+    /// Converts to a number, if possible
     pub fn to_num(self) -> Result<i32, CondExprError> {
         match self {
             Self::Bool(b) => Ok(if b { 1 } else { 0 }),
@@ -74,6 +79,8 @@ impl CondExprValue {
     }
 }
 
+/// The condition which can be evaluated. Parsed results are cached for efficiency and errors are
+/// cached for GUI display
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExpressionCondition {
     pub src: String,
@@ -92,6 +99,7 @@ impl ExpressionCondition {
         }
     }
 
+    /// Parses the expression if there is no cached result
     pub fn compile(&mut self) -> Result<(), CondExprError> {
         if self.is_compiled() {
             if let Some(e) = &self.err {
@@ -114,15 +122,18 @@ impl ExpressionCondition {
         }
     }
 
+    /// Invalidates the parsed result, for use in the GUI
     pub fn invalidate(&mut self) {
         self.compiled = None;
         self.err = None;
     }
 
+    /// Returns `true` if there is a cached parse result
     pub fn is_compiled(&self) -> bool {
         self.compiled.is_some() || self.err.is_some()
     }
 
+    /// Evaluates the condition
     pub fn evaluate(&self, context: &CharContext) -> Result<bool, CondExprError> {
         match &self.compiled {
             Some(expr) => match expr.eval(context)? {
@@ -139,6 +150,7 @@ impl ExpressionCondition {
     }
 }
 
+/// The internal representation of the expression AST
 #[derive(Debug, Clone)]
 pub enum CondExpression {
     ImmediateNum(i32),
@@ -165,6 +177,7 @@ pub enum CondExpression {
 }
 
 impl CondExpression {
+    /// Evaluates the expression
     pub fn eval(&self, context: &CharContext) -> Result<CondExprValue, CondExprError> {
         match self {
             Self::ImmediateNum(imm) => Ok(CondExprValue::Num(*imm)),
@@ -245,6 +258,8 @@ impl CondExpression {
         }
     }
 
+    /// Checks the validity of the expression, i.e. checks that all types are sensible and the final
+    /// result is a boolean
     fn check(&self) -> Result<(), CondExprError> {
         self.type_check()?;
         if matches!(self.get_type(), CondExprType::Bool) {
@@ -254,6 +269,7 @@ impl CondExpression {
         }
     }
 
+    /// Checks that all operations have valid types
     fn type_check(&self) -> Result<(), CondExprError> {
         match self {
             Self::ImmediateNum(_) | Self::ImmediateBool(_) | Self::ImmediateStr(_) => Ok(()),
@@ -303,6 +319,7 @@ impl CondExpression {
         }
     }
 
+    /// Returns the type of the expression
     fn get_type(&self) -> CondExprType {
         match self {
             Self::ImmediateNum(_) => CondExprType::Num,
@@ -322,6 +339,7 @@ impl CondExpression {
         }
     }
 
+    /// Parses the expression from a string
     pub fn parse(input: &str) -> Result<Self, CondExprError> {
         let (rest, expr) = parse_expr(input)?;
         if rest.len() > 0 {
@@ -333,18 +351,22 @@ impl CondExpression {
     }
 }
 
+/// Parses any expression
 fn parse_expr(input: &str) -> IResult<&str, CondExpression> {
     parse_or.parse(input)
 }
 
+/// Parses any expression with higher precedence than binary logical operators
 fn parse_expr_mid_precedence(input: &str) -> IResult<&str, CondExpression> {
     alt((parse_comparison, parse_add)).parse(input)
 }
 
+/// Parses any expression with higher precedence than multiplication
 fn parse_expr_mod(input: &str) -> IResult<&str, CondExpression> {
     alt((parse_mod, parse_expr_high_precedence)).parse(input)
 }
 
+/// Parses any expression with highest precedence
 fn parse_expr_high_precedence(input: &str) -> IResult<&str, CondExpression> {
     alt((
         parse_group,
@@ -359,6 +381,7 @@ fn parse_expr_high_precedence(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a sequence of logical ORs or any higher precedence expression
 fn parse_or(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -377,6 +400,7 @@ fn parse_or(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a sequence of logical ANDs or any higher precedence expression
 fn parse_and(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -398,6 +422,7 @@ fn parse_and(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a logical NOT
 fn parse_not(input: &str) -> IResult<&str, CondExpression> {
     map(
         preceded((tag("!"), space0), parse_expr_high_precedence),
@@ -406,6 +431,7 @@ fn parse_not(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a sequence of additions (or subtractions) or any higher precedence operation
 fn parse_add(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -435,6 +461,7 @@ fn parse_add(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a sequence of multiplications or any higher precedence operation
 fn parse_mul(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -453,6 +480,7 @@ fn parse_mul(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a modulus operation
 fn parse_mod(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -467,6 +495,7 @@ fn parse_mod(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a negation
 fn parse_negate(input: &str) -> IResult<&str, CondExpression> {
     map(
         preceded((tag("-"), space0), parse_expr_high_precedence),
@@ -475,6 +504,7 @@ fn parse_negate(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a comparison operation
 fn parse_comparison(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -506,10 +536,12 @@ fn parse_comparison(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a parenthesized group
 fn parse_group(input: &str) -> IResult<&str, CondExpression> {
     delimited((tag("("), space0), parse_expr, (space0, tag(")"))).parse(input)
 }
 
+/// Parses an index accessor
 fn parse_indexed(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -528,6 +560,7 @@ fn parse_indexed(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a parent accessor
 fn parse_function(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -540,6 +573,7 @@ fn parse_function(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses a child accessor
 fn parse_child(input: &str) -> IResult<&str, CondExpression> {
     map(
         (
@@ -553,6 +587,7 @@ fn parse_child(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses any of the available context data values
 fn parse_context_val(input: &str) -> IResult<&str, CondExpression> {
     map(
         alt((
@@ -578,6 +613,7 @@ fn parse_context_val(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses an immediate number, boolean, or string
 fn parse_immediate(input: &str) -> IResult<&str, CondExpression> {
     alt((
         map(nom::character::complete::i32, |n| {
@@ -593,6 +629,7 @@ fn parse_immediate(input: &str) -> IResult<&str, CondExpression> {
     .parse(input)
 }
 
+/// Parses an identifier, used for child accessor names
 fn parse_identifier(input: &str) -> IResult<&str, &str> {
     recognize(many1(none_of(" ()[]|&.$+-*%"))).parse(input)
 }

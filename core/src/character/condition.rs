@@ -17,6 +17,7 @@ pub enum CharCondition {
     ContainerPos(i32),
     /// Passes if the character is being instantiated at the given depth within the character hierarchy.
     ContainerDepth(u32),
+    /// An arbitrary expression accessing the entire character context
     Expression(ExpressionCondition),
 }
 

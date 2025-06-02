@@ -10,6 +10,7 @@ use crate::expression::position::SubCharCounts;
 
 use super::{BoundingBox, PathSegment, PosResolveError, ResolverStateRef};
 
+/// A wrapper around all available stroke types
 pub enum StrokeWrap<'s> {
     Basic(&'s StrokeSettings),
     Pen(&'s PenStroke),
@@ -24,10 +25,13 @@ impl<'s> Stroke for StrokeWrap<'s> {
     }
 }
 
+/// Trait describing strokes that can be applied to a resolved path
 pub trait Stroke {
+    /// Applies the stroke to the path and generates an SVG path element
     fn draw(&self, path: ResolvedPath, color: &str, fill: bool) -> svg::node::element::Path;
 }
 
+/// A path with all positions resolved, using [kurbo] types to ease advanced path operations
 pub struct ResolvedPath {
     data: BezPath,
 }
@@ -39,6 +43,7 @@ impl From<BezPath> for ResolvedPath {
 }
 
 impl ResolvedPath {
+    /// Resolves the given path data into a `ResolvedPath`
     pub fn resolve(
         path: &Vec<PathSegment>,
         transform: &Affine2,
@@ -82,6 +87,7 @@ impl ResolvedPath {
         })
     }
 
+    /// Computes the tight bounding box around the path
     pub fn tight_bounding_box(&self) -> BoundingBox {
         let rect = self.data.bounding_box();
         BoundingBox {
@@ -92,11 +98,13 @@ impl ResolvedPath {
         }
     }
 
+    /// Converts the resolved path data to SVG
     pub fn to_svg(&self) -> String {
         self.data.to_svg()
     }
 }
 
+/// Utility trait for converting [glam] types to [kurbo]
 trait ToKurbo {
     fn into_kurbo(self) -> kurbo::Vec2;
 }

@@ -9,13 +9,17 @@ use crate::{
     Engine, EngineError,
 };
 
+/// Alignment of characters within a chart cell
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, Default)]
 pub enum ChartAlignment {
+    /// Centers the characters within the cell
     #[default]
     Center,
+    /// Positions all characters the same relative to the cell
     Static(f32),
 }
 
+/// Settings for charts
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ChartSettings {
     pub cell_layout: WritingDirection,
@@ -24,12 +28,15 @@ pub struct ChartSettings {
     pub cell_margin: f32,
 }
 
+/// A cell within a chart
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ChartCell {
     pub romanized: String,
     pub to_parse: String,
 }
 
+/// A character chart, containing a two-dimensional grid of cells which each contain one character
+/// and its romanization (or other explanation)
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct CharacterChart {
     pub settings: ChartSettings,
@@ -37,6 +44,7 @@ pub struct CharacterChart {
 }
 
 impl CharacterChart {
+    /// Creates a new empty chart
     pub fn new(cols: usize, rows: usize) -> Self {
         let chart = (0..rows)
             .map(|_| (0..cols).map(|_| ChartCell::default()).collect())
@@ -47,6 +55,7 @@ impl CharacterChart {
         }
     }
 
+    /// Generates an SVG of the chart
     pub fn typeset(
         &self,
         engine: &Engine,

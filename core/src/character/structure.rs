@@ -90,10 +90,12 @@ impl CharStructure {
             .next()
     }
 
+    /// Resolves the character in its default/preview realization and returns the bounding box
     pub fn get_default_bb(&self) -> Result<BoundingBox, Vec<BoundingBoxResolveError>> {
         Ok(UnresolvedChar::from(self).resolve()?.get_bb().clone())
     }
 
+    /// Resolves the character in its default/preview realization and returns the resolver result
     pub fn get_default_resolver(&self) -> Result<ResolverState, Vec<BoundingBoxResolveError>> {
         Ok(UnresolvedChar::from(self)
             .resolve()?

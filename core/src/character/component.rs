@@ -18,8 +18,7 @@ pub enum PathSegment {
 }
 
 impl PathSegment {
-    /// Returns the bounding box of the path segment. For bezier segments, this currently is the bounding box containing all the
-    /// control points, not the bounding box of the resulting path.
+    /// Returns the bounding box of the path segment.
     pub fn get_bb(
         &self,
         transform: &Affine2,

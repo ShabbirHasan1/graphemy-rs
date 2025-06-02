@@ -88,6 +88,7 @@ impl<'a> Engine<'a> {
         self.parser.parse(input, "").map_err(|e| e.into())
     }
 
+    /// Parses the input text and typesets characters, but does not draw them to SVG
     pub fn typeset(
         &self,
         input: &str,

@@ -30,9 +30,9 @@ pub struct Character<'s> {
     structure: &'s CharStructure,
     /// The subcharacters contained within the character
     sub: HashMap<String, SubCharacter<'s>>,
-    /// The character's bounding box, cached for convenience
+    /// The character's bounding box
     bb: BoundingBox,
-    /// The component bounding boxes
+    /// The component positions and bounding boxes
     components: HashMap<String, (Affine2, BoundingBox)>,
 }
 
@@ -110,6 +110,7 @@ impl<'s> Character<'s> {
             .ok()
     }
 
+    /// Returns the character's final resolver state
     pub fn resolve_res(&'s self) -> ResolverStateRef<'s> {
         ResolverStateRef {
             bb: Some(&self.bb),
@@ -117,6 +118,7 @@ impl<'s> Character<'s> {
         }
     }
 
+    /// Returns the sub-characters of this character
     pub fn sub_chars(&'s self) -> &'s HashMap<String, SubCharacter<'s>> {
         &self.sub
     }

@@ -17,7 +17,9 @@ use crate::character::{PosResolveError, ResolverStateRef, SubCharacter};
 
 use super::CoordDirection;
 
+/// A trait to allow flexibility with providing subcharacter counts to expressions
 pub trait SubCharCounts {
+    /// Gets the number of subcharacters in the given container
     fn get(&self, key: &String) -> Option<usize>;
 }
 

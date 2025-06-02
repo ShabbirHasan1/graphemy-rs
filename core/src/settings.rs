@@ -34,6 +34,7 @@ pub struct FileSettings {
 }
 
 impl FileSettings {
+    /// Gets the stroke setting with the given name
     pub fn get_stroke(&self, name: &String) -> Option<StrokeWrap> {
         if let Some(basic) = self.stroke_settings.get(name) {
             Some(StrokeWrap::Basic(basic))
