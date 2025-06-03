@@ -64,6 +64,17 @@ pub(super) fn show(
                     }
                     CharComponent::Container(_layout) => {
                         dummy_edit(ui, &mut c.dummy, modified);
+                        let mut bba = if let Some(bba) = c.bb_anchor.take() {
+                            bba
+                        } else {
+                            BoundingBoxAnchor::origin()
+                        };
+                        bb_anchor_adjust(ui, &mut bba, modified);
+                        if bba.is_origin() {
+                            c.bb_anchor = None
+                        } else {
+                            c.bb_anchor = Some(bba)
+                        }
                         ui.allocate_space(ui.available_size());
                         None
                     }
@@ -615,7 +626,7 @@ fn path_seg_common(ui: &mut egui::Ui, idx: usize, normal: bool) -> Option<PathEd
 }
 
 fn dummy_edit(ui: &mut egui::Ui, dummy: &mut Option<DummyComponent>, modified: &mut bool) {
-    let mut local = if let Some(d) = dummy.as_ref().map(|d| d.clone()) {
+    let mut local = if let Some(d) = dummy.take() {
         d
     } else {
         DummyComponent::default()
@@ -623,22 +634,24 @@ fn dummy_edit(ui: &mut egui::Ui, dummy: &mut Option<DummyComponent>, modified: &
     egui::Grid::new("comp_details_dummy")
         .num_columns(2)
         .show(ui, |ui| {
-            ui.label("Preview Bounding Box").on_hover_text("the bounding box to show in the editor");
-            ui.vertical_centered(|ui| {
-                if ui.add(egui::DragValue::new(&mut local.bb.top)).changed() {
+            ui.label("Preview Bounding Box").on_hover_text("the bounding box to show in the editor preview");
+            ui.horizontal(|ui| {
+                let mut top = -local.bb.top;
+                if ui.add(egui::DragValue::new(&mut top).prefix("top ")).changed() {
+                    *modified = true;
+                    local.bb.top = -top;
+                };
+                if ui.add(egui::DragValue::new(&mut local.bb.bottom).prefix("bottom ")).changed() {
                     *modified = true;
                 };
-                ui.horizontal(|ui| {
-                    if ui.add(egui::DragValue::new(&mut local.bb.left)).changed() {
-                        *modified = true;
-                    }
-                    if ui.add(egui::DragValue::new(&mut local.bb.right)).changed() {
-                        *modified = true;
-                    }
-                });
-                if ui.add(egui::DragValue::new(&mut local.bb.bottom)).changed() {
+                let mut left = -local.bb.left;
+                if ui.add(egui::DragValue::new(&mut left).prefix("left ")).changed() {
                     *modified = true;
-                };
+                    local.bb.left = -left;
+                }
+                if ui.add(egui::DragValue::new(&mut local.bb.right).prefix("right ")).changed() {
+                    *modified = true;
+                }
             });
             ui.end_row();
             ui.label("Preview Subchar Count").on_hover_text("the amount of sub-characters to use for this component when evaluating positions expressions in the editor");

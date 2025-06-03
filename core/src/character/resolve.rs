@@ -74,6 +74,7 @@ impl<'s> UnresolvedChar<'s> {
                          comp,
                          pos: _,
                          tag,
+                         bb_anchor: _,
                          dummy: _,
                      }| {
                         if let Some(sub_spec) = spec.content.get(tag) {

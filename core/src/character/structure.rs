@@ -139,7 +139,7 @@ impl CharVariant {
         for cond in &mut self.conditions {
             let _ = match cond {
                 CharCondition::Expression(expr) => expr.compile(),
-                _ => {Ok(())}
+                _ => Ok(()),
             };
         }
         for comp in &mut self.structure.components {

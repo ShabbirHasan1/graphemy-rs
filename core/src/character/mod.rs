@@ -74,10 +74,22 @@ impl<'s> Character<'s> {
                     }
                 }
                 CharComponent::Container(_layout) => {
+                    let offset = if let (Some(bb), Some(bba)) = (
+                        resolver.components.get(&comp.tag).map(|res| &res.1),
+                        &comp.bb_anchor,
+                    ) {
+                        bba.pos(&bb, Vec2::ZERO)
+                    } else {
+                        Vec2::ZERO
+                    };
                     if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {
                         chs.iter()
                             .map(|(ch, tf)| {
-                                let new_child = ch.draw(&(comp_tf * *tf), settings, fgcolor)?;
+                                let new_child = ch.draw(
+                                    &(comp_tf * Affine2::from_translation(-offset) * *tf),
+                                    settings,
+                                    fgcolor,
+                                )?;
                                 node.append(new_child);
                                 Ok(())
                             })

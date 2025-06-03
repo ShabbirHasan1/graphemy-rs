@@ -196,6 +196,8 @@ pub struct CharComponentSpec {
     pub pos: CharPosition,
     pub tag: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bb_anchor: Option<BoundingBoxAnchor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dummy: Option<DummyComponent>,
 }
 
@@ -206,6 +208,7 @@ impl CharComponentSpec {
             comp,
             pos: CharPosition::new(Vec2::ZERO),
             tag,
+            bb_anchor: None,
             dummy: None,
         }
     }
@@ -268,7 +271,7 @@ impl CharComponentSpec {
             self.pos
                 .resolve(&Affine2::IDENTITY, resolver_state, components, false)?;
         let self_tf = Affine2::from_translation(resolved_pos);
-        match &self.comp {
+        let bb = match &self.comp {
             CharComponent::Path {
                 segments,
                 fill: _,
@@ -280,28 +283,36 @@ impl CharComponentSpec {
                     resolver_state,
                     components,
                 )?;
-                Ok((self_tf, bb.tight_bounding_box()))
+                Result::<_, PosResolveError>::Ok(bb.tight_bounding_box())
             }
             CharComponent::Reference => match realization {
-                None | Some(SubCharacter::Empty) => Ok((self_tf, BoundingBox::default())),
-                Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb().clone())),
+                None | Some(SubCharacter::Empty) => Ok(BoundingBox::default()),
+                Some(SubCharacter::Single(ch)) => Ok(ch.get_bb().clone()),
                 Some(SubCharacter::Container(_)) => unreachable!(),
-                Some(SubCharacter::Dummy(dc)) => Ok((self_tf, dc.bb.clone())),
+                Some(SubCharacter::Dummy(dc)) => Ok(dc.bb.clone()),
             },
             CharComponent::Container(_) => match realization {
-                None | Some(SubCharacter::Empty) => Ok((self_tf, BoundingBox::default())),
-                Some(SubCharacter::Single(ch)) => Ok((self_tf, ch.get_bb().clone())),
+                None | Some(SubCharacter::Empty) => Ok(BoundingBox::default()),
+                Some(SubCharacter::Single(ch)) => Ok(ch.get_bb().clone()),
                 Some(SubCharacter::Container(chars)) => {
                     let bbs = chars
                         .iter()
                         .map(|(ch, tf)| Ok(ch.get_bb().transform(tf)))
                         .collect::<Result<Vec<_>, PosResolveError>>()?;
                     let bb = bbs.iter().fold(BoundingBox::default(), |a, b| a.max(b));
-                    Ok((self_tf, bb))
+                    Ok(bb)
                 }
-                Some(SubCharacter::Dummy(dc)) => Ok((self_tf, dc.bb.clone())),
+                Some(SubCharacter::Dummy(dc)) => Ok(dc.bb.clone()),
             },
-        }
+        }?;
+        let tf = if let Some(bb_anchor) = &self.bb_anchor {
+            let offset = bb_anchor.pos(&bb, Vec2::ZERO);
+            println!("bb anchor offset {offset:?}");
+            self_tf * Affine2::from_translation(-offset)
+        } else {
+            self_tf
+        };
+        Ok((tf, bb))
     }
 
     /// Compiles any position expressions in the component position and path segments if it is a path

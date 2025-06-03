@@ -45,6 +45,7 @@ impl FileSettings {
         }
     }
 
+    /// Constructs a vector of all the available stroke names
     pub fn strokes(&self) -> Vec<&String> {
         self.stroke_settings
             .keys()

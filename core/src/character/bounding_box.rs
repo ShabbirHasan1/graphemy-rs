@@ -140,3 +140,15 @@ impl BoundingBox {
         }
     }
 }
+
+impl std::ops::Add<Vec2> for BoundingBox {
+    type Output = BoundingBox;
+    fn add(self, rhs: Vec2) -> Self::Output {
+        Self {
+            top: self.top + rhs.y,
+            bottom: self.top + rhs.y,
+            left: self.left + rhs.x,
+            right: self.right + rhs.x,
+        }
+    }
+}

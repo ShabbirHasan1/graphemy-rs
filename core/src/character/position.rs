@@ -68,6 +68,11 @@ impl BoundingBoxAnchor {
             vertical: None,
         }
     }
+
+    /// Returns `true` if the anchor is an origin anchor
+    pub fn is_origin(&self) -> bool {
+        self.horizontal.is_none() && self.vertical.is_none()
+    }
 }
 
 /// Character positions may anchor to either the character origin, the character bounding box, or relative to another component in

@@ -80,9 +80,9 @@ impl PenStroke {
     /// Traces the pen polygon across the path and generates a closed path that can be filled.
     /// If `fill` is set, no inner loops are generated for closed paths. Filling is not supported
     /// on open paths with this algorithm.
-    /// 
+    ///
     /// The algorithm works as follows:
-    /// 
+    ///
     /// - Split the path into components
     /// - For each component:
     ///   - Append a reversed copy as a basis for the return part of the output path

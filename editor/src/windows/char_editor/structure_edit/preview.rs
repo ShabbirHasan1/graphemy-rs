@@ -317,13 +317,20 @@ impl<'a> ComponentPreview<'a> {
             None
         };
         let bb = comp.dummy.as_ref().map(|dummy| {
+            let offset = if let Some(bba) = &comp.bb_anchor {
+                bba.pos(&dummy.bb, Vec2::ZERO)
+            } else {
+                Vec2::ZERO
+            };
             let comp_pos = comp
                 .pos
                 .resolve(&Affine2::IDENTITY, resolver, sub_counts, false)
                 .unwrap_or_default();
-            dummy
-                .bb
-                .transform(&(*transform * Affine2::from_translation(comp_pos)))
+            dummy.bb.transform(
+                &(*transform
+                    * Affine2::from_translation(-offset)
+                    * Affine2::from_translation(comp_pos)),
+            )
         });
         match comp.comp {
             CharComponent::Reference => Self::Reference(
