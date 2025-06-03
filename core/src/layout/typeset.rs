@@ -21,24 +21,26 @@ pub fn typeset<'s>(
     typesetter.finalize(settings)
 }
 
+type Word<'s> = Vec<(Character<'s>, Affine2)>;
+
 /// The state of the typesetting algorithm
 struct Typesetter<'s> {
     /// The maximum dimension in the main writing direction for the linebreak algorithm
     line_size: f32,
 
     /// Stores the completed lines
-    lines: Vec<Vec<(Character<'s>, Affine2)>>,
+    lines: Vec<Vec<Word<'s>>>,
     /// The list of typesetting errors that ocurred
     errors: Vec<LayoutError>,
 
     /// The transform used for the next character in the line buffer
     line_tf: Affine2,
     /// The characters in the line currently being typeset
-    line_buf: Vec<(Character<'s>, Affine2)>,
+    line_buf: Vec<Word<'s>>,
     /// The transform used for the next character in the word buffer
     word_tf: Affine2,
     /// The characters in the word currently being typeset
-    word_buf: Vec<(ParsedCharacter, Character<'s>, Affine2)>,
+    word_buf: Word<'s>,
 }
 
 impl<'s> Typesetter<'s> {
@@ -63,10 +65,11 @@ impl<'s> Typesetter<'s> {
 
     /// Commits the current word to the line buffer, clearing the word buffer
     fn commit_word(&mut self) {
-        self.line_buf.extend(
+        self.line_buf.push(
             self.word_buf
                 .drain(0..)
-                .map(|(_, ch, tf)| (ch, tf * self.line_tf)),
+                .map(|(ch, tf)| (ch, tf * self.line_tf))
+                .collect(),
         );
         self.line_tf = self.word_tf * self.line_tf;
         self.word_tf = Affine2::IDENTITY;
@@ -89,7 +92,7 @@ impl<'s> Typesetter<'s> {
             match typeset_one(pch, library, context, settings) {
                 Ok((ch, next)) => {
                     self.word_tf *= Affine2::from_translation(next);
-                    self.word_buf.push((pch.clone(), ch, char_tf))
+                    self.word_buf.push((ch, char_tf))
                 }
                 Err(e) => self.errors.push(e),
             }
@@ -98,7 +101,7 @@ impl<'s> Typesetter<'s> {
             let word_bb = self
                 .word_buf
                 .iter_mut()
-                .map(|(_, ch, tf)| ch.get_bb().transform(tf))
+                .map(|(ch, tf)| ch.get_bb().transform(tf))
                 .reduce(|a, b| a.max(&b))
                 .unwrap_or_default()
                 .transform(&self.line_tf);
@@ -106,6 +109,7 @@ impl<'s> Typesetter<'s> {
                 // if the word is an entire line, commit it anyway
                 if context.line_pos() == 0 {
                     self.commit_word();
+                    start_word = true;
                 }
                 self.commit_line();
                 next_line = true;
@@ -156,7 +160,7 @@ impl<'s> Typesetter<'s> {
                     .flat_map(|line| {
                         let chars = line
                             .into_iter()
-                            .map(|(ch, tf)| (ch, main_tf * tf))
+                            .flat_map(|word| word.into_iter().map(|(ch, tf)| (ch, main_tf * tf)))
                             .collect::<Vec<_>>();
                         main_tf = Affine2::from_translation(*offset) * main_tf;
                         chars
@@ -173,7 +177,7 @@ impl<'s> Typesetter<'s> {
                     .flat_map(|mut line| {
                         let cur_line_bb = line
                             .iter_mut()
-                            .map(|(ch, tf)| ch.get_bb().transform(tf))
+                            .flat_map(|word| word.iter().map(|(ch, tf)| ch.get_bb().transform(tf)))
                             .reduce(|a, b| a.max(&b))
                             .unwrap_or_default();
                         let offset = match &prev_line_bb {
@@ -188,7 +192,7 @@ impl<'s> Typesetter<'s> {
                         prev_line_bb = Some(cur_line_bb);
                         main_tf = Affine2::from_translation(offset) * main_tf;
                         line.into_iter()
-                            .map(|(ch, tf)| (ch, main_tf * tf))
+                            .flat_map(|word| word.into_iter().map(|(ch, tf)| (ch, main_tf * tf)))
                             .collect::<Vec<_>>()
                     })
                     .collect();
