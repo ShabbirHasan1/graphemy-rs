@@ -307,7 +307,6 @@ impl CharComponentSpec {
         }?;
         let tf = if let Some(bb_anchor) = &self.bb_anchor {
             let offset = bb_anchor.pos(&bb, Vec2::ZERO);
-            println!("bb anchor offset {offset:?}");
             self_tf * Affine2::from_translation(-offset)
         } else {
             self_tf

@@ -238,8 +238,6 @@ impl PenStroke {
             final_path.close_path();
         }
 
-        println!("{final_path:?}");
-
         ResolvedPath::from(final_path)
     }
 }

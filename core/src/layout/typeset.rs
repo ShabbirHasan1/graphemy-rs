@@ -100,7 +100,7 @@ impl<'s> Typesetter<'s> {
         if settings.line_wrap.trigger.can_break(&pch.name) {
             let word_bb = self
                 .word_buf
-                .iter_mut()
+                .iter()
                 .map(|(ch, tf)| ch.get_bb().transform(tf))
                 .reduce(|a, b| a.max(&b))
                 .unwrap_or_default()
@@ -125,7 +125,6 @@ impl<'s> Typesetter<'s> {
             }
         }
         if pch.name == "__newline" && !next_line {
-            println!("committing at newline");
             self.commit_line();
             next_line = true;
             start_word = true;
