@@ -97,12 +97,12 @@ impl App for MainWindow {
 
             ctx.set_visuals(egui::Visuals {
                 window_shadow: egui::epaint::Shadow {
-                    offset: (8.0, 8.0).into(),
+                    offset: [8, 8],
                     color: egui::Color32::from_black_alpha(80),
                     ..Default::default()
                 },
-                window_rounding: egui::Rounding::same(2.0),
-                menu_rounding: egui::Rounding::ZERO,
+                window_corner_radius: egui::CornerRadius::same(2),
+                menu_corner_radius: egui::CornerRadius::ZERO,
                 popup_shadow: egui::epaint::Shadow::NONE,
                 collapsing_header_frame: true,
                 ..Default::default()

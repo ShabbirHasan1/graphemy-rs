@@ -8,17 +8,16 @@ edition = "2021"
 [dependencies]
 graphemy = { path = "../core", features = ["render"]}
 graphemy_syntax = { path = "../syntax" }
-egui = "0.30.0"
-eframe = "0.30.0"
-egui_file = "0.21.1"
-egui_extras = "0.30.0"
+egui = "0.31.1"
+eframe = "0.31.1"
+egui_file = "0.22.1"
+egui_extras = "0.31.1"
 glam = { version = "0.30.0", features = ["serde"] }
 thiserror = "2.0.11"
 clap = { version = "4.5.7", features = ["derive"] }
-egui_commonmark = { version = "0.19.0", features = ["macros"] }
+egui_commonmark = { version = "0.20.0", features = ["macros"] }
 svg = "0.18.0"
 resvg = "0.45.1"
-egui-modal = "0.6.0"
 png = "0.17.13"
 nom = "8.0.0"
 nom-unicode = "0.4.0"

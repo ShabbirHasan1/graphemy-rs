@@ -184,7 +184,7 @@ impl ChartEditor {
                                 }
                                 if let Some(svg) = &self.result_cache {
                                     if ui.button("export").clicked() {
-                                        self.exporter = Some(ExportModal::open(svg.clone(), ctx));
+                                        self.exporter = Some(ExportModal::open(svg.clone()));
                                     }
                                 }
                             }
@@ -257,9 +257,14 @@ impl ChartEditor {
                 }
             });
 
-        if let Some(e) = self.exporter.as_mut() {
-            e.show(ctx)
+        let close_exporter = if let Some(e) = self.exporter.as_mut() {
+            !e.show(ctx)
+        } else {
+            false
         };
+        if close_exporter {
+            self.exporter = None;
+        }
         self.open = open_window;
     }
 

@@ -78,7 +78,7 @@ impl StructureEditor {
         );
         painter.rect_filled(
             painter.clip_rect(),
-            egui::epaint::Rounding::ZERO,
+            egui::epaint::CornerRadius::ZERO,
             egui::Color32::BLACK,
         );
 
@@ -129,8 +129,9 @@ impl StructureEditor {
                 min: (bbox_min.x, bbox_min.y).into(),
                 max: (bbox_max.x, bbox_max.y).into(),
             },
-            egui::Rounding::ZERO,
+            egui::CornerRadius::ZERO,
             egui::Stroke::new(1.0, egui::Color32::GRAY),
+            egui::StrokeKind::Middle,
         );
 
         let snapped_hover_pos = response.hover_pos().map(|pos| {
@@ -272,8 +273,9 @@ impl StructureEditor {
                 let max = (startpos.x.max(endpos.x), startpos.y.max(endpos.y));
                 painter.rect_stroke(
                     egui::Rect::from_min_max((min.0, min.1).into(), (max.0, max.1).into()),
-                    egui::Rounding::ZERO,
+                    egui::CornerRadius::ZERO,
                     egui::Stroke::new(1.0, egui::Color32::GRAY),
+                    egui::StrokeKind::Middle,
                 );
                 if !response.is_pointer_button_down_on() {
                     selectable_positions.filter_within(min.0, min.1, max.0, max.1);

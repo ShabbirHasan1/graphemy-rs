@@ -2,7 +2,10 @@ use std::path::PathBuf;
 
 use graphemy::save::{LoadError, SaveFile};
 
-use crate::{session::SessionState, util};
+use crate::{
+    session::SessionState,
+    util::{self, modal_body, modal_buttons, GmyWidgets},
+};
 
 use super::{parser_editor, settings_window, typeset_editor};
 
@@ -67,16 +70,14 @@ impl SaveLoadState {
             }
             Self::SaveOnClose(next) => {
                 let next = next.clone(); // copy next action to get around borrow checker issues
-                let modal = egui_modal::Modal::new(ctx, "confirm_close");
-                modal.show(|ui| {
-                    modal.title(ui, "Confirm Close");
-                    modal.body_and_icon(
+                egui::Modal::new(egui::Id::new("confirm_close_modal")).show(ctx, |ui| {
+                    modal_body(
                         ui,
+                        Some(util::ModalIcon::Warn),
                         "There are unsaved changes in this project, save before closing?",
-                        egui_modal::Icon::Warning,
                     );
-                    modal.buttons(ui, |ui| {
-                        if modal.button(ui, "Save").clicked() {
+                    modal_buttons(ui, |ui| {
+                        if ui.button("Save").clicked() {
                             match (&cur_file, &cur_filename) {
                                 (Some(savefile), Some(filename)) => {
                                     let _ = savefile.save(filename);
@@ -104,10 +105,10 @@ impl SaveLoadState {
                                 }
                             }
                         }
-                        if modal.suggested_button(ui, "Cancel").clicked() {
+                        if ui.highlight_button("Cancel").clicked() {
                             *self = Self::Idle;
                         }
-                        if modal.caution_button(ui, "Discard").clicked() {
+                        if ui.alert_button("Discard").clicked() {
                             self.go_next(
                                 Some(next.clone()),
                                 ctx,
@@ -120,7 +121,6 @@ impl SaveLoadState {
                         }
                     });
                 });
-                modal.open();
             }
             Self::Save => {
                 if let Some(filename) = cur_filename {
@@ -203,20 +203,17 @@ impl SaveLoadState {
                 }
             }
             Self::LoadFailed(err) => {
-                let modal = egui_modal::Modal::new(ctx, "load_error");
                 let mut close = false;
-                modal.show(|ui| {
-                    modal.title(ui, "Load Error");
-                    modal.body_and_icon(
+                egui::Modal::new(egui::Id::new("load_error")).show(ctx, |ui| {
+                    modal_body(
                         ui,
+                        Some(util::ModalIcon::Error),
                         format!("File could not be opened:\n\n{err}"),
-                        egui_modal::Icon::Error,
                     );
-                    modal.buttons(ui, |ui| {
-                        close = modal.button(ui, "OK").clicked();
+                    modal_buttons(ui, |ui| {
+                        close = ui.button("OK").clicked();
                     });
                 });
-                modal.open();
                 if close {
                     *self = Self::Idle;
                 }

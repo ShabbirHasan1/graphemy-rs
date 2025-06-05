@@ -234,7 +234,6 @@ impl Typesetter {
                         {
                             self.exporter = Some(ExportModal::open(
                                 self.result_cache.as_ref().unwrap().clone(),
-                                ctx,
                             ));
                         }
                     });
@@ -287,9 +286,14 @@ impl Typesetter {
                     };
                 };
 
-                if let Some(e) = self.exporter.as_mut() {
-                    e.show(ctx)
+                let close_exporter = if let Some(e) = self.exporter.as_mut() {
+                    !e.show(ctx)
+                } else {
+                    false
                 };
+                if close_exporter {
+                    self.exporter = None;
+                }
 
                 if let Ok(svg) = self.svg_resp.try_recv() {
                     self.result_cache = Some(svg);

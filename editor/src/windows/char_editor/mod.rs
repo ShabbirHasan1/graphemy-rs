@@ -9,6 +9,8 @@ use structure_edit::StructureEditor;
 use graphemy::character::*;
 use graphemy::settings::FileSettings;
 
+use crate::util::{self, modal_body, modal_buttons, GmyWidgets};
+
 /// Representation of a component selection used by component panel and details panel
 #[derive(PartialEq)]
 enum SelComponent {
@@ -274,62 +276,62 @@ impl CharEditor {
             open = true;
         }
         if self.try_close {
-            let modal = egui_modal::Modal::new(ctx, format!("editor_confirm_close_{}", self.id));
-            modal.show(|ui| {
-                modal.title(ui, "Confirm Close");
-                ui.horizontal(|ui| {
-                    modal.icon(ui, egui_modal::Icon::Warning);
-                    modal.body(
-                        ui,
-                        "There are unsaved changes in this character, save before closing?",
-                    )
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    if modal.button(ui, "Save").clicked() {
-                        self.try_save = !self.save(library, false, project_modified);
-                        open = self.try_save;
-                    }
-                    if modal.suggested_button(ui, "Cancel").clicked() {
-                        self.try_close = false;
-                        self.try_save = false;
-                    }
-                    if modal.caution_button(ui, "Discard").clicked() {
-                        open = false;
-                    }
-                });
-            });
-            modal.open();
+            egui::Modal::new(egui::Id::new(format!("editor_confirm_close_{}", self.id))).show(
+                ctx,
+                |ui| {
+                    ui.vertical(|ui| {
+                        modal_body(
+                            ui,
+                            Some(util::ModalIcon::Warn),
+                            "There are unsaved changes in this character, save before closing?",
+                        );
+                        modal_buttons(ui, |ui| {
+                            if ui.button("Save").clicked() {
+                                self.try_save = !self.save(library, false, project_modified);
+                                open = self.try_save;
+                            }
+                            if ui.highlight_button("Cancel").clicked() {
+                                self.try_close = false;
+                                self.try_save = false;
+                            }
+                            if ui.alert_button("Discard").clicked() {
+                                open = false;
+                            }
+                        });
+                    });
+                },
+            );
         }
         if self.try_save {
-            let modal = egui_modal::Modal::new(ctx, format!("editor_confirm_save_{}", self.id));
-            modal.show(|ui| {
-                modal.title(ui, "Confirm Save");
-                ui.horizontal(|ui| {
-                    modal.icon(ui, egui_modal::Icon::Warning);
-                    modal.body(
-                        ui,
-                        format!(
-                            "A character definition with the name {} exists, overwrite?",
-                            self.char_name
-                        ),
-                    );
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    if modal.button(ui, "Save").clicked() {
-                        self.save(library, true, project_modified);
-                        self.try_save = false;
-                        open = !self.try_close;
-                    }
-                    if modal.suggested_button(ui, "Cancel").clicked() {
-                        self.try_close = false;
-                        self.try_save = false;
-                    }
-                    if self.try_close && modal.caution_button(ui, "Discard").clicked() {
-                        open = false;
-                    }
-                });
-            });
-            modal.open();
+            egui::Modal::new(egui::Id::new(format!("editor_confirm_save_{}", self.id))).show(
+                ctx,
+                |ui| {
+                    ui.vertical(|ui| {
+                        modal_body(
+                            ui,
+                            Some(util::ModalIcon::Warn),
+                            format!(
+                                "A character definition with the name {} exists, overwrite?",
+                                self.char_name
+                            ),
+                        );
+                        modal_buttons(ui, |ui| {
+                            if ui.button("Save").clicked() {
+                                self.save(library, true, project_modified);
+                                self.try_save = false;
+                                open = !self.try_close;
+                            }
+                            if ui.highlight_button("Cancel").clicked() {
+                                self.try_close = false;
+                                self.try_save = false;
+                            }
+                            if self.try_close && ui.alert_button("Discard").clicked() {
+                                open = false;
+                            }
+                        });
+                    });
+                },
+            );
         }
         open && !force_close
     }

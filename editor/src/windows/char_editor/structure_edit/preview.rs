@@ -394,8 +394,9 @@ impl<'a> ComponentPreview<'a> {
                             egui::Pos2::new(bb.left, bb.top),
                             egui::Pos2::new(bb.right, bb.bottom),
                         ),
-                        egui::Rounding::ZERO,
+                        egui::CornerRadius::ZERO,
                         egui::Stroke::new(1.0, egui::Color32::DARK_GREEN),
+                        egui::StrokeKind::Middle,
                     );
                     painter.text(
                         egui::Pos2::new(bb.left + 5.0, bb.bottom + 5.0),
@@ -414,8 +415,9 @@ impl<'a> ComponentPreview<'a> {
                             egui::Pos2::new(bb.left, bb.top),
                             egui::Pos2::new(bb.right, bb.bottom),
                         ),
-                        egui::Rounding::ZERO,
+                        egui::CornerRadius::ZERO,
                         egui::Stroke::new(1.0, egui::Color32::DARK_RED),
+                        egui::StrokeKind::Middle,
                     );
                     painter.text(
                         egui::Pos2::new(bb.left + 5.0, bb.bottom + 5.0),

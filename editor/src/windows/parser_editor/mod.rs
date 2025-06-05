@@ -3,7 +3,10 @@ use std::cmp::Ordering;
 use char_visualization::Visualize;
 use graphemy::parsing::{self, ParseRuleType, ParsedCharacter};
 
-use crate::syntax;
+use crate::{
+    syntax,
+    util::{self, modal_body, modal_buttons, GmyWidgets},
+};
 mod char_visualization;
 
 /// The parser editor window state
@@ -364,30 +367,27 @@ impl ParserEditor {
             self.save(parser, project_modified);
         }
 
-        let modal = egui_modal::Modal::new(ctx, "parser_edit_confirm");
         if let Some(action) = self.action.clone() {
             let mut confirm = None;
-            modal.show(|ui| {
-                modal.title(ui, "Unsaved Changes");
-                modal.body_and_icon(
+            egui::Modal::new(egui::Id::new("parser_edit_confirm_modal")).show(ctx, |ui| {
+                modal_body(
                     ui,
+                    Some(util::ModalIcon::Warn),
                     "There are unsaved changes in the selected rule, save before continuing?",
-                    egui_modal::Icon::Warning,
                 );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    if modal.button(ui, "Save").clicked() {
+                modal_buttons(ui, |ui| {
+                    if ui.button("Save").clicked() {
                         self.save(parser, project_modified);
                         confirm = Some(true);
                     }
-                    if modal.suggested_button(ui, "Cancel").clicked() {
+                    if ui.highlight_button("Cancel").clicked() {
                         confirm = Some(false);
                     }
-                    if modal.caution_button(ui, "Discard").clicked() {
+                    if ui.alert_button("Discard").clicked() {
                         confirm = Some(true);
                     }
                 });
             });
-            modal.open();
             match confirm {
                 Some(true) => {
                     match action {
