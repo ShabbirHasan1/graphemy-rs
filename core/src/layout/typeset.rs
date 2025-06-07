@@ -1,4 +1,5 @@
 use crate::character::{BoundingBox, CharContext, CharLibrary, Character, UnresolvedChar};
+use crate::layout::{TypesetAlignment, TypesetSettings};
 use crate::parsing::ParsedCharacter;
 use crate::settings::FileSettings;
 
@@ -11,9 +12,9 @@ pub fn typeset<'s>(
     library: &'s CharLibrary,
     context: &mut CharContext,
     settings: &'s FileSettings,
-    line_size: f32,
+    typeset_settings: TypesetSettings,
 ) -> (Vec<(Character<'s>, Affine2)>, Vec<LayoutError>) {
-    let mut typesetter = Typesetter::new(settings, line_size);
+    let mut typesetter = Typesetter::new(settings, typeset_settings);
 
     while !context.end() {
         typesetter.advance(library, context);
@@ -34,7 +35,7 @@ impl<'s> std::ops::Mul<Affine2> for Word<'s> {
 struct Typesetter<'s> {
     settings: &'s FileSettings,
     /// The maximum dimension in the main writing direction for the linebreak algorithm
-    line_size: f32,
+    typeset_settings: TypesetSettings,
 
     /// Stores the completed lines
     lines: Vec<Vec<Word<'s>>>,
@@ -51,22 +52,22 @@ struct Typesetter<'s> {
     word_buf: Word<'s>,
 
     /// The distance from the edge of the previous character's bounding box to the end of the line
-    prev_overrun: f32
+    prev_overrun: f32,
 }
 
 impl<'s> Typesetter<'s> {
     /// Initializes the typesetter state
-    fn new(settings: &'s FileSettings, line_size: f32) -> Self {
+    fn new(settings: &'s FileSettings, typeset_settings: TypesetSettings) -> Self {
         Self {
             settings,
-            line_size,
+            typeset_settings,
             lines: Vec::new(),
             errors: Vec::new(),
             line_tf: Affine2::IDENTITY,
             line_buf: Vec::new(),
             word_tf: Affine2::IDENTITY,
             word_buf: Word(Vec::new()),
-            prev_overrun: -line_size
+            prev_overrun: 0.0,
         }
     }
 
@@ -75,22 +76,39 @@ impl<'s> Typesetter<'s> {
         if self.line_buf.len() == 0 {
             return;
         }
-        let space_adjust = if let Some(overrun) = overrun {
-            let space_adjust_perfect = -overrun / (self.line_buf.len() - 1) as f32;
-            space_adjust_perfect.clamp(
-                self.settings.justify.max_squeeze(),
-                self.settings.justify.max_stretch(),
-            )
-        } else {
-            0.0
+        let adjust_fn: Box<dyn Fn(usize) -> Affine2> = match self.typeset_settings.align {
+            TypesetAlignment::Min => Box::new(|_| Affine2::IDENTITY),
+            TypesetAlignment::Max => {
+                let tf = Affine2::from_translation(
+                    self.settings.main_direction.to_vec() * -overrun.unwrap_or(0.0),
+                );
+                Box::new(move |_| tf)
+            }
+            TypesetAlignment::Center => {
+                let tf = Affine2::from_translation(
+                    self.settings.main_direction.to_vec() * -overrun.unwrap_or(0.0) * 0.5,
+                );
+                Box::new(move |_| tf)
+            }
+            TypesetAlignment::Justify => {
+                let space_adjust = if let Some(overrun) = overrun {
+                    let space_adjust_perfect = -overrun / (self.line_buf.len() - 1) as f32;
+                    space_adjust_perfect.clamp(
+                        self.settings.justify.max_squeeze(),
+                        self.settings.justify.max_stretch(),
+                    )
+                } else {
+                    0.0
+                };
+                let adjust_vec = self.settings.main_direction.to_vec() * space_adjust;
+                Box::new(move |idx| Affine2::from_translation(idx as f32 * adjust_vec))
+            }
         };
-        let adjust_vec = self.settings.main_direction.to_vec() * space_adjust;
-        println!("committing line with adjust {space_adjust}");
         self.lines.push(
             self.line_buf
                 .drain(0..)
                 .enumerate()
-                .map(|(idx, word)| word * Affine2::from_translation(idx as f32 * adjust_vec))
+                .map(|(idx, word)| word * adjust_fn(idx))
                 .collect(),
         );
         self.line_tf = Affine2::IDENTITY;
@@ -141,15 +159,23 @@ impl<'s> Typesetter<'s> {
                 .reduce(|a, b| a.max(&b))
                 .unwrap_or_default()
                 .transform(&self.line_tf);
-            let overrun =
-                word_bb.in_direction(&self.settings.main_direction).abs() - self.line_size;
+            let overrun = self
+                .typeset_settings
+                .area
+                .word_overrun(&word_bb, &self.settings.main_direction);
             if overrun > 0.0 {
                 // if the word is an entire line or can be squeezed in, commit it anyway
-                let can_squeeze = overrun < (self.line_buf.len() as f32 * self.settings.justify.max_squeeze().abs());
+                let can_squeeze = matches!(self.typeset_settings.align, TypesetAlignment::Justify)
+                    && overrun
+                        < (self.line_buf.len() as f32 * self.settings.justify.max_squeeze().abs());
                 if context.line_pos() == 0 || can_squeeze {
                     self.commit_word();
                     start_word = true;
-                    self.commit_line(if can_squeeze {Some(overrun)} else {None});
+                    if matches!(self.typeset_settings.align, TypesetAlignment::Justify) {
+                        self.commit_line(if can_squeeze { Some(overrun) } else { None });
+                    } else {
+                        self.commit_line(Some(overrun));
+                    }
                 } else {
                     self.commit_line(Some(self.prev_overrun));
                 }
@@ -167,7 +193,11 @@ impl<'s> Typesetter<'s> {
             self.prev_overrun = overrun;
         }
         if pch.name == "__newline" && !next_line {
-            self.commit_line(None);
+            if matches!(self.typeset_settings.align, TypesetAlignment::Justify) {
+                self.commit_line(None);
+            } else {
+                self.commit_line(Some(self.prev_overrun));
+            }
             next_line = true;
             start_word = true;
         }
@@ -191,7 +221,11 @@ impl<'s> Typesetter<'s> {
         settings: &FileSettings,
     ) -> (Vec<(Character<'s>, Affine2)>, Vec<LayoutError>) {
         self.commit_word();
-        self.commit_line(None);
+        if matches!(self.typeset_settings.align, TypesetAlignment::Justify) {
+            self.commit_line(None);
+        } else {
+            self.commit_line(Some(self.prev_overrun));
+        }
         match &settings.line_wrap.skip {
             LineSkip::Static(offset) => {
                 let mut main_tf = Affine2::IDENTITY;

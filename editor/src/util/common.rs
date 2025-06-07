@@ -1,5 +1,8 @@
 use egui::WidgetText;
-use graphemy::{layout::render::RenderColor, RenderSettings};
+use graphemy::{
+    layout::{render::RenderColor, TypesetAlignment, TypesetArea, TypesetSettings},
+    RenderSettings,
+};
 
 pub fn show_render_settings(
     settings: &mut RenderSettings,
@@ -8,63 +11,103 @@ pub fn show_render_settings(
     ui: &mut egui::Ui,
 ) -> bool {
     let mut ret = false;
-    egui::Grid::new(name).num_columns(2).show(ui, |ui| {
-        ui.label("margin");
-        ui.add(egui::DragValue::new(&mut settings.margin));
-        ui.end_row();
-        ui.horizontal(|ui| {
-            ui.label("SVG Comment");
-            if let Some(cmnt) = comment {
-                if ui
-                    .small_button(">")
-                    .on_hover_text("insert input text")
-                    .clicked()
-                {
-                    settings.comment = Some(cmnt.to_string());
-                    ret = true;
-                };
+    egui::Grid::new(name)
+        .num_columns(2)
+        .min_col_width(150.0)
+        .show(ui, |ui| {
+            ui.label("margin");
+            ui.add(egui::DragValue::new(&mut settings.margin));
+            ui.end_row();
+            ui.horizontal(|ui| {
+                ui.label("SVG Comment");
+                if let Some(cmnt) = comment {
+                    if ui
+                        .small_button(">")
+                        .on_hover_text("insert input text")
+                        .clicked()
+                    {
+                        settings.comment = Some(cmnt.to_string());
+                        ret = true;
+                    };
+                }
+            });
+            let mut tempstr = String::new();
+            let was_empty = settings.comment.is_none();
+            let comment = if let Some(svg_comment) = &mut settings.comment {
+                svg_comment
+            } else {
+                &mut tempstr
+            };
+            if ui
+                .add_sized(
+                    (ui.available_width(), 60.0),
+                    egui::TextEdit::multiline(comment).code_editor(),
+                )
+                .changed()
+            {
+                if comment.is_empty() {
+                    settings.comment = None;
+                } else if was_empty {
+                    settings.comment = Some(tempstr);
+                }
+                ret = true;
+            }
+            ui.end_row();
+            if let RenderColor::Static { fg, bg: _ } = &mut settings.color_mode {
+                ui.label("color");
+                let mut rgb = [
+                    fg.0 as f32 / 255.0,
+                    fg.1 as f32 / 255.0,
+                    fg.2 as f32 / 255.0,
+                ];
+                ui.color_edit_button_rgb(&mut rgb);
+                *fg = (
+                    (rgb[0] * 255.0) as u8,
+                    (rgb[1] * 255.0) as u8,
+                    (rgb[2] * 255.0) as u8,
+                    255,
+                );
+                ui.end_row();
             }
         });
-        let mut tempstr = String::new();
-        let was_empty = settings.comment.is_none();
-        let comment = if let Some(svg_comment) = &mut settings.comment {
-            svg_comment
-        } else {
-            &mut tempstr
-        };
-        if ui
-            .add_sized(
-                (ui.available_width(), 60.0),
-                egui::TextEdit::multiline(comment).code_editor(),
-            )
-            .changed()
-        {
-            if comment.is_empty() {
-                settings.comment = None;
-            } else if was_empty {
-                settings.comment = Some(tempstr);
-            }
-            ret = true;
-        }
-        ui.end_row();
-        if let RenderColor::Static { fg, bg: _ } = &mut settings.color_mode {
-            ui.label("color");
-            let mut rgb = [
-                fg.0 as f32 / 255.0,
-                fg.1 as f32 / 255.0,
-                fg.2 as f32 / 255.0,
-            ];
-            ui.color_edit_button_rgb(&mut rgb);
-            *fg = (
-                (rgb[0] * 255.0) as u8,
-                (rgb[1] * 255.0) as u8,
-                (rgb[2] * 255.0) as u8,
-                255,
-            );
-            ui.end_row();
-        }
-    });
     ret
+}
+
+pub fn show_typeset_settings(
+    name: &str,
+    settings: &mut TypesetSettings,
+    ui: &mut egui::Ui,
+) -> bool {
+    let mut modified = false;
+    egui::Grid::new(name)
+        .num_columns(2)
+        .min_col_width(150.0)
+        .show(ui, |ui| {
+            ui.label("Line Length");
+            let mut line_len = if let TypesetArea::LineSize(len) = settings.area {
+                len
+            } else {
+                100.0
+            };
+            if ui.add(egui::DragValue::new(&mut line_len)).changed() {
+                modified = true
+            }
+            settings.area = TypesetArea::LineSize(line_len);
+            ui.end_row();
+            ui.label("Alignment");
+            let mut selected = settings.align.to_idx();
+            if egui::ComboBox::from_id_salt(format!("{name}_align"))
+                .selected_text(settings.align.to_string())
+                .show_index(ui, &mut selected, 4, |idx| {
+                    TypesetAlignment::from_idx(idx).to_string()
+                })
+                .changed()
+            {
+                modified = true;
+                settings.align = TypesetAlignment::from_idx(selected);
+            };
+        });
+    modified
 }
 
 pub enum ModalIcon {

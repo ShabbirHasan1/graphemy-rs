@@ -5,6 +5,8 @@ use graphemy::{
     settings::{FileSettings, WritingDirection},
 };
 
+use crate::util;
+
 /// The settings window state
 pub struct SettingsWindow {
     /// Whether the window is open
@@ -451,30 +453,33 @@ impl SettingsWindow {
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Default Line Size");
-            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            ui.add(egui::DragValue::new(
-                &mut local_state_int.line_wrap.default_size,
-            ));
-        });
-        ui.horizontal(|ui| {
             ui.label("Space Width");
             ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
             ui.add(
                 egui::DragValue::new(&mut local_state_int.justify.min_space)
                     .speed(0.1)
-                    .prefix("min "),
+                    .prefix("min ")
+                    .range(0.0..=local_state_int.justify.default_space),
             );
             ui.add(
                 egui::DragValue::new(&mut local_state_int.justify.default_space)
                     .speed(0.1)
-                    .prefix("default "),
+                    .prefix("default ")
+                    .range(local_state_int.justify.min_space..=f32::INFINITY),
             );
             ui.add(
                 egui::DragValue::new(&mut local_state_int.justify.max_space)
                     .speed(0.1)
-                    .prefix("max "),
+                    .prefix("max ")
+                    .range(local_state_int.justify.default_space..=f32::INFINITY),
             );
         });
+        ui.separator();
+        ui.heading("Default Typeset Settings");
+        util::show_typeset_settings(
+            "settings_typeset_settings",
+            &mut local_state_int.typeset,
+            ui,
+        );
     }
 }

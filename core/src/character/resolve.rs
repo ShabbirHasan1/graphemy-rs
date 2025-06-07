@@ -4,7 +4,7 @@ use glam::Affine2;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    layout::{typeset::typeset, LayoutError},
+    layout::{typeset::typeset, LayoutError, TypesetSettings},
     parsing::{ParsedCharacter, ParsedCharacterSlot},
     settings::FileSettings,
 };
@@ -250,8 +250,12 @@ impl<'s> SubCharacter<'s> {
                 }
             }
             ParsedCharacterSlot::Container { contents: _ } => {
-                let (chars, _) =
-                    typeset(char_lib, &mut context.descend(tag).unwrap(), settings, 0.0);
+                let (chars, _) = typeset(
+                    char_lib,
+                    &mut context.descend(tag).unwrap(),
+                    settings,
+                    TypesetSettings::CONTAINER,
+                );
                 Ok(Self::Container(chars))
             }
             ParsedCharacterSlot::Empty => Ok(Self::Empty),

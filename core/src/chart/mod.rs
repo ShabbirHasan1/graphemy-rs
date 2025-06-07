@@ -4,7 +4,7 @@ use svg::{node::element::SVG, Node};
 
 use crate::{
     character::{BoundingBox, BoundingBoxResolveError},
-    layout::render,
+    layout::{render, TypesetSettings},
     settings::WritingDirection,
     Engine, EngineError,
 };
@@ -69,7 +69,7 @@ impl CharacterChart {
             .iter()
             .map(|row| {
                 row.iter()
-                    .map(|cell| engine.typeset(&cell.to_parse, std::f32::INFINITY))
+                    .map(|cell| engine.typeset(&cell.to_parse, TypesetSettings::CONTAINER))
                     .collect::<Result<Vec<_>, _>>()
             })
             .collect::<Result<Vec<_>, _>>()?;

@@ -6,7 +6,7 @@ use crate::{
     layout::{
         render::{self, RenderSettings},
         typeset::typeset,
-        LayoutError,
+        LayoutError, TypesetSettings,
     },
     parsing::{CharParser, ParseError, ParserInst},
     save::LoadError,
@@ -92,14 +92,14 @@ impl<'a> Engine<'a> {
     pub fn typeset(
         &self,
         input: &str,
-        line_size: f32,
+        typeset_settings: TypesetSettings,
     ) -> Result<Vec<(Character, Affine2)>, EngineError> {
         let parsed = self.parser.parse(input, "")?;
         let (typeset, typeset_err) = typeset(
             &self.library,
             &mut CharContext::new(&parsed),
             &self.settings,
-            line_size,
+            typeset_settings,
         );
         if let Some(e) = typeset_err.into_iter().next() {
             Err(e)?;
@@ -111,10 +111,10 @@ impl<'a> Engine<'a> {
     pub fn render(
         &self,
         input: &str,
-        line_size: f32,
+        typeset_settings: TypesetSettings,
         settings: RenderSettings,
     ) -> Result<svg::Document, EngineError> {
-        let typeset = self.typeset(input, line_size)?;
+        let typeset = self.typeset(input, typeset_settings)?;
         Ok(render::svg(
             typeset,
             settings.fallback_comment(input.to_string()),
@@ -128,10 +128,10 @@ impl<'a> Engine<'a> {
     pub fn render_pixels(
         &self,
         input: &str,
-        line_size: f32,
+        typeset_settings: TypesetSettings,
         settings: RenderSettings,
     ) -> Result<Pixmap, EngineError> {
-        let render_svg = self.render(input, line_size, settings)?;
+        let render_svg = self.render(input, typeset_settings, settings)?;
         Ok(render::pixels(&render_svg, &self.resvg_options))
     }
 }

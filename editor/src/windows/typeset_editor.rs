@@ -2,7 +2,7 @@ use std::sync::mpsc;
 
 use graphemy::{
     character::{self, CharContext, CharLibrary},
-    layout::{self, render::RenderSettings},
+    layout::{self, render::RenderSettings, TypesetSettings},
     parsing::{self, ParsedCharacter},
     settings::{self, FileSettings},
 };
@@ -19,7 +19,7 @@ struct RenderTask {
     library: CharLibrary,
     settings: FileSettings,
     render_settings: RenderSettings,
-    line_size: f32,
+    typeset_settings: TypesetSettings,
 }
 
 /// The typesetter window state
@@ -49,7 +49,7 @@ pub struct Typesetter {
     /// String to display if parsing or rendering failed
     err_str: Option<String>,
     /// The size used for automatic linebreaks
-    line_size: f32,
+    typeset_settings: TypesetSettings,
     settings_open: bool,
     render_settings: Option<RenderSettings>,
 }
@@ -70,7 +70,7 @@ impl Typesetter {
                     &task.library,
                     &mut context,
                     &task.settings,
-                    task.line_size,
+                    task.typeset_settings,
                 );
                 if !errs.is_empty() {
                     let err_strs = errs.iter().map(|e| format!("{e}")).collect::<Vec<_>>();
@@ -113,7 +113,7 @@ impl Typesetter {
             needs_redraw: false,
             redrawing: false,
             err_str: None,
-            line_size: 100.0,
+            typeset_settings: TypesetSettings::default(),
             settings_open: false,
             render_settings: None,
         }
@@ -132,7 +132,7 @@ impl Typesetter {
     /// Opens the typeset editor
     pub fn open(&mut self, settings: &FileSettings, ctx: &egui::Context) {
         self.open = true;
-        self.line_size = settings.line_wrap.default_size;
+        self.typeset_settings = settings.typeset.clone();
         let gui_id = egui::Id::new("typeset_editor_window");
         ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, gui_id));
     }
@@ -181,29 +181,11 @@ impl Typesetter {
                                     &settings_button,
                                     ui,
                                     |ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.label("Line Size");
-                                            ui.allocate_space(
-                                                (ui.available_width() - 200.0, 0.0).into(),
-                                            );
-                                            if ui
-                                                .add_sized(
-                                                    (50.0, 18.0),
-                                                    egui::DragValue::new(&mut self.line_size),
-                                                )
-                                                .changed()
-                                            {
-                                                self.needs_redraw = true;
-                                            }
-                                            if ui
-                                                .button("↻")
-                                                .on_hover_text("Reset to Default")
-                                                .clicked()
-                                            {
-                                                self.line_size = settings.line_wrap.default_size;
-                                                self.needs_redraw = true;
-                                            }
-                                        });
+                                        self.needs_redraw |= util::show_typeset_settings(
+                                            "typeset_typeset_settings",
+                                            &mut self.typeset_settings,
+                                            ui,
+                                        );
                                         ui.separator();
                                         self.needs_redraw |= util::show_render_settings(
                                             self.render_settings.as_mut().unwrap(),
@@ -273,7 +255,7 @@ impl Typesetter {
                                 library: library.clone(),
                                 settings: settings.clone(),
                                 render_settings: rs.clone(),
-                                line_size: self.line_size,
+                                typeset_settings: self.typeset_settings.clone(),
                             }) {
                                 self.redrawing = true;
                                 self.needs_redraw = false;

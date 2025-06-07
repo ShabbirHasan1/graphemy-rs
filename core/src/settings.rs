@@ -5,7 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     character::{self, BoundingBoxAnchor, PenStroke, StrokeWrap},
-    layout::linebreak::{JustifySettings, LineWrapSettings},
+    layout::{
+        linebreak::{JustifySettings, LineWrapSettings},
+        TypesetSettings,
+    },
 };
 
 /// General file settings not contained in the character library or parser.
@@ -33,6 +36,8 @@ pub struct FileSettings {
     pub line_wrap: LineWrapSettings,
     #[serde(default)]
     pub justify: JustifySettings,
+    #[serde(default)]
+    pub typeset: TypesetSettings,
 }
 
 impl FileSettings {
@@ -70,6 +75,7 @@ impl Default for FileSettings {
             main_direction: WritingDirection::LeftRight,
             line_wrap: LineWrapSettings::default(),
             justify: JustifySettings::default(),
+            typeset: TypesetSettings::default(),
         }
     }
 }
