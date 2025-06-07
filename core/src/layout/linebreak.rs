@@ -108,3 +108,20 @@ impl LineSkip {
         }
     }
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct JustifySettings {
+    pub default_space: f32,
+    pub min_space: f32,
+    pub max_space: f32,
+}
+
+impl JustifySettings {
+    pub fn max_squeeze(&self) -> f32 {
+        self.min_space - self.default_space
+    }
+
+    pub fn max_stretch(&self) -> f32 {
+        self.max_space - self.default_space
+    }
+}

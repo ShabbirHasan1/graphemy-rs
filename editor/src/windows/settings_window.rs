@@ -457,5 +457,24 @@ impl SettingsWindow {
                 &mut local_state_int.line_wrap.default_size,
             ));
         });
+        ui.horizontal(|ui| {
+            ui.label("Space Width");
+            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
+            ui.add(
+                egui::DragValue::new(&mut local_state_int.justify.min_space)
+                    .speed(0.1)
+                    .prefix("min "),
+            );
+            ui.add(
+                egui::DragValue::new(&mut local_state_int.justify.default_space)
+                    .speed(0.1)
+                    .prefix("default "),
+            );
+            ui.add(
+                egui::DragValue::new(&mut local_state_int.justify.max_space)
+                    .speed(0.1)
+                    .prefix("max "),
+            );
+        });
     }
 }

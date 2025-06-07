@@ -58,7 +58,7 @@ impl<'s> UnresolvedChar<'s> {
         spec: &ParsedCharacter,
         char_lib: &'s CharLibrary,
         context: &CharContext,
-        settings: &FileSettings,
+        settings: &'s FileSettings,
     ) -> Result<Option<UnresolvedChar<'s>>, LayoutError> {
         let mut subchars: HashMap<String, SubCharacter> = HashMap::new();
         if let Some(structure) = char_lib
@@ -231,7 +231,7 @@ impl<'s> SubCharacter<'s> {
         spec: &ParsedCharacterSlot,
         char_lib: &'s CharLibrary,
         context: &CharContext,
-        settings: &FileSettings,
+        settings: &'s FileSettings,
         tag: &String,
     ) -> Result<Self, LayoutError> {
         match spec {
