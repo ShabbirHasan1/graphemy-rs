@@ -7,13 +7,17 @@
 //! # use graphemy::*;
 //! # use std::path::PathBuf;
 //! let engine = Engine::try_from(&PathBuf::from("../examples/yyrhxen.gmy")).unwrap();
-//! let settings = RenderSettings {
+//! let render_settings = RenderSettings {
 //!     size: OutputSize::MaxRect(100.0, 100.0),
 //!     margin: 5.0,
 //!     comment: None,
-//!     css_mode: false,
+//!     color_mode: RenderColor::Css,
 //! };
-//! let svg = engine.render("yyrhxen", 100.0, settings).unwrap();
+//! let typeset_settings = TypesetSettings {
+//!     area: TypesetArea::LineSize(100.0),
+//!     align: TypesetAlignment::Justify,
+//! };
+//! let svg = engine.render("yyrhxen", typeset_settings, render_settings).unwrap();
 //! ```
 
 pub mod character;
@@ -26,5 +30,8 @@ pub mod save;
 pub mod settings;
 
 pub use engine::{Engine, EngineError};
-pub use layout::render::{OutputSize, RenderSettings};
+pub use layout::{
+    render::{OutputSize, RenderColor, RenderSettings},
+    TypesetAlignment, TypesetArea, TypesetSettings,
+};
 pub use save::SaveFile;
