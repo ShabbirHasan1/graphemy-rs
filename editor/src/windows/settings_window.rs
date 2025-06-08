@@ -1,7 +1,7 @@
 use graphemy::{
     character::{LineCap, LineJoin, PenStroke, RectanglePen, StrokeSettings},
     layout::linebreak::{LineSkip, LineWrapTrigger},
-    save::metadata::SaveMetadata,
+    save::{gui::EditorGuide, metadata::SaveMetadata},
     settings::{FileSettings, WritingDirection},
 };
 
@@ -31,7 +31,8 @@ enum SettingsTab {
     Metadata,
     General,
     Stroke,
-    LineBreak,
+    Typeset,
+    Editor,
 }
 
 impl SettingsWindow {
@@ -115,12 +116,18 @@ impl SettingsWindow {
                         }
                         if ui
                             .selectable_label(
-                                self.active_tab == SettingsTab::LineBreak,
-                                "Line Break",
+                                self.active_tab == SettingsTab::Typeset,
+                                "Typesetting",
                             )
                             .clicked()
                         {
-                            self.active_tab = SettingsTab::LineBreak;
+                            self.active_tab = SettingsTab::Typeset;
+                        }
+                        if ui
+                            .selectable_label(self.active_tab == SettingsTab::Editor, "Editor")
+                            .clicked()
+                        {
+                            self.active_tab = SettingsTab::Editor;
                         }
                     })
                 });
@@ -144,7 +151,8 @@ impl SettingsWindow {
                     SettingsTab::Metadata => self.show_metadata(ui),
                     SettingsTab::General => self.show_general(ui),
                     SettingsTab::Stroke => self.show_stroke(ui),
-                    SettingsTab::LineBreak => self.show_linebreak(ui),
+                    SettingsTab::Typeset => self.show_typeset(ui),
+                    SettingsTab::Editor => self.show_editor(ui),
                 }
             });
         self.open = open & open_window;
@@ -209,12 +217,6 @@ impl SettingsWindow {
                 ui.add_sized(
                     (40.0, 18.0),
                     egui::DragValue::new(&mut local_state_int.char_size),
-                );
-                ui.end_row();
-                ui.label("Grid Size");
-                ui.add_sized(
-                    (40.0, 18.0),
-                    egui::DragValue::new(&mut local_state_int.grid_size),
                 );
                 ui.end_row();
                 ui.label("Writing Direction");
@@ -370,7 +372,7 @@ impl SettingsWindow {
     }
 
     /// Shows the line break settings tab
-    fn show_linebreak(&mut self, ui: &mut egui::Ui) {
+    fn show_typeset(&mut self, ui: &mut egui::Ui) {
         let local_state_int = self.local_state.as_mut().unwrap();
         let halfwidth = ui.available_width() / 2.0;
         ui.horizontal(|ui| {
@@ -481,5 +483,56 @@ impl SettingsWindow {
             &mut local_state_int.typeset,
             ui,
         );
+    }
+
+    fn show_editor(&mut self, ui: &mut egui::Ui) {
+        let local_state_int = self.local_state.as_mut().unwrap();
+        egui::Grid::new("editor_settings")
+            .num_columns(2)
+            .show(ui, |ui| {
+                ui.label("Grid Size");
+                ui.add_sized(
+                    (40.0, 18.0),
+                    egui::DragValue::new(&mut local_state_int.grid_size),
+                );
+                ui.end_row();
+                ui.label("Show Default Grid");
+                ui.checkbox(&mut local_state_int.editor.default_grid, "");
+                ui.end_row();
+            });
+        ui.separator();
+        ui.label("Editor Guides");
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            egui::Grid::new("settings_stroke_list")
+                .num_columns(4)
+                .show(ui, |ui| {
+                    let mut queue_delete = None;
+
+                    for (idx, guide) in local_state_int.editor.guides.iter_mut().enumerate() {
+                        if ui.button("-").clicked() {
+                            queue_delete = Some(idx);
+                        };
+                        ui.add(
+                            egui::DragValue::new(&mut guide.origin.x)
+                                .speed(0.1)
+                                .prefix("x "),
+                        );
+                        ui.add(
+                            egui::DragValue::new(&mut guide.origin.y)
+                                .speed(0.1)
+                                .prefix("y "),
+                        );
+                        ui.drag_angle(&mut guide.angle);
+                        ui.end_row();
+                    }
+
+                    if let Some(idx) = queue_delete {
+                        local_state_int.editor.guides.remove(idx);
+                    }
+                    if ui.button("+").clicked() {
+                        local_state_int.editor.guides.push(EditorGuide::default());
+                    };
+                });
+        });
     }
 }

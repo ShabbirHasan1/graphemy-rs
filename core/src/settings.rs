@@ -9,6 +9,7 @@ use crate::{
         linebreak::{JustifySettings, LineWrapSettings},
         TypesetSettings,
     },
+    save::gui::EditorSettings,
 };
 
 /// General file settings not contained in the character library or parser.
@@ -38,6 +39,8 @@ pub struct FileSettings {
     pub justify: JustifySettings,
     #[serde(default)]
     pub typeset: TypesetSettings,
+    #[serde(default)]
+    pub editor: EditorSettings,
 }
 
 impl FileSettings {
@@ -76,6 +79,7 @@ impl Default for FileSettings {
             line_wrap: LineWrapSettings::default(),
             justify: JustifySettings::default(),
             typeset: TypesetSettings::default(),
+            editor: EditorSettings::default(),
         }
     }
 }

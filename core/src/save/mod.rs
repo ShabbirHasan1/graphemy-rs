@@ -12,6 +12,7 @@ use crate::parsing;
 use crate::settings;
 
 mod compat;
+pub mod gui;
 pub mod metadata;
 
 /// The data contained in a graphemy writing system file.

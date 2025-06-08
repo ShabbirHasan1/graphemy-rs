@@ -2,6 +2,8 @@ use glam::f32::{Affine2, Vec2};
 
 use graphemy::settings::FileSettings;
 
+use crate::windows::char_editor::structure_edit::GlamToEgui;
+
 /// Draws a grid in `painter` using the given `settings`
 pub(super) fn draw_grid(painter: &egui::Painter, transform: &Affine2, settings: &FileSettings) {
     let clip_rect = painter.clip_rect();
@@ -44,33 +46,60 @@ pub(super) fn draw_grid(painter: &egui::Painter, transform: &Affine2, settings: 
         ],
         charbox_stroke,
     );
-    let clip_rect = painter.clip_rect();
+
+    let grid_stroke = egui::Stroke::new(0.5, egui::Color32::DARK_GRAY);
     let tf_inv = transform.inverse();
-    let stroke = egui::Stroke::new(0.5, egui::Color32::DARK_GRAY);
+    if settings.editor.default_grid {
 
-    let min_mapped = tf_inv.transform_point2((clip_rect.min.x, clip_rect.min.y).into());
-    let max_mapped = tf_inv.transform_point2((clip_rect.max.x, clip_rect.max.y).into());
+        let min_mapped = tf_inv.transform_point2((clip_rect.min.x, clip_rect.min.y).into());
+        let max_mapped = tf_inv.transform_point2((clip_rect.max.x, clip_rect.max.y).into());
 
-    let x_min = round_to(settings.grid_size, min_mapped.x);
-    let x_max = round_to(settings.grid_size, max_mapped.x);
-    let y_min = round_to(settings.grid_size, min_mapped.y);
-    let y_max = round_to(settings.grid_size, max_mapped.y);
+        let x_min = round_to(settings.grid_size, min_mapped.x);
+        let x_max = round_to(settings.grid_size, max_mapped.x);
+        let y_min = round_to(settings.grid_size, min_mapped.y);
+        let y_max = round_to(settings.grid_size, max_mapped.y);
 
-    let num_lines_x = ((x_max - x_min) / settings.grid_size) as i32;
-    let num_lines_y = ((y_max - y_min) / settings.grid_size) as i32;
+        let num_lines_x = ((x_max - x_min) / settings.grid_size) as i32;
+        let num_lines_y = ((y_max - y_min) / settings.grid_size) as i32;
 
-    for n in 0..num_lines_x {
-        let x = x_min + ((n as f32) * settings.grid_size);
-        let start = transform.transform_point2((x, min_mapped.y).into());
-        let end = transform.transform_point2((x, max_mapped.y).into());
-        painter.line_segment([(start.x, start.y).into(), (end.x, end.y).into()], stroke);
+        for n in 0..num_lines_x {
+            let x = x_min + ((n as f32) * settings.grid_size);
+            let start = transform.transform_point2((x, min_mapped.y).into());
+            let end = transform.transform_point2((x, max_mapped.y).into());
+            painter.line_segment(
+                [(start.x, start.y).into(), (end.x, end.y).into()],
+                grid_stroke,
+            );
+        }
+
+        for n in 0..num_lines_y {
+            let y = y_min + ((n as f32) * settings.grid_size);
+            let start = transform.transform_point2((min_mapped.x, y).into());
+            let end = transform.transform_point2((max_mapped.x, y).into());
+            painter.line_segment(
+                [(start.x, start.y).into(), (end.x, end.y).into()],
+                grid_stroke,
+            );
+        }
     }
 
-    for n in 0..num_lines_y {
-        let y = y_min + ((n as f32) * settings.grid_size);
-        let start = transform.transform_point2((min_mapped.x, y).into());
-        let end = transform.transform_point2((max_mapped.x, y).into());
-        painter.line_segment([(start.x, start.y).into(), (end.x, end.y).into()], stroke);
+    for guide in &settings.editor.guides {
+        let origin = transform.transform_point2(guide.origin);
+        let dir_vec = transform.transform_vector2(Vec2::from_angle(guide.angle));
+        let mut scales = vec![
+            (clip_rect.max.x - origin.x) / dir_vec.x,
+            (clip_rect.max.y - origin.y) / dir_vec.y,
+            (clip_rect.min.x - origin.x) / dir_vec.x,
+            (clip_rect.min.y - origin.y) / dir_vec.y,
+        ];
+        scales.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        painter.line_segment(
+            [
+                (origin + scales[1] * dir_vec).to_egui(),
+                (origin + scales[2] * dir_vec).to_egui(),
+            ],
+            grid_stroke,
+        );
     }
 }
 
