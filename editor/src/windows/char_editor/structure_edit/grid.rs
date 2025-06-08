@@ -50,7 +50,6 @@ pub(super) fn draw_grid(painter: &egui::Painter, transform: &Affine2, settings: 
     let grid_stroke = egui::Stroke::new(0.5, egui::Color32::DARK_GRAY);
     let tf_inv = transform.inverse();
     if settings.editor.default_grid {
-
         let min_mapped = tf_inv.transform_point2((clip_rect.min.x, clip_rect.min.y).into());
         let max_mapped = tf_inv.transform_point2((clip_rect.max.x, clip_rect.max.y).into());
 
