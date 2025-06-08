@@ -535,7 +535,7 @@ impl EbnfElement {
             | Self::Recognize(item)
             | Self::Repeat(item, RepeatType::AtLeastOne) => item.can_match_empty(spec, visited),
             Self::Repeat(item, RepeatType::Between(n, _)) => {
-                (*n > 0) || item.can_match_empty(spec, visited)
+                (*n == 0) || item.can_match_empty(spec, visited)
             }
             Self::Repeat(_, RepeatType::Any) => true,
             Self::Placeholder(name) => {

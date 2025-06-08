@@ -237,6 +237,10 @@ impl SettingsWindow {
                 if dir_sel != local_state_int.main_direction.list_index() {
                     local_state_int.main_direction = WritingDirection::from_index(dir_sel);
                 }
+                ui.end_row();
+                ui.label("Boustrophedon Mode");
+                ui.checkbox(&mut local_state_int.boustrophedon, "");
+                ui.end_row();
             });
     }
 

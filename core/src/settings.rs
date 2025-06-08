@@ -32,6 +32,8 @@ pub struct FileSettings {
     /// The writing direction
     #[serde(default)]
     pub main_direction: WritingDirection,
+    #[serde(default)]
+    pub boustrophedon: bool,
     /// Line wrapping settings
     #[serde(default)]
     pub line_wrap: LineWrapSettings,
@@ -76,6 +78,7 @@ impl Default for FileSettings {
             pens: HashMap::new(),
             fgcolor: (255, 255, 255, 255),
             main_direction: WritingDirection::LeftRight,
+            boustrophedon: false,
             line_wrap: LineWrapSettings::default(),
             justify: JustifySettings::default(),
             typeset: TypesetSettings::default(),
