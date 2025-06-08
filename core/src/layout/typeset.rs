@@ -41,6 +41,7 @@ struct Typesetter<'s, 'c> {
     /// The list of typesetting errors that ocurred
     errors: Vec<LayoutError>,
 
+    line_start: Vec2,
     /// The transform used for the next character in the line buffer
     line_tf: Affine2,
     /// The characters in the line currently being typeset
@@ -63,6 +64,7 @@ impl<'s, 'c> Typesetter<'s, 'c> {
             context,
             lines: Vec::new(),
             errors: Vec::new(),
+            line_start: Vec2::ZERO,
             line_tf: Affine2::IDENTITY,
             line_buf: Vec::new(),
             word_tf: Affine2::IDENTITY,
@@ -125,7 +127,14 @@ impl<'s, 'c> Typesetter<'s, 'c> {
                 .map(|(idx, word)| word * adjust_fn(idx))
                 .collect(),
         );
-        self.line_tf = Affine2::IDENTITY;
+        if self.settings.boustrophedon && self.context.line() % 2 == 0 {
+            let startpoint = self.settings.main_direction.to_vec() * self.typeset_settings.area.width(&self.settings.main_direction);
+            self.line_tf = Affine2::from_translation(startpoint);
+            self.line_start = startpoint;
+        } else {
+            self.line_tf = Affine2::IDENTITY;
+            self.line_start = Vec2::ZERO;
+        }
     }
 
     /// Commits the current word to the line buffer, clearing the word buffer
@@ -177,7 +186,7 @@ impl<'s, 'c> Typesetter<'s, 'c> {
             let overrun = self
                 .typeset_settings
                 .area
-                .word_overrun(&word_bb, &self.direction());
+                .word_overrun(&word_bb, &self.direction(), &self.line_start);
             if overrun > 0.0 {
                 // if the word is an entire line or can be squeezed in, commit it anyway
                 let can_squeeze = matches!(self.typeset_settings.align, TypesetAlignment::Justify)
@@ -196,7 +205,7 @@ impl<'s, 'c> Typesetter<'s, 'c> {
                 }
                 next_line = true;
                 // if the word isn't an entire line, reset
-                if self.context.line_pos() != 0 {
+                if !start_word {
                     self.word_tf = Affine2::IDENTITY;
                     self.word_buf.0.clear();
                     reset_word = true;
