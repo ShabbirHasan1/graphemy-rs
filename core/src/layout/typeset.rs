@@ -284,8 +284,8 @@ impl<'s, 'c> Typesetter<'s, 'c> {
                         let offset = match &prev_line_bb {
                             None => Vec2::ZERO,
                             Some(bb) => {
-                                (cur_line_bb.in_direction(&dir.opposite())
-                                    + bb.in_direction(dir)
+                                (cur_line_bb.in_direction(&dir.opposite()).abs()
+                                    + bb.in_direction(dir).abs()
                                     + margin)
                                     * dir.to_vec()
                             }
