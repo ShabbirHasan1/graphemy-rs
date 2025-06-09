@@ -13,6 +13,7 @@ use script::{ScriptError, ScriptParser};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use thiserror::Error;
+use unicode_normalization::UnicodeNormalization;
 
 /// A parser rule definition, stored as the original string and a type to interpret it as. For processing, rules are parsed
 /// and internal representations constructed which are used for the actual parsing.
@@ -114,6 +115,8 @@ impl ParserRuleInst {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CharParser {
     pub rules: Vec<(String, ParserRule)>,
+    #[serde(default)]
+    pub normalization: NormalizationMode,
 }
 
 impl CharParser {
@@ -128,6 +131,7 @@ impl CharParser {
 /// A compiled parser instance which can parse text
 pub(crate) struct ParserInst {
     rules: Vec<(String, ParserRuleInst)>,
+    pub normalization: NormalizationMode,
 }
 
 impl TryFrom<&CharParser> for ParserInst {
@@ -141,6 +145,7 @@ impl TryFrom<&CharParser> for ParserInst {
                     Ok::<_, ParseError>((name.clone(), ParserRuleInst::try_from(rule)?))
                 })
                 .collect::<Result<Vec<_>, _>>()?,
+            normalization: value.normalization,
         })
     }
 }
@@ -149,7 +154,18 @@ impl ParserInst {
     /// Parses the given input string by repeatedly applying [ParserInst::parse_one].
     pub fn parse(&self, input: &str, parent: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let mut res = Vec::new();
-        let mut input_int = input;
+        let input_owned;
+        let mut input_int = match self.normalization {
+            NormalizationMode::Disable => input,
+            NormalizationMode::Decompose => {
+                input_owned = input.nfd().collect::<String>();
+                input_owned.as_str()
+            }
+            NormalizationMode::Compose => {
+                input_owned = input.nfc().collect::<String>();
+                input_owned.as_str()
+            }
+        };
         while !input_int.is_empty() {
             let (ch, num_parsed) = self
                 .parse_one(input_int, parent)
@@ -214,5 +230,45 @@ impl From<nom::Err<nom::error::Error<&str>>> for ParseError {
             nom::Err::Error(e) => e.input.to_string(),
             nom::Err::Failure(e) => e.input.to_string(),
         })
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub enum NormalizationMode {
+    Disable,
+    #[default]
+    Decompose,
+    Compose,
+}
+
+impl ToString for NormalizationMode {
+    fn to_string(&self) -> String {
+        match self {
+            Self::Disable => "Disabled",
+            Self::Decompose => "Decomposition",
+            Self::Compose => "Composition",
+        }
+        .to_string()
+    }
+}
+
+impl From<usize> for NormalizationMode {
+    fn from(value: usize) -> Self {
+        match value {
+            0 => NormalizationMode::Disable,
+            1 => NormalizationMode::Decompose,
+            2 => NormalizationMode::Compose,
+            _ => NormalizationMode::Disable,
+        }
+    }
+}
+
+impl From<NormalizationMode> for usize {
+    fn from(value: NormalizationMode) -> usize {
+        match value {
+            NormalizationMode::Disable => 0,
+            NormalizationMode::Decompose => 1,
+            NormalizationMode::Compose => 2,
+        }
     }
 }

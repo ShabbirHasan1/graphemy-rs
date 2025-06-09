@@ -101,14 +101,14 @@ impl TypesetArea {
             Self::LineSize(size) => {
                 let actual = (word_bb.in_direction(dir) * dir.to_vec() + *start).length();
                 actual - size
-            },
+            }
         }
     }
 
     fn width(&self, _dir: &WritingDirection) -> f32 {
         match self {
             Self::Unbounded => 0.0,
-            Self::LineSize(size) => *size
+            Self::LineSize(size) => *size,
         }
     }
 }

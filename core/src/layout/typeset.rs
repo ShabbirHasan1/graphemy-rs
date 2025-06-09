@@ -57,7 +57,11 @@ struct Typesetter<'s, 'c> {
 
 impl<'s, 'c> Typesetter<'s, 'c> {
     /// Initializes the typesetter state
-    fn new(settings: &'s FileSettings, typeset_settings: TypesetSettings, context: &'c mut CharContext<'c>) -> Self {
+    fn new(
+        settings: &'s FileSettings,
+        typeset_settings: TypesetSettings,
+        context: &'c mut CharContext<'c>,
+    ) -> Self {
         Self {
             settings,
             typeset_settings,
@@ -95,9 +99,8 @@ impl<'s, 'c> Typesetter<'s, 'c> {
         let adjust_fn: Box<dyn Fn(usize) -> Affine2> = match self.typeset_settings.align {
             TypesetAlignment::Min => Box::new(|_| Affine2::IDENTITY),
             TypesetAlignment::Max => {
-                let tf = Affine2::from_translation(
-                    self.direction().to_vec() * -overrun.unwrap_or(0.0),
-                );
+                let tf =
+                    Affine2::from_translation(self.direction().to_vec() * -overrun.unwrap_or(0.0));
                 Box::new(move |_| tf)
             }
             TypesetAlignment::Center => {
@@ -128,7 +131,11 @@ impl<'s, 'c> Typesetter<'s, 'c> {
                 .collect(),
         );
         if self.settings.boustrophedon && self.context.line() % 2 == 0 {
-            let startpoint = self.settings.main_direction.to_vec() * self.typeset_settings.area.width(&self.settings.main_direction);
+            let startpoint = self.settings.main_direction.to_vec()
+                * self
+                    .typeset_settings
+                    .area
+                    .width(&self.settings.main_direction);
             self.line_tf = Affine2::from_translation(startpoint);
             self.line_start = startpoint;
         } else {
@@ -183,10 +190,11 @@ impl<'s, 'c> Typesetter<'s, 'c> {
                 .reduce(|a, b| a.max(&b))
                 .unwrap_or_default()
                 .transform(&self.line_tf);
-            let overrun = self
-                .typeset_settings
-                .area
-                .word_overrun(&word_bb, &self.direction(), &self.line_start);
+            let overrun = self.typeset_settings.area.word_overrun(
+                &word_bb,
+                &self.direction(),
+                &self.line_start,
+            );
             if overrun > 0.0 {
                 // if the word is an entire line or can be squeezed in, commit it anyway
                 let can_squeeze = matches!(self.typeset_settings.align, TypesetAlignment::Justify)

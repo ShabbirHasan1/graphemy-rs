@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use char_visualization::Visualize;
-use graphemy::parsing::{self, ParseRuleType, ParsedCharacter};
+use graphemy::parsing::{self, NormalizationMode, ParseRuleType, ParsedCharacter};
 
 use crate::{
     syntax,
@@ -140,6 +140,14 @@ impl ParserEditor {
             .max_width(ui.available_width())
             .max_height(ui.available_height() - 50.0)
             .show(ui, |ui| {
+                ui.label("Preprocessing");
+                ui.end_row();
+                let mut norm_sel = parser.normalization.into();
+                egui::ComboBox::new("norm_mode_sel", "").show_index(ui, &mut norm_sel, 3, |idx| {
+                    NormalizationMode::from(idx).to_string()
+                });
+                ui.end_row();
+                ui.separator();
                 egui::Grid::new("parser_editor_side_grid")
                     .num_columns(1)
                     .striped(true)
