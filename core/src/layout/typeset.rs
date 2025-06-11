@@ -171,7 +171,8 @@ impl<'s, 'c> Typesetter<'s, 'c> {
         let mut reset_word = false;
         let mut next_line = false;
         let is_newline = pch.name == "__newline";
-        if !["__blank", "__newline"].contains(&pch.name.as_str()) {
+        let is_blank = pch.name == "__blank";
+        if !(is_newline || is_blank) {
             let char_tf = self.word_tf;
             match typeset_one(pch, library, self.context, self.settings) {
                 Ok((ch, next)) => {
