@@ -69,7 +69,7 @@ pub(super) fn show_selector(
     }
     if let Some(idx) = delete {
         variants.remove(idx);
-        if *sel_variant > idx {
+        if *sel_variant >= idx {
             *sel_variant -= 1;
         }
     }
