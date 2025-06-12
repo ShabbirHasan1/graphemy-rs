@@ -239,7 +239,6 @@ impl ChartEditor {
                         }
 
                         if let Ok(svg) = self.svg_resp.try_recv() {
-                            println!("{svg}");
                             self.result_cache = Some(svg);
                         }
                         if let Ok(tex) = self.texture_resp.try_recv() {
@@ -311,12 +310,12 @@ impl ChartEditor {
         egui::Grid::new("chart_settings")
             .num_columns(2)
             .show(ui, |ui| {
-                ui.label("name");
+                ui.label("Name");
                 if ui.text_edit_singleline(chart_name).changed() {
                     *modified = true;
                 };
                 ui.end_row();
-                ui.label("layout");
+                ui.label("Layout");
                 let mut dir_sel = chart.settings.cell_layout.list_index();
                 egui::ComboBox::new("chart_settings_dir", "").show_index(
                     ui,
@@ -335,14 +334,21 @@ impl ChartEditor {
                     *modified = true;
                 }
                 ui.end_row();
-                ui.label("margin");
-                ui.add(egui::DragValue::new(&mut chart.settings.cell_margin));
+                ui.label("Cell Margin");
+                if ui.add(egui::DragValue::new(&mut chart.settings.cell_margin).speed(0.1)).changed() {
+                    *modified = true;
+                };
                 ui.end_row();
-                ui.label("horiz align");
+                ui.label("Horizontal Alignment");
                 Self::alignment_option(ui, &mut chart.settings.align_horiz, modified);
                 ui.end_row();
-                ui.label("vert align");
+                ui.label("Vertical Alignment");
                 Self::alignment_option(ui, &mut chart.settings.align_vert, modified);
+                ui.end_row();
+                ui.label("Label Scale");
+                if ui.add(egui::DragValue::new(&mut chart.settings.label_scale).speed(0.05)).changed() {
+                    *modified = true;
+                };
             });
     }
 

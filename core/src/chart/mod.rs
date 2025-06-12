@@ -20,12 +20,30 @@ pub enum ChartAlignment {
 }
 
 /// Settings for charts
-#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ChartSettings {
     pub cell_layout: WritingDirection,
     pub align_horiz: ChartAlignment,
     pub align_vert: ChartAlignment,
     pub cell_margin: f32,
+    #[serde(default = "label_scale_default")]
+    pub label_scale: f32,
+}
+
+fn label_scale_default() -> f32 {
+    1.0
+}
+
+impl Default for ChartSettings {
+    fn default() -> Self {
+        Self {
+            cell_layout: Default::default(),
+            align_horiz: Default::default(),
+            align_vert: Default::default(),
+            cell_margin: 0.0,
+            label_scale: 1.0,
+        }
+    }
 }
 
 /// A cell within a chart
@@ -195,8 +213,12 @@ impl CharacterChart {
             }
         }
         // typeset labels
-        let fontsize = (cell_height - 2.0 * self.settings.cell_margin) * 0.5;
-        let baseline_offset = Vec2::new(0.0, fontsize * 0.3);
+        let fontsize = (cell_height - 2.0 * self.settings.cell_margin) * 0.5 * self.settings.label_scale;
+        let baseline_offset = if let ChartAlignment::Static(offset) = self.settings.align_vert {
+            Vec2::new(0.0, fontsize * 0.3 - offset)
+        } else {
+            Vec2::new(0.0, fontsize * 0.3)
+        };
         let mut text_grp = svg::node::element::Group::new();
         for (row_id, row) in self.chart.iter().enumerate() {
             for (col_id, cell) in row.iter().enumerate() {
