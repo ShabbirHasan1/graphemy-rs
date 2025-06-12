@@ -83,25 +83,23 @@ Strings can only be used in comparisons. The final result is converted to a bool
 
 The following values are available as keywords to access information about the current character and its context.
 
-| Keyword     | Value                                                                                                            |
-|-------------|------------------------------------------------------------------------------------------------------------------|
-| `name`      | The character name                                                                                               |
-| `container` | The name of the container which the current character is contained in. Condition fails for top level characters. |
-| `size`      | The number of characters in the current container (or top level)                                                 |
-| `pos`       | The position of the current character within its container (or top level)                                        |
-| `depth`     | The number of levels of hierarchy the current character is under                                                 |
-| `line`      | The current line number                                                                                          |
-| `line_pos`  | The position of the current character within the current line                                                    |
+- `name`: The character name
+- `container`: The name of the container which the current character is contained in. Condition fails for top level characters.
+- `size` : The number of characters in the current container (or top level)
+- `pos` : The position of the current character within its container (or top level)
+- `depth` : The number of levels of hierarchy the current character is under
+- `line` : The current line number
+- `line_pos`: The position of the current character within the current line
+
 
 ### Traversal Functions
 
 Traversal functions allow accessing different characters within the hierarchy.
 
-| Function            | Accesses                                                                                                               |
-|---------------------|------------------------------------------------------------------------------------------------------------------------|
-| `parent(<expr>)`    | The current character's parent                                                                                         |
-| `$<sub>(<expr>)`    | A container called `<sub>` within the current character. The position within the subcharacters is initialized at zero. |
-| `at[<idx>](<expr>)` | The character at the index `<idx>` relative to the current character in the current container                          |
+- `parent(<expr>)` : Accesses the current character's parent
+- `$<sub>(<expr>)` : Accesses the container called `<sub>` within the current character. The position within the subcharacters is initialized at zero.
+- `at[<idx>](<expr>)`: Accesses the character at the index `<idx>` relative to the current character in the current container
+
 
 The argument of each of these functions is in turn an arbitrary condition expression, which is applied at the character selected by the traversal and its result returned.
 This means that traversal can be used to simply retrieve values and compare them at the origin context, or perform the comparisons within the traversal function.
