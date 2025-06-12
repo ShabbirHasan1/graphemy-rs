@@ -213,7 +213,8 @@ impl CharacterChart {
             }
         }
         // typeset labels
-        let fontsize = (cell_height - 2.0 * self.settings.cell_margin) * 0.5 * self.settings.label_scale;
+        let fontsize =
+            (cell_height - 2.0 * self.settings.cell_margin) * 0.5 * self.settings.label_scale;
         let baseline_offset = if let ChartAlignment::Static(offset) = self.settings.align_vert {
             Vec2::new(0.0, fontsize * 0.3 - offset)
         } else {

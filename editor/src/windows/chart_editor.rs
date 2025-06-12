@@ -335,7 +335,10 @@ impl ChartEditor {
                 }
                 ui.end_row();
                 ui.label("Cell Margin");
-                if ui.add(egui::DragValue::new(&mut chart.settings.cell_margin).speed(0.1)).changed() {
+                if ui
+                    .add(egui::DragValue::new(&mut chart.settings.cell_margin).speed(0.1))
+                    .changed()
+                {
                     *modified = true;
                 };
                 ui.end_row();
@@ -346,7 +349,10 @@ impl ChartEditor {
                 Self::alignment_option(ui, &mut chart.settings.align_vert, modified);
                 ui.end_row();
                 ui.label("Label Scale");
-                if ui.add(egui::DragValue::new(&mut chart.settings.label_scale).speed(0.05)).changed() {
+                if ui
+                    .add(egui::DragValue::new(&mut chart.settings.label_scale).speed(0.05))
+                    .changed()
+                {
                     *modified = true;
                 };
             });
@@ -374,35 +380,38 @@ impl ChartEditor {
     }
 
     fn show_chart(ui: &mut egui::Ui, chart: &mut CharacterChart, modified: &mut bool) {
-        egui::Grid::new("chart_editor")
-            .num_columns(chart.chart.first().map(|row| row.len()).unwrap_or(0))
-            .min_col_width(100.0)
-            .max_col_width(100.0)
-            .show(ui, |ui| {
-                for row in &mut chart.chart {
-                    for cell in row {
-                        ui.vertical(|ui| {
-                            let equal = cell.romanized == cell.to_parse;
-                            let rom_edit = egui::TextEdit::singleline(&mut cell.romanized)
-                                .hint_text("label")
-                                .show(ui);
-                            if rom_edit.response.changed() && equal {
-                                cell.to_parse = cell.romanized.clone();
-                                *modified = true;
-                            }
-                            if egui::TextEdit::singleline(&mut cell.to_parse)
-                                .hint_text("to parse")
-                                .show(ui)
-                                .response
-                                .changed()
-                            {
-                                *modified = true;
-                            }
-                        });
+        egui::ScrollArea::both().show(ui, |ui| {
+            egui::Grid::new("chart_editor")
+                .num_columns(chart.chart.first().map(|row| row.len()).unwrap_or(0))
+                .min_col_width(100.0)
+                .max_col_width(100.0)
+                .show(ui, |ui| {
+                    for row in &mut chart.chart {
+                        for cell in row {
+                            ui.vertical(|ui| {
+                                let equal = cell.romanized == cell.to_parse;
+                                let rom_edit = egui::TextEdit::singleline(&mut cell.romanized)
+                                    .hint_text("label")
+                                    .show(ui);
+                                if rom_edit.response.changed() && equal {
+                                    cell.to_parse = cell.romanized.clone();
+                                    *modified = true;
+                                }
+                                if egui::TextEdit::singleline(&mut cell.to_parse)
+                                    .hint_text("to parse")
+                                    .show(ui)
+                                    .response
+                                    .changed()
+                                {
+                                    *modified = true;
+                                }
+                            });
+                        }
+                        ui.end_row();
                     }
-                    ui.end_row();
-                }
-            });
+                });
+            ui.allocate_space(ui.available_size());
+        });
     }
 
     fn select_menu(

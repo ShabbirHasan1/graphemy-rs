@@ -159,7 +159,7 @@ impl CharPosition {
             CharPositionAnchor::Origin => Ok(transform.transform_point2(base)),
             CharPositionAnchor::Sibling { tag, anchor } => {
                 if let Some((sib_tf, sib_bb)) = resolver_state.components.get(tag) {
-                    let local_tf =  *transform * *sib_tf;
+                    let local_tf = *transform * *sib_tf;
                     match anchor.as_ref() {
                         CharPositionAnchor::Origin => Ok(local_tf.transform_point2(base)),
                         CharPositionAnchor::BoundingBox(anchor) => {
