@@ -69,11 +69,8 @@ impl ExportModal {
             }
         } else {
             egui::Modal::new(egui::Id::new("export_modal"))
-                .area(
-                    egui::Modal::default_area(egui::Id::new("export_modal_area"))
-                        .default_width(400.0),
-                )
                 .show(ctx, |ui| {
+                    ui.set_max_width(400.0);
                     ui.horizontal(|ui| {
                         let mut path_str = self.filename.to_string_lossy().to_string();
                         if ui

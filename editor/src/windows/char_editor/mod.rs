@@ -279,6 +279,7 @@ impl CharEditor {
             egui::Modal::new(egui::Id::new(format!("editor_confirm_close_{}", self.id))).show(
                 ctx,
                 |ui| {
+                    ui.set_max_width(400.0);
                     ui.vertical(|ui| {
                         modal_body(
                             ui,

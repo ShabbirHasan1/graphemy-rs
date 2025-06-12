@@ -71,6 +71,7 @@ impl SaveLoadState {
             Self::SaveOnClose(next) => {
                 let next = next.clone(); // copy next action to get around borrow checker issues
                 egui::Modal::new(egui::Id::new("confirm_close_modal")).show(ctx, |ui| {
+                    ui.set_max_width(400.0);
                     modal_body(
                         ui,
                         Some(util::ModalIcon::Warn),
@@ -205,6 +206,7 @@ impl SaveLoadState {
             Self::LoadFailed(err) => {
                 let mut close = false;
                 egui::Modal::new(egui::Id::new("load_error")).show(ctx, |ui| {
+                    ui.set_max_width(400.0);
                     modal_body(
                         ui,
                         Some(util::ModalIcon::Error),

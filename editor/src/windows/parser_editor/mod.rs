@@ -378,6 +378,7 @@ impl ParserEditor {
         if let Some(action) = self.action.clone() {
             let mut confirm = None;
             egui::Modal::new(egui::Id::new("parser_edit_confirm_modal")).show(ctx, |ui| {
+                ui.set_max_width(400.0);
                 modal_body(
                     ui,
                     Some(util::ModalIcon::Warn),
