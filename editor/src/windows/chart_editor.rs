@@ -381,6 +381,8 @@ impl ChartEditor {
 
     fn show_chart(ui: &mut egui::Ui, chart: &mut CharacterChart, modified: &mut bool) {
         egui::ScrollArea::both().show(ui, |ui| {
+            let width = chart.chart.get(0).map(|v| v.len()).unwrap_or_default() as f32 * 107.5;
+            ui.set_min_width(width);
             egui::Grid::new("chart_editor")
                 .num_columns(chart.chart.first().map(|row| row.len()).unwrap_or(0))
                 .min_col_width(100.0)
