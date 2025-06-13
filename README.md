@@ -11,7 +11,7 @@ It is currently fairly rough but usable. See the example file in `examples` for 
 - templates for new files
 - ~~script based parsing~~
 - ~~parser syntax highlighting~~
-- advanced stroke options
+- ~~advanced stroke options~~
 - circle arcs (standalone or as path segments)
 - more robust typesetting (draw valid characters on error instead of nothing)
 - ~~line/paragraph typesetting algorithm~~
