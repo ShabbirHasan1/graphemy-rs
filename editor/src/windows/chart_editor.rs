@@ -141,12 +141,23 @@ impl ChartEditor {
                 },
             });
         }
-        let mut open_window = self.open;
         let gui_id = egui::Id::new("chart_editor_window");
         let focused = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, gui_id));
+        let mut save = false;
         if !focused {
             self.settings_open = false;
         }
+        if focused && self.modified {
+            ctx.input_mut(|i| {
+                if i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::S,
+                )) {
+                    save = true;
+                }
+            });
+        }
+        let mut open_window = self.open;
         egui::Window::new("Charts")
             .id(gui_id)
             .min_width(500.0)
@@ -209,15 +220,20 @@ impl ChartEditor {
                 });
                 egui::TopBottomPanel::bottom("chart_edit_bottom").show_inside(ui, |ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if let (Some(chart), Some(idx)) = (&self.cur_chart, self.selected_chart) {
-                            if ui.button("save").clicked() {
-                                charts.get_mut(idx).map(|c| *c = chart.clone());
-                                self.modified = false;
-                                *project_modified = true;
-                            }
+                        if ui.button("save").clicked() {
+                            save = true;
                         }
                     });
                 });
+
+                if save {
+                    if let (Some(chart), Some(idx)) = (&self.cur_chart, self.selected_chart) {
+                        charts.get_mut(idx).map(|c| *c = chart.clone());
+                        self.modified = false;
+                        *project_modified = true;
+                    }
+                }
+
                 self.render_size = (ui.available_width(), ui.available_height());
                 if let Some((_, chart)) = &mut self.cur_chart {
                     if self.preview {
