@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use graphemy::layout::render::{RenderColor, RenderSettings};
+use graphemy::{layout::render::{RenderColor, RenderSettings}, TypesetArea};
 
 use crate::size_spec::SizeSpec;
 
@@ -105,6 +105,10 @@ impl TypesetArgs {
             comment: self.comment,
             color_mode,
         };
+        let mut typeset_settings = engine.settings().typeset.clone();
+        if let Some(size) = self.line {
+            typeset_settings.area = TypesetArea::LineSize(size);
+        }
 
         if self.png {
             let out_filename = match &self.out {
@@ -115,8 +119,7 @@ impl TypesetArgs {
             let pixmap = engine
                 .render_pixels(
                     &input,
-                    self.line
-                        .unwrap_or(engine.settings().line_wrap.default_size),
+                    typeset_settings,
                     render_settings,
                 )
                 .expect("could not typeset the given input string");
@@ -140,8 +143,7 @@ impl TypesetArgs {
             let rendered = engine
                 .render(
                     &input,
-                    self.line
-                        .unwrap_or(engine.settings().line_wrap.default_size),
+                    typeset_settings,
                     render_settings,
                 )
                 .expect("could not typeset the given input string");
