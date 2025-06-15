@@ -259,6 +259,7 @@ fn find_angle_intersect(deriv: &PathSeg, angle: f64, size: f64, min_t: f64) -> O
         })
 }
 
+/// A rectangular pen at an angle
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RectanglePen {
     pub width: f32,
