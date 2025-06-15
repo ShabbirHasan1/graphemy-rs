@@ -326,7 +326,7 @@ impl SettingsWindow {
                     };
                 });
             ui.separator();
-            ui.label("Pens");
+            ui.heading("Pens");
             egui::Grid::new("settings_pen_list")
                 .num_columns(4)
                 .striped(true)

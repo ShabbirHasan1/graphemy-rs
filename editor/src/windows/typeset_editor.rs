@@ -50,7 +50,9 @@ pub struct Typesetter {
     err_str: Option<String>,
     /// The size used for automatic linebreaks
     typeset_settings: TypesetSettings,
+    /// Whether the render settings panel is open
     settings_open: bool,
+    /// The current render settings
     render_settings: Option<RenderSettings>,
 }
 

@@ -233,6 +233,7 @@ impl From<nom::Err<nom::error::Error<&str>>> for ParseError {
     }
 }
 
+/// Options for normalizing unicode input
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub enum NormalizationMode {
     Disable,

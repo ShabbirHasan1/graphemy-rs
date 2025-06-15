@@ -1,6 +1,8 @@
 use graphemy::parsing::{ParsedCharacter, ParsedCharacterSlot};
 
+/// A trait to allow elegantly implementing the GUI visualization on [ParsedCharacter] without including gui code in core
 pub(crate) trait Visualize {
+    /// Renders a visualization of the character hierarchy
     fn visualize(&self, ui: &mut egui::Ui, counter: &mut u32);
 }
 

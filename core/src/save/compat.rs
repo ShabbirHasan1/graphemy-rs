@@ -17,6 +17,7 @@ pub fn migrate<R: Read>(version: u32, reader: &mut R) -> Result<SaveFile, LoadEr
     }
 }
 
+/// In the initial save format, the character library didn't contain any metadata
 type CharLibraryV1 = HashMap<String, character::CharDefinition>;
 
 #[derive(Debug, Serialize, Deserialize, Default)]

@@ -10,6 +10,7 @@ use graphemy::{
     expression::position::SubCharCounts,
 };
 
+/// A newtype to allow using a hashmap of dummy subchar counts as [SubCharCounts]
 struct SubCharCounter(HashMap<String, usize>);
 
 impl SubCharCounts for SubCharCounter {
@@ -18,6 +19,7 @@ impl SubCharCounts for SubCharCounter {
     }
 }
 
+/// A dummy struct to allow completely ignoring subchar counts for use while adding/drawing components
 pub struct IgnoreSubChars;
 
 impl SubCharCounts for IgnoreSubChars {

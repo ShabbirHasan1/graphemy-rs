@@ -20,6 +20,7 @@ pub fn typeset<'s, 'c>(
     typesetter.finalize(settings)
 }
 
+/// A container struct to work with typeset words more easily
 struct Word<'s>(Vec<(Character<'s>, Affine2)>);
 
 impl<'s> std::ops::Mul<Affine2> for Word<'s> {
@@ -31,9 +32,12 @@ impl<'s> std::ops::Mul<Affine2> for Word<'s> {
 
 /// The state of the typesetting algorithm
 struct Typesetter<'s, 'c> {
+    /// The file settings of the project used to typeset this text
     settings: &'s FileSettings,
+    /// The typeset settings for this run
     typeset_settings: TypesetSettings,
 
+    /// The character context being typeset
     context: &'c mut CharContext<'c>,
 
     /// Stores the completed lines
@@ -77,12 +81,15 @@ impl<'s, 'c> Typesetter<'s, 'c> {
         }
     }
 
+    /// Runs the typesetter. This intended to eventually support typesetting multiple paragraphs and is
+    /// therefore separate from [Typesetter::finalize]
     fn run(&mut self, library: &'s CharLibrary) {
         while !self.context.end() {
             self.advance(library);
         }
     }
 
+    /// Gets the current writing direction, respecting the boustrophedon setting
     fn direction(&self) -> WritingDirection {
         if self.settings.boustrophedon && (self.context.line() % 2 == 1) {
             self.settings.main_direction.opposite()

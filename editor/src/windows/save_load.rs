@@ -23,6 +23,7 @@ pub enum SaveLoadState {
     SaveAs(egui_file::FileDialog, Option<NextAction>),
     /// Loading a new file
     Load(egui_file::FileDialog),
+    /// Loading a file from a preset path, used for recent files links
     LoadFrom(PathBuf),
     /// Displaying an error dialog notifying the user that the file could not be loaded
     LoadFailed(LoadError),

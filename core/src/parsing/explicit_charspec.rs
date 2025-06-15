@@ -11,6 +11,7 @@ use nom::sequence::{delimited, pair, preceded};
 use nom::{IResult, Parser};
 use nom_unicode::complete::{space0, space1};
 
+/// Parses an explicit character specification delimited by `<[` and `]>`
 pub fn delimited_char(input: &str) -> IResult<&str, ParsedCharacter> {
     delimited(tag("<["), char, tag("]>")).parse(input)
 }

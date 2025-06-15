@@ -16,15 +16,23 @@ use super::export::ExportModal;
 
 pub struct ChartEditor {
     open: bool,
+    /// The index of the selected chart
     selected_chart: Option<usize>,
+    /// The current chart and its name
     cur_chart: Option<(String, CharacterChart)>,
+    /// Flag signifying the local state of the chart has been modified
     modified: bool,
+    /// The available size for the preview
     render_size: (f32, f32),
+    /// The open status of the settings panel
     settings_open: bool,
+    /// The current render settings
     render_settings: Option<RenderSettings>,
+    /// The selected tab of the settings panel
     render_settings_panel: bool,
     /// The export dialog
     exporter: Option<ExportModal>,
+    /// The selected window mode
     preview: bool,
     /// The channel used to send requests to the render thread
     render_req: mpsc::SyncSender<ChartRenderTask>,
@@ -42,12 +50,14 @@ pub struct ChartEditor {
     err_str: Option<String>,
 }
 
+/// Data needed to render a chart, to pass to the render thread
 struct ChartRenderTask {
     engine_data: (CharLibrary, CharParser, FileSettings),
     chart: CharacterChart,
     settings: RenderSettings,
 }
 
+/// Renders a chart
 fn render_chart(task: ChartRenderTask) -> Result<(SVG, egui::ColorImage), String> {
     let engine = Engine::try_from(task.engine_data).map_err(|e| e.to_string())?;
     let svg = task
@@ -65,6 +75,7 @@ fn render_chart(task: ChartRenderTask) -> Result<(SVG, egui::ColorImage), String
 }
 
 impl ChartEditor {
+    /// Initializes the chart editor
     pub fn new(ctx: &egui::Context) -> Self {
         let render_ctx = ctx.clone();
         let (render_req, render_rec) = mpsc::sync_channel::<ChartRenderTask>(0);
@@ -111,6 +122,7 @@ impl ChartEditor {
         }
     }
 
+    /// Opens the chart editor and moves it to the top
     pub fn open(&mut self, ctx: &egui::Context) {
         self.open = true;
         ctx.move_to_top(egui::LayerId::new(
@@ -283,6 +295,7 @@ impl ChartEditor {
         self.open = open_window;
     }
 
+    /// Renders the chart options panel
     fn options_menu(&mut self, ui: &mut egui::Ui) {
         if let Some((chart_name, chart)) = &mut self.cur_chart {
             ui.horizontal(|ui| {
@@ -317,6 +330,7 @@ impl ChartEditor {
         }
     }
 
+    /// Renders the chart settings tab
     fn chart_settings(
         chart_name: &mut String,
         chart: &mut CharacterChart,
@@ -374,6 +388,7 @@ impl ChartEditor {
             });
     }
 
+    /// Renders a chart cell alignment option
     fn alignment_option(ui: &mut egui::Ui, align: &mut ChartAlignment, modified: &mut bool) {
         ui.horizontal(|ui| {
             let is_center = matches!(align, ChartAlignment::Center);
@@ -395,6 +410,7 @@ impl ChartEditor {
         });
     }
 
+    /// Renders the main chart window
     fn show_chart(ui: &mut egui::Ui, chart: &mut CharacterChart, modified: &mut bool) {
         egui::ScrollArea::both().show(ui, |ui| {
             let width = chart.chart.get(0).map(|v| v.len()).unwrap_or_default() as f32 * 107.5;
@@ -432,6 +448,7 @@ impl ChartEditor {
         });
     }
 
+    /// Renders the chart selection menu
     fn select_menu(
         &mut self,
         ui: &mut egui::Ui,
