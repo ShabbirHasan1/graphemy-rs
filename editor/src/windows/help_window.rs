@@ -9,6 +9,7 @@ enum HelpPage {
     Expressions,
     CharEdit,
     Typeset,
+    Charts,
     Settings,
     About,
 }
@@ -89,6 +90,7 @@ impl HelpWindow {
                                 "Character Editor",
                             );
                             ui.selectable_value(&mut self.page, HelpPage::Typeset, "Typesetting");
+                            ui.selectable_value(&mut self.page, HelpPage::Charts, "Charts");
                             ui.selectable_value(&mut self.page, HelpPage::Settings, "Settings");
                             ui.selectable_value(&mut self.page, HelpPage::About, "About");
                         })
@@ -156,6 +158,13 @@ impl HelpWindow {
                                 ui,
                                 &mut self.cache,
                                 "docs/typeset.md"
+                            );
+                        }
+                        HelpPage::Charts => {
+                            egui_commonmark::commonmark_str!(
+                                ui,
+                                &mut self.cache,
+                                "docs/charts.md"
                             );
                         }
                         HelpPage::Settings => {
