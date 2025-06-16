@@ -15,7 +15,7 @@ regex = "1.10.2"
 thiserror = "2.0.11"
 svg = "0.18.0"
 glam = { version = "0.30.0", features = ["serde"] }
-rhai = "1.19.0"
+rhai = { version = "1.19.0", default-features = false, features = ["std"] }
 bigdecimal = "0.4.5"
 kurbo = "0.11.1"
 unicode-normalization = "0.1.24"
