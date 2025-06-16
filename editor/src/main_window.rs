@@ -161,19 +161,25 @@ impl App for MainWindow {
                             }
                         }
                         side_bar::OpenCharCmd::Copy(name) => {
-                            // if let Some(ch) = savefile.characters.get(&name) {
-                            //     let new_char = ch.clone();
-                            //     let new_name = name + " copy";
-                            //     savefile.characters.insert(new_name.clone(), new_char);
-                            //     if let Some(ed) = char_editor::CharEditor::with_char(
-                            //         &new_name,
-                            //         &savefile.characters,
-                            //         &savefile.settings,
-                            //         self.editor_counter,
-                            //     ) {
-                            //         self.open_editors.push(ed);
-                            //     }
-                            // }
+                            let sf_clone = savefile.clone();
+                            let char_copy =
+                                savefile.borrow().characters.get(&name).map(|ch| ch.clone());
+                            if let Some(ch) = char_copy {
+                                let new_name = name + " copy";
+                                savefile
+                                    .borrow_mut()
+                                    .characters
+                                    .insert(new_name.clone(), ch);
+                                if let Some(ed) = char_editor::CharEditor::with_char(
+                                    &new_name,
+                                    self.editor_counter,
+                                    sf_clone,
+                                    self.modified.clone(),
+                                ) {
+                                    self.dock_state
+                                        .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
+                                }
+                            }
                         }
                         side_bar::OpenCharCmd::Delete(name) => {
                             savefile.borrow_mut().characters.remove(&name);
