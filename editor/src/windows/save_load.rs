@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use graphemy::save::{LoadError, SaveFile};
 
@@ -49,7 +49,7 @@ impl SaveLoadState {
     /// Shows any dialogs relating to saving and loading files
     pub fn show(
         &mut self,
-        cur_file: &mut Option<SaveFile>,
+        cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
         cur_filename: &mut Option<std::path::PathBuf>,
         typesetter: &mut typeset_editor::Typesetter,
         parser_editor: &mut parser_editor::ParserEditor,
@@ -62,7 +62,7 @@ impl SaveLoadState {
             Self::Idle => {}
             Self::New => {
                 *modified = false;
-                *cur_file = Some(SaveFile::default());
+                *cur_file = Some(Rc::new(RefCell::new(SaveFile::default())));
                 *cur_filename = None;
                 typesetter.clear();
                 parser_editor.clear();
@@ -82,7 +82,7 @@ impl SaveLoadState {
                         if ui.button("Save").clicked() {
                             match (&cur_file, &cur_filename) {
                                 (Some(savefile), Some(filename)) => {
-                                    let _ = savefile.save(filename);
+                                    let _ = savefile.borrow().save(filename);
                                     session.access_file(filename);
                                     self.go_next(
                                         Some(next.clone()),
@@ -126,7 +126,11 @@ impl SaveLoadState {
             }
             Self::Save => {
                 if let Some(filename) = cur_filename {
-                    let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
+                    let _ = cur_file
+                        .as_ref()
+                        .unwrap()
+                        .borrow()
+                        .save(&filename.to_path_buf());
                     session.access_file(filename);
                     *modified = false;
                     *self = Self::Idle;
@@ -143,7 +147,7 @@ impl SaveLoadState {
                         let mut filename = filename.to_path_buf();
                         filename.set_extension("gmy");
                         *cur_filename = Some(filename.clone());
-                        let _ = cur_file.as_ref().unwrap().save(&filename);
+                        let _ = cur_file.as_ref().unwrap().borrow().save(&filename);
                         session.access_file(&filename);
                         *modified = false;
                         let next = next.clone();
@@ -174,7 +178,7 @@ impl SaveLoadState {
                                 typesetter.clear();
                                 parser_editor.clear();
                                 settings_window.close();
-                                *cur_file = Some(savefile);
+                                *cur_file = Some(Rc::new(RefCell::new(savefile)));
                                 *modified = false;
                                 session.access_file(&filename_buf);
                                 *cur_filename = Some(filename_buf);
@@ -195,7 +199,7 @@ impl SaveLoadState {
                         typesetter.clear();
                         parser_editor.clear();
                         settings_window.close();
-                        *cur_file = Some(savefile);
+                        *cur_file = Some(Rc::new(RefCell::new(savefile)));
                         *modified = false;
                         session.access_file(&filename_buf);
                         *cur_filename = Some(filename_buf);
@@ -229,7 +233,7 @@ impl SaveLoadState {
         &mut self,
         next: Option<NextAction>,
         ctx: &egui::Context,
-        cur_file: &mut Option<SaveFile>,
+        cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
         cur_filename: &mut Option<std::path::PathBuf>,
         typesetter: &mut typeset_editor::Typesetter,
         parser_editor: &mut parser_editor::ParserEditor,

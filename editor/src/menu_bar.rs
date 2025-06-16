@@ -1,4 +1,8 @@
-use std::path::{self, PathBuf};
+use std::{
+    cell::RefCell,
+    path::{self, PathBuf},
+    rc::Rc,
+};
 
 use graphemy::SaveFile;
 
@@ -11,7 +15,7 @@ use crate::{
 
 /// Renders the top menu bar
 pub fn show(
-    cur_file: &mut Option<SaveFile>,
+    cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
     cur_filename: &mut Option<path::PathBuf>,
     modified: bool,
     save_load: &mut save_load::SaveLoadState,
@@ -70,7 +74,7 @@ pub fn show(
 
             ui.add_enabled_ui(file_active, |ui| {
                 if ui.button("Typeset").clicked() {
-                    typesetter.open(&cur_file.as_ref().unwrap().settings, ctx);
+                    typesetter.open(&cur_file.as_ref().unwrap().borrow().settings, ctx);
                 }
                 if ui.button("Parsing").clicked() {
                     parser_editor.open = true;
@@ -81,8 +85,8 @@ pub fn show(
                 }
                 if ui.button("Settings").clicked() {
                     settings_window.open(
-                        &cur_file.as_ref().unwrap().settings,
-                        &cur_file.as_ref().unwrap().metadata,
+                        &cur_file.as_ref().unwrap().borrow().settings,
+                        &cur_file.as_ref().unwrap().borrow().metadata,
                     );
                     ctx.move_to_top(egui::LayerId::new(
                         egui::Order::Middle,
