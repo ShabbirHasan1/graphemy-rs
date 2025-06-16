@@ -3,7 +3,13 @@ use egui::FontData;
 use egui_dock::{DockArea, DockState};
 use std::{cell::RefCell, path, rc::Rc};
 
-use crate::windows::tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer};
+use crate::{
+    menu_bar::MenuCommand,
+    windows::{
+        parser_editor::ParserEditor,
+        tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer},
+    },
+};
 
 use super::{
     menu_bar, session, side_bar,
@@ -27,8 +33,6 @@ pub struct MainWindow {
     dock_state: DockState<GmyEditorTab>,
     /// The typesetter window state; this is an option because it needs the egui context to initialize
     typesetter: Option<typeset_editor::Typesetter>,
-    /// The parser editor state
-    parser_editor: parser_editor::ParserEditor,
     /// The settings window state
     settings: settings_window::SettingsWindow,
     /// The chart editor window state
@@ -54,7 +58,6 @@ impl Default for MainWindow {
             side_bar: side_bar::SideBar::default(),
             dock_state: DockState::new(Vec::new()),
             typesetter: None,
-            parser_editor: parser_editor::ParserEditor::new(),
             settings: settings_window::SettingsWindow::new(),
             charts: None,
             help: help_window::HelpWindow::new(),
@@ -114,13 +117,12 @@ impl App for MainWindow {
             self.typesetter = Some(typeset_editor::Typesetter::new(ctx));
             self.charts = Some(chart_editor::ChartEditor::new(ctx));
         }
-        menu_bar::show(
+        let menu_cmd = menu_bar::show(
             &mut self.cur_file,
             &mut self.cur_filename,
             *self.modified.borrow(),
             &mut self.save_load,
             &mut self.typesetter.as_mut().unwrap(),
-            &mut self.parser_editor,
             &mut self.settings,
             &mut self.charts.as_mut().unwrap(),
             &mut self.help,
@@ -209,6 +211,22 @@ impl App for MainWindow {
                     }
                     self.editor_counter += 1;
                 }
+                match menu_cmd {
+                    Some(MenuCommand::OpenParser) => {
+                        if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::ParserEditor,
+                            "".to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(idx);
+                        } else {
+                            self.dock_state
+                                .push_to_focused_leaf(GmyEditorTab::ParserEditor(
+                                    ParserEditor::new(savefile.clone(), self.modified.clone()),
+                                ));
+                        }
+                    }
+                    _ => {}
+                }
                 egui::CentralPanel::default().show(ctx, |ui| {
                     self.dock_state
                         .iter_all_tabs_mut()
@@ -219,22 +237,12 @@ impl App for MainWindow {
                     DockArea::new(&mut self.dock_state)
                         .style(egui_dock::Style::from_egui(ctx.style().as_ref()))
                         .show_inside(ui, &mut GmyTabViewer);
-                    // self.open_editors.retain_mut(|ed| {
-                    //     ed.show(
-                    //         ctx,
-                    //         &mut savefile.borrow_mut().characters,
-                    //         &savefile.settings,
-                    //         &mut self.modified,
-                    //     )
-                    // });
                     // self.typesetter.as_mut().unwrap().show(
                     //     ctx,
                     //     &savefile.characters,
                     //     &savefile.parser,
                     //     &savefile.settings,
                     // );
-                    // self.parser_editor
-                    //     .show(ctx, &mut savefile.parser, &mut self.modified.borrow_mut());
                     // self.settings.show(
                     //     ctx,
                     //     &mut savefile.settings,
@@ -282,7 +290,6 @@ impl App for MainWindow {
             &mut self.cur_file,
             &mut self.cur_filename,
             &mut self.typesetter.as_mut().unwrap(),
-            &mut self.parser_editor,
             &mut self.settings,
             &mut self.modified.borrow_mut(),
             &mut self.session,

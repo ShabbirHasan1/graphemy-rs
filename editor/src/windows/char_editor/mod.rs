@@ -124,7 +124,7 @@ impl CharEditor {
     /// - [variant_panel::show_selector]
     /// - [variant_panel::show_options]
     /// - [StructureEditor::show]
-    pub fn show(&mut self, ui: &mut egui::Ui) -> bool {
+    pub fn show(&mut self, ui: &mut egui::Ui) {
         let mut open = true;
         let mut force_close = false;
         if self.focused && self.modified {
@@ -342,8 +342,7 @@ impl CharEditor {
                     });
                 },
             );
-        }
-        open && !force_close
+        };
     }
 
     /// Saves the character to the library. Returns `false` without saving if the write would overwrite another character

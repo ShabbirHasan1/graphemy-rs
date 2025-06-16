@@ -1,14 +1,16 @@
 use egui_dock::TabViewer;
 
-use crate::windows::char_editor::CharEditor;
+use crate::windows::{char_editor::CharEditor, parser_editor::ParserEditor};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GmyEditorTabType {
     CharEditor,
+    ParserEditor,
 }
 
 pub enum GmyEditorTab {
     CharEditor(CharEditor),
+    ParserEditor(ParserEditor),
     SearchDummy(GmyEditorTabType, String),
 }
 
@@ -16,6 +18,7 @@ impl GmyEditorTab {
     pub fn focus(&mut self) {
         match self {
             Self::CharEditor(ce) => ce.focused = true,
+            Self::ParserEditor(pe) => pe.focused = true,
             Self::SearchDummy(_, _) => {}
         }
     }
@@ -23,14 +26,8 @@ impl GmyEditorTab {
     pub fn unfocus(&mut self) {
         match self {
             Self::CharEditor(ce) => ce.focused = false,
+            Self::ParserEditor(pe) => pe.focused = false,
             Self::SearchDummy(_, _) => {}
-        }
-    }
-
-    pub fn as_char_edit(&self) -> Option<&CharEditor> {
-        match self {
-            Self::CharEditor(ce) => Some(ce),
-            _ => None,
         }
     }
 }
@@ -42,6 +39,8 @@ impl PartialEq for GmyEditorTab {
             | (Self::SearchDummy(GmyEditorTabType::CharEditor, name), Self::CharEditor(ed)) => {
                 ed.char_name == *name
             }
+            (Self::ParserEditor(_), Self::SearchDummy(GmyEditorTabType::ParserEditor, _))
+            | (Self::SearchDummy(GmyEditorTabType::ParserEditor, _), Self::ParserEditor(_)) => true,
             _ => false,
         }
     }
@@ -55,6 +54,7 @@ impl TabViewer for GmyTabViewer {
     fn title(&mut self, tab: &mut Self::Tab) -> egui::WidgetText {
         match tab {
             GmyEditorTab::CharEditor(ce) => ce.title().into(),
+            GmyEditorTab::ParserEditor(_) => "Parsing".into(),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         }
     }
@@ -62,6 +62,7 @@ impl TabViewer for GmyTabViewer {
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
         match tab {
             GmyEditorTab::CharEditor(ce) => ce.show(ui),
+            GmyEditorTab::ParserEditor(pe) => pe.show(ui),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         };
     }
@@ -69,6 +70,7 @@ impl TabViewer for GmyTabViewer {
     fn id(&mut self, tab: &mut Self::Tab) -> egui::Id {
         match tab {
             GmyEditorTab::CharEditor(ce) => egui::Id::from(format!("char_editor_{}", ce.id)),
+            GmyEditorTab::ParserEditor(pe) => egui::Id::from(format!("parser_editor")),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         }
     }

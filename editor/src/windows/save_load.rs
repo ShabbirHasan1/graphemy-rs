@@ -52,7 +52,6 @@ impl SaveLoadState {
         cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
         cur_filename: &mut Option<std::path::PathBuf>,
         typesetter: &mut typeset_editor::Typesetter,
-        parser_editor: &mut parser_editor::ParserEditor,
         settings_window: &mut settings_window::SettingsWindow,
         modified: &mut bool,
         session: &mut SessionState,
@@ -65,7 +64,6 @@ impl SaveLoadState {
                 *cur_file = Some(Rc::new(RefCell::new(SaveFile::default())));
                 *cur_filename = None;
                 typesetter.clear();
-                parser_editor.clear();
                 settings_window.close();
                 *self = Self::Idle;
             }
@@ -90,7 +88,6 @@ impl SaveLoadState {
                                         cur_file,
                                         cur_filename,
                                         typesetter,
-                                        parser_editor,
                                         settings_window,
                                     );
                                 }
@@ -117,7 +114,6 @@ impl SaveLoadState {
                                 cur_file,
                                 cur_filename,
                                 typesetter,
-                                parser_editor,
                                 settings_window,
                             );
                         }
@@ -157,7 +153,6 @@ impl SaveLoadState {
                             cur_file,
                             cur_filename,
                             typesetter,
-                            parser_editor,
                             settings_window,
                         );
                     } else {
@@ -176,7 +171,6 @@ impl SaveLoadState {
                             Ok(mut savefile) => {
                                 savefile.characters.repair();
                                 typesetter.clear();
-                                parser_editor.clear();
                                 settings_window.close();
                                 *cur_file = Some(Rc::new(RefCell::new(savefile)));
                                 *modified = false;
@@ -197,7 +191,6 @@ impl SaveLoadState {
                     Ok(mut savefile) => {
                         savefile.characters.repair();
                         typesetter.clear();
-                        parser_editor.clear();
                         settings_window.close();
                         *cur_file = Some(Rc::new(RefCell::new(savefile)));
                         *modified = false;
@@ -236,7 +229,6 @@ impl SaveLoadState {
         cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
         cur_filename: &mut Option<std::path::PathBuf>,
         typesetter: &mut typeset_editor::Typesetter,
-        parser_editor: &mut parser_editor::ParserEditor,
         settings_window: &mut settings_window::SettingsWindow,
     ) {
         match next {
@@ -245,7 +237,6 @@ impl SaveLoadState {
                 *cur_file = None;
                 *cur_filename = None;
                 typesetter.clear();
-                parser_editor.clear();
                 settings_window.close();
                 let mut dialog = egui_file::FileDialog::open_file(None).apply_settings();
                 dialog.open();
@@ -255,7 +246,6 @@ impl SaveLoadState {
                 *cur_file = None;
                 *cur_filename = None;
                 typesetter.clear();
-                parser_editor.clear();
                 settings_window.close();
                 *self = Self::LoadFrom(filename)
             }
@@ -264,7 +254,6 @@ impl SaveLoadState {
                 *cur_file = None;
                 *cur_filename = None;
                 typesetter.clear();
-                parser_editor.clear();
                 settings_window.close();
                 *self = Self::Idle;
             }
@@ -272,7 +261,6 @@ impl SaveLoadState {
                 *cur_file = None;
                 *cur_filename = None;
                 typesetter.clear();
-                parser_editor.clear();
                 settings_window.close();
                 *self = Self::New;
             }

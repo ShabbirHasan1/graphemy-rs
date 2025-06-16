@@ -13,6 +13,10 @@ use crate::{
     },
 };
 
+pub enum MenuCommand {
+    OpenParser,
+}
+
 /// Renders the top menu bar
 pub fn show(
     cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
@@ -20,15 +24,15 @@ pub fn show(
     modified: bool,
     save_load: &mut save_load::SaveLoadState,
     typesetter: &mut typeset_editor::Typesetter,
-    parser_editor: &mut parser_editor::ParserEditor,
     settings_window: &mut settings_window::SettingsWindow,
     charts_window: &mut chart_editor::ChartEditor,
     help_window: &mut help_window::HelpWindow,
     session: &session::SessionState,
     ctx: &egui::Context,
-) {
+) -> Option<MenuCommand> {
     let file_active = cur_file.is_some();
     let mut schedule_close = false;
+    let mut cmd = None;
     egui::TopBottomPanel::top("menubar").show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.menu_button("File", |ui| {
@@ -77,11 +81,7 @@ pub fn show(
                     typesetter.open(&cur_file.as_ref().unwrap().borrow().settings, ctx);
                 }
                 if ui.button("Parsing").clicked() {
-                    parser_editor.open = true;
-                    ctx.move_to_top(egui::LayerId::new(
-                        egui::Order::Middle,
-                        egui::Id::from("Parsing"),
-                    ));
+                    cmd = Some(MenuCommand::OpenParser)
                 }
                 if ui.button("Settings").clicked() {
                     settings_window.open(
@@ -120,9 +120,9 @@ pub fn show(
             if schedule_close {
                 *cur_file = None;
                 typesetter.clear();
-                parser_editor.clear();
                 settings_window.close();
             }
         });
     });
+    cmd
 }
