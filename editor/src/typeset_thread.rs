@@ -11,6 +11,22 @@ pub enum TypesetResultRef {
     Chart(String),
 }
 
+impl TypesetResultRef {
+    pub fn is_empty(&self) -> bool {
+        match self {
+            Self::Normal(s) => s.is_empty(),
+            _ => false,
+        }
+    }
+
+    pub fn to_string(&self) -> String {
+        match self {
+            Self::Normal(s) => s.clone(),
+            _ => "".to_string(),
+        }
+    }
+}
+
 pub type TypesetCache = LruCache<TypesetResultRef, Result<(SVG, egui::TextureHandle), String>>;
 
 pub enum TypesetTask {

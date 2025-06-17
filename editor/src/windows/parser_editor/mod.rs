@@ -7,6 +7,7 @@ use graphemy::{
 };
 
 use crate::{
+    file_handle::FileHandle,
     syntax,
     util::{self, modal_body, modal_buttons, GmyWidgets},
 };
@@ -29,8 +30,7 @@ pub struct ParserEditor {
     /// An attempted action canceled by the current rule being modified
     action: Option<ParserEditAction>,
     modified: bool,
-    savefile: Rc<RefCell<SaveFile>>,
-    file_modified: Rc<RefCell<bool>>,
+    savefile: FileHandle,
     pub focused: bool,
 }
 
@@ -44,7 +44,7 @@ enum ParserEditAction {
 
 impl ParserEditor {
     /// Creates the parser editor window
-    pub fn new(savefile: Rc<RefCell<SaveFile>>, file_modified: Rc<RefCell<bool>>) -> Self {
+    pub fn new(savefile: FileHandle) -> Self {
         Self {
             display_rule: None,
             sel_rule: None,
@@ -55,7 +55,6 @@ impl ParserEditor {
             action: None,
             modified: false,
             savefile,
-            file_modified,
             focused: false,
         }
     }
@@ -82,10 +81,12 @@ impl ParserEditor {
             self.action = Some(ParserEditAction::New(rule_type))
         } else {
             let num_rules = self.savefile.borrow().parser.rules.len();
-            self.savefile.borrow_mut().parser.rules.push((
-                format!("rule{}", num_rules),
-                parsing::ParserRule::new(rule_type),
-            ));
+            self.savefile.modify(|sf| {
+                sf.parser.rules.push((
+                    format!("rule{}", num_rules),
+                    parsing::ParserRule::new(rule_type),
+                ))
+            });
             self.select(num_rules, true);
         }
     }
@@ -95,35 +96,18 @@ impl ParserEditor {
         if self.modified && !force {
             self.action = Some(ParserEditAction::Swap(idx_a, idx_b))
         } else {
-            let temp = self
-                .savefile
-                .borrow()
-                .parser
-                .rules
-                .get(idx_a)
-                .unwrap()
-                .clone();
-            *self
-                .savefile
-                .borrow_mut()
-                .parser
-                .rules
-                .get_mut(idx_a)
-                .unwrap() = self
-                .savefile
-                .borrow()
-                .parser
-                .rules
-                .get(idx_b)
-                .unwrap()
-                .clone();
-            *self
-                .savefile
-                .borrow_mut()
-                .parser
-                .rules
-                .get_mut(idx_b)
-                .unwrap() = temp;
+            self.savefile.modify(|sf| {
+                let temp = sf.parser.rules.get(idx_a).unwrap().clone();
+                *sf.parser.rules.get_mut(idx_a).unwrap() = self
+                    .savefile
+                    .borrow()
+                    .parser
+                    .rules
+                    .get(idx_b)
+                    .unwrap()
+                    .clone();
+                *sf.parser.rules.get_mut(idx_b).unwrap() = temp
+            });
             self.select(idx_b, force);
         }
     }
@@ -349,7 +333,9 @@ impl ParserEditor {
                     }
                     _ => {}
                 };
-                self.savefile.borrow_mut().parser.rules.remove(del_idx);
+                self.savefile.modify(|sf| {
+                    sf.parser.rules.remove(del_idx);
+                });
             }
         }
 
@@ -407,24 +393,25 @@ impl ParserEditor {
     /// Saves the currently displayed rule to the parser
     fn save(&mut self) {
         if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
-            let parser = &mut self.savefile.borrow_mut().parser;
-            let (ref mut rule_name, ref mut rule) =
-                parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();
-            *rule_name = name.clone();
-            match rule.rule_type {
-                ParseRuleType::Ebnf | ParseRuleType::Number => {
-                    if let Some(ch) = display_str.chars().last() {
-                        if ch != '\n' {
-                            display_str.push('\n')
+            self.savefile.modify(|sf| {
+                let parser = &mut sf.parser;
+                let (ref mut rule_name, ref mut rule) =
+                    parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();
+                *rule_name = name.clone();
+                match rule.rule_type {
+                    ParseRuleType::Ebnf | ParseRuleType::Number => {
+                        if let Some(ch) = display_str.chars().last() {
+                            if ch != '\n' {
+                                display_str.push('\n')
+                            }
                         }
                     }
+                    _ => {}
                 }
-                _ => {}
-            }
-            rule.spec = display_str.clone();
-            rule.rule_type = *rule_type;
-            self.modified = false;
-            *self.file_modified.borrow_mut() = true;
+                rule.spec = display_str.clone();
+                rule.rule_type = *rule_type;
+                self.modified = false;
+            });
         }
     }
 }

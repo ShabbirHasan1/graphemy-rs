@@ -1,7 +1,10 @@
 use egui_dock::TabViewer;
 
 use crate::windows::{
-    char_editor::CharEditor, parser_editor::ParserEditor, settings_window::SettingsWindow,
+    char_editor::CharEditor,
+    parser_editor::ParserEditor,
+    settings_window::SettingsWindow,
+    typeset_editor::{TypesetInput, TypesetPreview},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -9,12 +12,16 @@ pub enum GmyEditorTabType {
     CharEditor,
     ParserEditor,
     Settings,
+    TypesetInput,
+    TypesetPreview,
 }
 
 pub enum GmyEditorTab {
     CharEditor(CharEditor),
     ParserEditor(ParserEditor),
     Settings(SettingsWindow),
+    TypesetInput(TypesetInput),
+    TypesetPreview(TypesetPreview),
     SearchDummy(GmyEditorTabType, String),
 }
 
@@ -24,6 +31,8 @@ impl GmyEditorTab {
             Self::CharEditor(ce) => ce.focused = true,
             Self::ParserEditor(pe) => pe.focused = true,
             Self::Settings(settings) => settings.focused = true,
+            Self::TypesetInput(ti) => ti.focused = true,
+            Self::TypesetPreview(_) => {}
             Self::SearchDummy(_, _) => {}
         }
     }
@@ -33,6 +42,8 @@ impl GmyEditorTab {
             Self::CharEditor(ce) => ce.focused = false,
             Self::ParserEditor(pe) => pe.focused = false,
             Self::Settings(settings) => settings.focused = false,
+            Self::TypesetInput(ti) => ti.focused = false,
+            Self::TypesetPreview(_) => {}
             Self::SearchDummy(_, _) => {}
         }
     }
@@ -49,6 +60,14 @@ impl PartialEq for GmyEditorTab {
             | (Self::SearchDummy(GmyEditorTabType::ParserEditor, _), Self::ParserEditor(_)) => true,
             (Self::Settings(_), Self::SearchDummy(GmyEditorTabType::Settings, _))
             | (Self::SearchDummy(GmyEditorTabType::Settings, _), Self::Settings(_)) => true,
+            (Self::TypesetInput(ti), Self::SearchDummy(GmyEditorTabType::TypesetInput, id))
+            | (Self::SearchDummy(GmyEditorTabType::TypesetInput, id), Self::TypesetInput(ti)) => {
+                ti.id.to_string() == *id
+            }
+            (Self::TypesetPreview(tp), Self::SearchDummy(GmyEditorTabType::TypesetPreview, id))
+            | (Self::SearchDummy(GmyEditorTabType::TypesetPreview, id), Self::TypesetPreview(tp)) => {
+                tp.id.to_string() == *id
+            }
             _ => false,
         }
     }
@@ -64,6 +83,8 @@ impl TabViewer for GmyTabViewer {
             GmyEditorTab::CharEditor(ce) => ce.title().into(),
             GmyEditorTab::ParserEditor(_) => "Parsing".into(),
             GmyEditorTab::Settings(_) => "Settings".into(),
+            GmyEditorTab::TypesetInput(ti) => format!("Typeset Input {}", ti.id).into(),
+            GmyEditorTab::TypesetPreview(tp) => format!("Typeset Output {}", tp.id).into(),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         }
     }
@@ -73,6 +94,8 @@ impl TabViewer for GmyTabViewer {
             GmyEditorTab::CharEditor(ce) => ce.show(ui),
             GmyEditorTab::ParserEditor(pe) => pe.show(ui),
             GmyEditorTab::Settings(settings) => settings.show(ui),
+            GmyEditorTab::TypesetInput(ti) => ti.show(ui),
+            GmyEditorTab::TypesetPreview(tp) => tp.show(ui),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         };
     }
@@ -82,6 +105,10 @@ impl TabViewer for GmyTabViewer {
             GmyEditorTab::CharEditor(ce) => egui::Id::from(format!("char_editor_{}", ce.id)),
             GmyEditorTab::ParserEditor(_) => egui::Id::from("parser_editor"),
             GmyEditorTab::Settings(_) => egui::Id::from("settings"),
+            GmyEditorTab::TypesetInput(ti) => egui::Id::from(format!("typeset_input_{}", ti.id)),
+            GmyEditorTab::TypesetPreview(tp) => {
+                egui::Id::from(format!("typeset_preview_{}", tp.id))
+            }
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         }
     }

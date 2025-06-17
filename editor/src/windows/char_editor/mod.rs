@@ -10,7 +10,10 @@ use structure_edit::StructureEditor;
 
 use graphemy::{character::*, SaveFile};
 
-use crate::util::{self, modal_body, modal_buttons, GmyWidgets};
+use crate::{
+    file_handle::FileHandle,
+    util::{self, modal_body, modal_buttons, GmyWidgets},
+};
 
 /// Representation of a component selection used by component panel and details panel
 #[derive(PartialEq)]
@@ -50,19 +53,13 @@ pub struct CharEditor {
     try_save: bool,
     /// Flag to try closing, showing a confirmation dialog when `modified`
     try_close: bool,
-    savefile: Rc<RefCell<SaveFile>>,
-    file_modified: Rc<RefCell<bool>>,
+    savefile: FileHandle,
     pub focused: bool,
 }
 
 impl CharEditor {
     /// Opens a character from the character library if it exists
-    pub fn with_char(
-        name: &String,
-        id: i32,
-        savefile: Rc<RefCell<SaveFile>>,
-        modified: Rc<RefCell<bool>>,
-    ) -> Option<Self> {
+    pub fn with_char(name: &String, id: i32, savefile: FileHandle) -> Option<Self> {
         let character = savefile.borrow().characters.get(name)?.clone();
         let variant = character.variants.first()?;
         let char_bb = variant.structure.get_default_bb().unwrap_or_default();
@@ -85,13 +82,12 @@ impl CharEditor {
             try_save: false,
             try_close: false,
             savefile,
-            file_modified: modified,
             focused: false,
         })
     }
 
     /// Creates an editor window with a new character
-    pub fn new(id: i32, sf: Rc<RefCell<SaveFile>>, modified: Rc<RefCell<bool>>) -> Self {
+    pub fn new(id: i32, sf: FileHandle) -> Self {
         let _sf = sf.clone();
         let savefile = sf.borrow();
         let char_def = CharDefinition::new(&savefile.settings);
@@ -112,7 +108,6 @@ impl CharEditor {
             try_save: false,
             try_close: false,
             savefile: _sf,
-            file_modified: modified,
             focused: false,
         }
     }
@@ -351,7 +346,7 @@ impl CharEditor {
         if !force
             && self
                 .savefile
-                .borrow_mut()
+                .borrow()
                 .characters
                 .contains_key(&self.char_name)
             && self
@@ -363,26 +358,27 @@ impl CharEditor {
         } else {
             if let Some(pn) = self.prev_name.as_ref() {
                 if *pn != self.char_name {
-                    self.savefile.borrow_mut().characters.rename(
-                        self.char_name.clone(),
-                        pn,
-                        Some(self.character.clone()),
-                    );
+                    self.savefile.modify(|sf| {
+                        sf.characters.rename(
+                            self.char_name.clone(),
+                            pn,
+                            Some(self.character.clone()),
+                        )
+                    })
                 } else {
-                    self.savefile
-                        .borrow_mut()
-                        .characters
-                        .update(&self.char_name, self.character.clone());
+                    self.savefile.modify(|sf| {
+                        sf.characters
+                            .update(&self.char_name, self.character.clone())
+                    });
                 }
             } else {
-                self.savefile
-                    .borrow_mut()
-                    .characters
-                    .insert(self.char_name.clone(), self.character.clone());
+                self.savefile.modify(|sf| {
+                    sf.characters
+                        .insert(self.char_name.clone(), self.character.clone());
+                });
             }
             self.prev_name = Some(self.char_name.clone());
             self.modified = false;
-            *self.file_modified.borrow_mut() = true;
             true
         }
     }

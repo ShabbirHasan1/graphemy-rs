@@ -1,294 +1,211 @@
-use std::sync::mpsc;
-
-use graphemy::{
-    character::{self, CharContext, CharLibrary},
-    layout::{self, render::RenderSettings, TypesetSettings},
-    parsing::{self, ParsedCharacter},
-    settings::{self, FileSettings},
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::{mpsc, Arc, Mutex},
 };
 
-use svg::node::element::SVG;
+use graphemy::{
+    layout::{render::RenderSettings, TypesetSettings},
+    settings::FileSettings,
+    OutputSize,
+};
 
-use crate::util;
+use crate::{
+    typeset_thread::{TypesetCache, TypesetResultRef, TypesetTask},
+    util,
+};
 
 use super::export::ExportModal;
 
-struct RenderTask {
-    text: String,
-    input: Vec<ParsedCharacter>,
-    library: CharLibrary,
-    settings: FileSettings,
-    render_settings: RenderSettings,
-    typeset_settings: TypesetSettings,
-}
-
 /// The typesetter window state
-pub struct Typesetter {
-    /// Whether the window is currently open
-    open: bool,
+pub struct TypesetInput {
+    pub id: usize,
+    pub focused: bool,
     /// The text entered to typeset
-    text: String,
-    /// The channel used to send requests to the render thread
-    render_req: mpsc::SyncSender<RenderTask>,
-    /// The channel used to receive SVG results from the render thread
-    svg_resp: mpsc::Receiver<SVG>,
-    /// The channel used to receive rendered results from the render thread
-    texture_resp: mpsc::Receiver<egui::TextureHandle>,
-    /// The channel used to receive error information from the render thread
-    err_resp: mpsc::Receiver<String>,
-    /// A handle to the texture which the text is rendered to
-    texture_handle: Option<egui::TextureHandle>,
-    /// A cached SVG typesetting result for the exporter
-    result_cache: Option<SVG>,
+    text: Rc<RefCell<TypesetResultRef>>,
+    needs_redraw: bool,
     /// The export dialog
     exporter: Option<ExportModal>,
-    /// Whether the output needs to be redrawn
-    needs_redraw: bool,
-    /// Whether there is currently a pending render running
-    redrawing: bool,
-    /// String to display if parsing or rendering failed
-    err_str: Option<String>,
-    /// The size used for automatic linebreaks
-    typeset_settings: TypesetSettings,
     /// Whether the render settings panel is open
     settings_open: bool,
+    /// Typesetting settings
+    typeset_settings: TypesetSettings,
     /// The current render settings
-    render_settings: Option<RenderSettings>,
+    render_settings: RenderSettings,
+    typeset_tasks: mpsc::SyncSender<TypesetTask>,
+    cache: Arc<Mutex<TypesetCache>>,
+    size: Rc<RefCell<(f32, f32)>>,
 }
 
-impl Typesetter {
-    /// Creates the typesetting window. The egui context is required to allow the spawned typesetter thread to request redraws.
-    pub fn new(ctx: &egui::Context) -> Self {
-        let render_ctx = ctx.clone();
-        let (render_req, render_rec) = mpsc::sync_channel::<RenderTask>(0);
-        let (svg_send, svg_resp) = mpsc::channel();
-        let (texture_send, texture_resp) = mpsc::channel();
-        let (err_send, err_resp) = mpsc::channel();
+pub struct TypesetPreview {
+    pub id: usize,
+    reference: Rc<RefCell<TypesetResultRef>>,
+    cache: Arc<Mutex<TypesetCache>>,
+    size: Rc<RefCell<(f32, f32)>>,
+}
 
-        std::thread::spawn(move || loop {
-            if let Ok(task) = render_rec.recv() {
-                let mut context = CharContext::new(&task.input);
-                let (chars, errs) = layout::typeset::typeset(
-                    &task.library,
-                    &mut context,
-                    &task.settings,
-                    task.typeset_settings,
-                );
-                if !errs.is_empty() {
-                    let err_strs = errs.iter().map(|e| format!("{e}")).collect::<Vec<_>>();
-                    let _ =
-                        err_send.send(format!("errors in typesetting:\n{}", err_strs.join("\n")));
-                };
-                match layout::render::svg(chars, task.render_settings, &task.settings) {
-                    Ok(tree) => {
-                        let options = resvg::usvg::Options::default();
-                        let pixmap = layout::render::pixels(&tree, &options);
-                        let image = egui::ColorImage::from_rgba_unmultiplied(
-                            [pixmap.width() as _, pixmap.height() as _],
-                            pixmap.data(),
-                        );
-                        let _ = texture_send.send(render_ctx.load_texture(
-                            task.text.clone(),
-                            image,
-                            egui::TextureOptions::default(),
-                        ));
-                        let _ = svg_send.send(tree);
-                    }
-                    Err(e) => {
-                        let _ = err_send.send(format!("layout error: {e:?}"));
-                    }
-                }
-                render_ctx.request_repaint();
-            }
-        });
-
-        Typesetter {
-            open: false,
-            text: "".to_string(),
-            render_req,
-            svg_resp,
-            texture_resp,
-            err_resp,
-            texture_handle: None,
-            result_cache: None,
-            exporter: None,
+impl TypesetInput {
+    pub fn new(
+        id: usize,
+        tasks: mpsc::SyncSender<TypesetTask>,
+        cache: Arc<Mutex<TypesetCache>>,
+        settings: &FileSettings,
+    ) -> (TypesetInput, TypesetPreview) {
+        let text = Rc::new(RefCell::new(TypesetResultRef::Normal(String::new())));
+        let size = Rc::new(RefCell::new((100.0, 100.0)));
+        let preview = TypesetPreview {
+            id,
+            reference: text.clone(),
+            cache: cache.clone(),
+            size: size.clone(),
+        };
+        let input = TypesetInput {
+            id,
+            focused: false,
+            text,
             needs_redraw: false,
-            redrawing: false,
-            err_str: None,
-            typeset_settings: TypesetSettings::default(),
+            exporter: None,
             settings_open: false,
-            render_settings: None,
-        }
-    }
-
-    /// Clears the state when closing the window
-    pub fn clear(&mut self) {
-        self.open = false;
-        self.text = "".to_string();
-        self.texture_handle = None;
-        self.result_cache = None;
-        self.needs_redraw = false;
-        self.err_str = None;
-    }
-
-    /// Opens the typeset editor
-    pub fn open(&mut self, settings: &FileSettings, ctx: &egui::Context) {
-        self.open = true;
-        self.typeset_settings = settings.typeset.clone();
-        let gui_id = egui::Id::new("typeset_editor_window");
-        ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, gui_id));
+            typeset_settings: settings.typeset.clone(),
+            render_settings: RenderSettings::new(settings),
+            typeset_tasks: tasks,
+            cache,
+            size,
+        };
+        (input, preview)
     }
 
     /// Renders the typesetter window
-    pub fn show(
-        &mut self,
-        ctx: &egui::Context,
-        library: &character::CharLibrary,
-        parser: &parsing::CharParser,
-        settings: &settings::FileSettings,
-    ) {
-        if !self.open {
-            return;
-        }
-        if self.render_settings.is_none() {
-            // init render settings
-            self.render_settings = Some(RenderSettings::new(settings));
-        }
-        let gui_id = egui::Id::new("typeset_editor_window");
-        let focused = ctx.top_layer_id() == Some(egui::LayerId::new(egui::Order::Middle, gui_id));
-        if !focused {
+    pub fn show(&mut self, ui: &mut egui::Ui) {
+        if !self.focused {
             self.settings_open = false;
         }
-        egui::Window::new("Typeset")
-            .id(gui_id)
-            .open(&mut self.open)
-            .min_width(350.0)
-            .show(ctx, |ui| {
-                egui::TopBottomPanel::top("typeset_top_panel").show_inside(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        if ui.text_edit_multiline(&mut self.text).changed() {
-                            self.needs_redraw = true;
-                        }
-                        ui.vertical(|ui| {
-                            if ui.button("↻").on_hover_text("Redraw").clicked() {
-                                self.needs_redraw = true;
-                            }
-                            let settings_button = ui.button("⚙").on_hover_text("Typeset Settings");
-                            if settings_button.clicked() {
-                                self.settings_open = !self.settings_open;
-                            }
-                            if self.settings_open {
-                                util::popup_panel(
-                                    "typeset_settings_panel",
-                                    &settings_button,
-                                    ui,
-                                    |ui| {
-                                        self.needs_redraw |= util::show_typeset_settings(
-                                            "typeset_typeset_settings",
-                                            &mut self.typeset_settings,
-                                            ui,
-                                        );
-                                        ui.separator();
-                                        self.needs_redraw |= util::show_render_settings(
-                                            self.render_settings.as_mut().unwrap(),
-                                            "typeset_render_settings",
-                                            Some(&self.text),
-                                            ui,
-                                        );
-                                        ui.separator();
-                                        if ui.button("close").clicked() {
-                                            self.settings_open = false;
-                                        }
-                                    },
-                                );
-                            }
-                            if ui.button("🗑").on_hover_text("Clear Text").clicked() {
-                                self.text = "".to_string();
-                                self.texture_handle = None;
-                                self.result_cache = None;
-                                self.err_str = None;
-                            }
-                        });
-                        if ui
-                            .add_enabled(
-                                self.result_cache.is_some(),
-                                egui::Button::new("Export").min_size((70.0, 60.0).into()),
-                            )
-                            .clicked()
-                        {
-                            self.exporter = Some(ExportModal::open(
-                                self.result_cache.as_ref().unwrap().clone(),
-                            ));
+        // egui::Window::new("Typeset")
+        //     .id(gui_id)
+        //     .open(&mut self.open)
+        //     .min_width(350.0)
+        //     .show(ctx, |ui| {
+        ui.horizontal(|ui| {
+            let mut dummy = String::new();
+            let mut input_ref = self.text.borrow_mut();
+            let text_ref = if let TypesetResultRef::Normal(ref mut s) = *input_ref {
+                s
+            } else {
+                &mut dummy
+            };
+            if ui.text_edit_multiline(text_ref).changed() {
+                self.needs_redraw = true;
+            }
+            ui.vertical(|ui| {
+                if ui.button("↻").on_hover_text("Redraw").clicked() {
+                    self.needs_redraw = true;
+                }
+                let settings_button = ui.button("⚙").on_hover_text("Typeset Settings");
+                if settings_button.clicked() {
+                    self.settings_open = !self.settings_open;
+                }
+                if self.settings_open {
+                    util::popup_panel("typeset_settings_panel", &settings_button, ui, |ui| {
+                        self.needs_redraw |= util::show_typeset_settings(
+                            "typeset_typeset_settings",
+                            &mut self.typeset_settings,
+                            ui,
+                        );
+                        ui.separator();
+                        self.needs_redraw |= util::show_render_settings(
+                            &mut self.render_settings,
+                            "typeset_render_settings",
+                            Some(&text_ref),
+                            ui,
+                        );
+                        ui.separator();
+                        if ui.button("close").clicked() {
+                            self.settings_open = false;
                         }
                     });
-                });
+                }
+                if ui.button("🗑").on_hover_text("Clear Text").clicked() {
+                    *self.text.borrow_mut() = TypesetResultRef::Normal("".to_string());
+                }
+            });
+            let res_available = if let Ok(mut cache) = self.cache.try_lock() {
+                matches!(cache.get(&input_ref), Some(Ok(_)))
+            } else {
+                false
+            };
+            if ui
+                .add_enabled(
+                    res_available,
+                    egui::Button::new("Export").min_size((70.0, 60.0).into()),
+                )
+                .clicked()
+            {
+                self.exporter = Some(ExportModal::open(
+                    self.cache
+                        .lock()
+                        .unwrap()
+                        .get(&input_ref)
+                        .as_ref()
+                        .unwrap()
+                        .as_ref()
+                        .unwrap()
+                        .0
+                        .clone(),
+                ));
+            }
+        });
 
-                let (w, h) = (ui.available_width(), ui.available_height());
+        if self.needs_redraw {
+            let (w, h) = *self.size.borrow();
+            self.render_settings.size = OutputSize::MaxRect(w, h);
+            if let Ok(_) = self.typeset_tasks.send(TypesetTask::Normal(
+                self.text.borrow().to_string(),
+                self.typeset_settings.clone(),
+                self.render_settings.clone(),
+            )) {
+                self.needs_redraw = false;
+            };
+        };
 
-                if let Some(texture) = self.texture_handle.as_ref() {
+        let close_exporter = if let Some(e) = self.exporter.as_mut() {
+            !e.show(ui.ctx())
+        } else {
+            false
+        };
+        if close_exporter {
+            self.exporter = None;
+        }
+        //});
+    }
+}
+
+impl TypesetPreview {
+    pub fn show(&mut self, ui: &mut egui::Ui) {
+        *self.size.borrow_mut() = (ui.available_width() * 0.95, ui.available_height() * 0.95);
+
+        if let Ok(mut cache_lock) = self.cache.try_lock() {
+            match cache_lock.get(&self.reference.borrow()) {
+                Some(Ok((_, texture))) => {
                     ui.add(
                         egui::Image::new(egui::ImageSource::Texture(
                             egui::load::SizedTexture::from_handle(texture),
                         ))
                         .fit_to_fraction((0.95, 0.95).into()),
-                    )
-                    .on_hover_text(self.err_str.as_ref().cloned().unwrap_or("".to_string()));
+                    );
+                    //.on_hover_text(self.err_str.as_ref().cloned().unwrap_or("".to_string()));
                     ui.allocate_space(ui.available_size());
-                } else if let Some(s) = self.err_str.as_ref() {
+                }
+                Some(Err(s)) => {
                     ui.add_sized(ui.available_size(), egui::Label::new(s));
-                } else if self.redrawing {
-                    ui.add_sized(ui.available_size(), egui::Spinner::new());
-                } else {
-                    ui.allocate_space(ui.available_size());
                 }
-
-                if self.needs_redraw && !self.redrawing {
-                    self.texture_handle = None;
-                    self.result_cache = None;
-                    match parser.parse(&self.text) {
-                        Ok(pchars) => {
-                            self.err_str = None;
-                            let rs = self.render_settings.as_mut().unwrap();
-                            rs.size = layout::render::OutputSize::MaxRect(w, h);
-
-                            if let Ok(_) = self.render_req.send(RenderTask {
-                                text: self.text.clone(),
-                                input: pchars,
-                                library: library.clone(),
-                                settings: settings.clone(),
-                                render_settings: rs.clone(),
-                                typeset_settings: self.typeset_settings.clone(),
-                            }) {
-                                self.redrawing = true;
-                                self.needs_redraw = false;
-                            }
-                        }
-                        Err(err) => {
-                            println!("{:?}", err);
-                            self.err_str = Some(format!("parse error: {err}"));
-                        }
-                    };
-                };
-
-                let close_exporter = if let Some(e) = self.exporter.as_mut() {
-                    !e.show(ctx)
-                } else {
-                    false
-                };
-                if close_exporter {
-                    self.exporter = None;
+                None => {
+                    if self.reference.borrow().is_empty() {
+                        ui.allocate_space(ui.available_size());
+                    } else {
+                        ui.add_sized(ui.available_size(), egui::Spinner::new());
+                    }
                 }
-
-                if let Ok(svg) = self.svg_resp.try_recv() {
-                    self.result_cache = Some(svg);
-                }
-                if let Ok(tex) = self.texture_resp.try_recv() {
-                    self.texture_handle = Some(tex);
-                    self.redrawing = false;
-                }
-                if let Ok(err) = self.err_resp.try_recv() {
-                    self.err_str = Some(err);
-                }
-            });
+            }
+        }
     }
 }

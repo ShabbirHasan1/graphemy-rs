@@ -7,6 +7,7 @@ use std::{
 use graphemy::SaveFile;
 
 use crate::{
+    file_handle::FileHandle,
     session,
     windows::{
         chart_editor, help_window, parser_editor, save_load, settings_window, typeset_editor,
@@ -16,15 +17,14 @@ use crate::{
 pub enum MenuCommand {
     OpenParser,
     OpenSettings,
+    OpenTypesetter,
 }
 
 /// Renders the top menu bar
 pub fn show(
-    cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
+    cur_file: &mut Option<FileHandle>,
     cur_filename: &mut Option<path::PathBuf>,
-    modified: bool,
     save_load: &mut save_load::SaveLoadState,
-    typesetter: &mut typeset_editor::Typesetter,
     charts_window: &mut chart_editor::ChartEditor,
     help_window: &mut help_window::HelpWindow,
     session: &session::SessionState,
@@ -33,6 +33,7 @@ pub fn show(
     let file_active = cur_file.is_some();
     let mut schedule_close = false;
     let mut cmd = None;
+    let modified = cur_file.as_ref().map(|fh| fh.modified()).unwrap_or(false);
     egui::TopBottomPanel::top("menubar").show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.menu_button("File", |ui| {
@@ -78,7 +79,8 @@ pub fn show(
 
             ui.add_enabled_ui(file_active, |ui| {
                 if ui.button("Typeset").clicked() {
-                    typesetter.open(&cur_file.as_ref().unwrap().borrow().settings, ctx);
+                    //typesetter.open(&cur_file.as_ref().unwrap().borrow().settings, ctx);
+                    cmd = Some(MenuCommand::OpenTypesetter)
                 }
                 if ui.button("Parsing").clicked() {
                     cmd = Some(MenuCommand::OpenParser)
@@ -112,7 +114,6 @@ pub fn show(
 
             if schedule_close {
                 *cur_file = None;
-                typesetter.clear();
             }
         });
     });

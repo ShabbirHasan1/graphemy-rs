@@ -8,7 +8,7 @@ use graphemy::{
     SaveFile,
 };
 
-use crate::util;
+use crate::{file_handle::FileHandle, util};
 
 /// The settings window state
 pub struct SettingsWindow {
@@ -26,8 +26,7 @@ pub struct SettingsWindow {
     linebreak_allowed_local: String,
     /// The currently active tab
     active_tab: SettingsTab,
-    savefile: Rc<RefCell<SaveFile>>,
-    file_modified: Rc<RefCell<bool>>,
+    savefile: FileHandle,
 }
 
 #[derive(Debug, PartialEq)]
@@ -42,7 +41,7 @@ enum SettingsTab {
 
 impl SettingsWindow {
     /// Creates the settings window
-    pub fn new(savefile: Rc<RefCell<SaveFile>>, file_modified: Rc<RefCell<bool>>) -> Self {
+    pub fn new(savefile: FileHandle) -> Self {
         Self {
             focused: false,
             local_state: savefile.borrow().settings.clone(),
@@ -67,7 +66,6 @@ impl SettingsWindow {
             },
             active_tab: SettingsTab::General,
             savefile: savefile.clone(),
-            file_modified: file_modified.clone(),
         }
     }
 
@@ -141,12 +139,12 @@ impl SettingsWindow {
 
     /// Copies the local copy of the settings back to the main save data
     fn save(&mut self) {
-        self.savefile.borrow_mut().settings = self.local_state.clone();
-        self.savefile.borrow_mut().metadata = self.local_metadata.clone();
-        self.savefile.borrow_mut().settings.stroke_settings =
-            self.strokes_local.clone().into_iter().collect();
-        self.savefile.borrow_mut().settings.pens = self.pens_local.clone().into_iter().collect();
-        *self.file_modified.borrow_mut() = true;
+        self.savefile.modify(|sf| {
+            sf.settings = self.local_state.clone();
+            sf.metadata = self.local_metadata.clone();
+            sf.settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
+            sf.settings.pens = self.pens_local.clone().into_iter().collect();
+        });
     }
 
     fn show_metadata(&mut self, ui: &mut egui::Ui) {

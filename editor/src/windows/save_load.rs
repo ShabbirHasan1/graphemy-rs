@@ -1,13 +1,13 @@
-use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::mpsc};
 
 use graphemy::save::{LoadError, SaveFile};
 
 use crate::{
+    file_handle::FileHandle,
     session::SessionState,
+    typeset_thread::TypesetTask,
     util::{self, modal_body, modal_buttons, GmyWidgets},
 };
-
-use super::{parser_editor, settings_window, typeset_editor};
 
 /// The possible states of the save/load dialogs
 pub enum SaveLoadState {
@@ -49,20 +49,17 @@ impl SaveLoadState {
     /// Shows any dialogs relating to saving and loading files
     pub fn show(
         &mut self,
-        cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
+        cur_file: &mut Option<FileHandle>,
         cur_filename: &mut Option<std::path::PathBuf>,
-        typesetter: &mut typeset_editor::Typesetter,
-        modified: &mut bool,
         session: &mut SessionState,
+        typeset_thread: &mpsc::SyncSender<TypesetTask>,
         ctx: &egui::Context,
     ) {
         match self {
             Self::Idle => {}
             Self::New => {
-                *modified = false;
-                *cur_file = Some(Rc::new(RefCell::new(SaveFile::default())));
+                *cur_file = Some(FileHandle::new(SaveFile::default(), typeset_thread.clone()));
                 *cur_filename = None;
-                typesetter.clear();
                 *self = Self::Idle;
             }
             Self::SaveOnClose(next) => {
@@ -80,13 +77,7 @@ impl SaveLoadState {
                                 (Some(savefile), Some(filename)) => {
                                     let _ = savefile.borrow().save(filename);
                                     session.access_file(filename);
-                                    self.go_next(
-                                        Some(next.clone()),
-                                        ctx,
-                                        cur_file,
-                                        cur_filename,
-                                        typesetter,
-                                    );
+                                    self.go_next(Some(next.clone()), ctx, cur_file, cur_filename);
                                 }
                                 (Some(_), None) => {
                                     let mut dialog = egui_file::FileDialog::save_file(Some(
@@ -105,13 +96,7 @@ impl SaveLoadState {
                             *self = Self::Idle;
                         }
                         if ui.alert_button("Discard").clicked() {
-                            self.go_next(
-                                Some(next.clone()),
-                                ctx,
-                                cur_file,
-                                cur_filename,
-                                typesetter,
-                            );
+                            self.go_next(Some(next.clone()), ctx, cur_file, cur_filename);
                         }
                     });
                 });
@@ -124,7 +109,7 @@ impl SaveLoadState {
                         .borrow()
                         .save(&filename.to_path_buf());
                     session.access_file(filename);
-                    *modified = false;
+                    cur_file.as_mut().map(|sf| sf.clear_modified());
                     *self = Self::Idle;
                 } else {
                     let mut dialog = egui_file::FileDialog::save_file(None).apply_settings();
@@ -141,9 +126,9 @@ impl SaveLoadState {
                         *cur_filename = Some(filename.clone());
                         let _ = cur_file.as_ref().unwrap().borrow().save(&filename);
                         session.access_file(&filename);
-                        *modified = false;
+                        cur_file.as_mut().map(|sf| sf.clear_modified());
                         let next = next.clone();
-                        self.go_next(next, ctx, cur_file, cur_filename, typesetter);
+                        self.go_next(next, ctx, cur_file, cur_filename);
                     } else {
                         *self = Self::Idle;
                     }
@@ -159,9 +144,7 @@ impl SaveLoadState {
                         match SaveFile::load(&filename_buf) {
                             Ok(mut savefile) => {
                                 savefile.characters.repair();
-                                typesetter.clear();
-                                *cur_file = Some(Rc::new(RefCell::new(savefile)));
-                                *modified = false;
+                                *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
                                 session.access_file(&filename_buf);
                                 *cur_filename = Some(filename_buf);
                                 *self = Self::Idle;
@@ -178,9 +161,7 @@ impl SaveLoadState {
                 match SaveFile::load(&filename_buf) {
                     Ok(mut savefile) => {
                         savefile.characters.repair();
-                        typesetter.clear();
-                        *cur_file = Some(Rc::new(RefCell::new(savefile)));
-                        *modified = false;
+                        *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
                         session.access_file(&filename_buf);
                         *cur_filename = Some(filename_buf);
                         *self = Self::Idle;
@@ -213,16 +194,14 @@ impl SaveLoadState {
         &mut self,
         next: Option<NextAction>,
         ctx: &egui::Context,
-        cur_file: &mut Option<Rc<RefCell<SaveFile>>>,
+        cur_file: &mut Option<FileHandle>,
         cur_filename: &mut Option<std::path::PathBuf>,
-        typesetter: &mut typeset_editor::Typesetter,
     ) {
         match next {
             None => *self = Self::Idle,
             Some(NextAction::Load) => {
                 *cur_file = None;
                 *cur_filename = None;
-                typesetter.clear();
                 let mut dialog = egui_file::FileDialog::open_file(None).apply_settings();
                 dialog.open();
                 *self = Self::Load(dialog)
@@ -230,20 +209,17 @@ impl SaveLoadState {
             Some(NextAction::LoadFrom(filename)) => {
                 *cur_file = None;
                 *cur_filename = None;
-                typesetter.clear();
                 *self = Self::LoadFrom(filename)
             }
             Some(NextAction::Exit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Some(NextAction::Close) => {
                 *cur_file = None;
                 *cur_filename = None;
-                typesetter.clear();
                 *self = Self::Idle;
             }
             Some(NextAction::New) => {
                 *cur_file = None;
                 *cur_filename = None;
-                typesetter.clear();
                 *self = Self::New;
             }
         }
