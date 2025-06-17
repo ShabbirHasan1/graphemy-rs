@@ -143,13 +143,7 @@ impl SaveLoadState {
                         session.access_file(&filename);
                         *modified = false;
                         let next = next.clone();
-                        self.go_next(
-                            next,
-                            ctx,
-                            cur_file,
-                            cur_filename,
-                            typesetter,
-                        );
+                        self.go_next(next, ctx, cur_file, cur_filename, typesetter);
                     } else {
                         *self = Self::Idle;
                     }

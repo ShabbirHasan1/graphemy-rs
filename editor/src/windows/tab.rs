@@ -1,6 +1,8 @@
 use egui_dock::TabViewer;
 
-use crate::windows::{char_editor::CharEditor, parser_editor::ParserEditor, settings_window::SettingsWindow};
+use crate::windows::{
+    char_editor::CharEditor, parser_editor::ParserEditor, settings_window::SettingsWindow,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GmyEditorTabType {
@@ -45,7 +47,8 @@ impl PartialEq for GmyEditorTab {
             }
             (Self::ParserEditor(_), Self::SearchDummy(GmyEditorTabType::ParserEditor, _))
             | (Self::SearchDummy(GmyEditorTabType::ParserEditor, _), Self::ParserEditor(_)) => true,
-            (Self::Settings(_), Self::SearchDummy(GmyEditorTabType::Settings, _)) | (Self::SearchDummy(GmyEditorTabType::Settings, _), Self::Settings(_)) => true,
+            (Self::Settings(_), Self::SearchDummy(GmyEditorTabType::Settings, _))
+            | (Self::SearchDummy(GmyEditorTabType::Settings, _), Self::Settings(_)) => true,
             _ => false,
         }
     }

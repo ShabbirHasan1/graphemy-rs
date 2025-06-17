@@ -5,6 +5,7 @@ mod menu_bar;
 mod session;
 mod side_bar;
 mod syntax;
+mod typeset_thread;
 mod util;
 mod windows;
 

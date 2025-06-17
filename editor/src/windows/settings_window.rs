@@ -4,7 +4,8 @@ use graphemy::{
     character::{LineCap, LineJoin, PenStroke, RectanglePen, StrokeSettings},
     layout::linebreak::{LineSkip, LineWrapTrigger},
     save::{gui::EditorGuide, metadata::SaveMetadata},
-    settings::{FileSettings, WritingDirection}, SaveFile,
+    settings::{FileSettings, WritingDirection},
+    SaveFile,
 };
 
 use crate::util;
@@ -46,12 +47,16 @@ impl SettingsWindow {
             focused: false,
             local_state: savefile.borrow().settings.clone(),
             local_metadata: savefile.borrow().metadata.clone(),
-            strokes_local: savefile.borrow().settings
+            strokes_local: savefile
+                .borrow()
+                .settings
                 .stroke_settings
                 .iter()
                 .map(|(name, stroke)| (name.clone(), stroke.clone()))
                 .collect(),
-            pens_local: savefile.borrow().settings
+            pens_local: savefile
+                .borrow()
+                .settings
                 .pens
                 .iter()
                 .map(|(name, stroke)| (name.clone(), stroke.clone()))
@@ -62,91 +67,84 @@ impl SettingsWindow {
             },
             active_tab: SettingsTab::General,
             savefile: savefile.clone(),
-            file_modified: file_modified.clone()
+            file_modified: file_modified.clone(),
         }
     }
 
     /// Renders the settings window
-    pub fn show(
-        &mut self,
-        ui: &mut egui::Ui,
-    ) {
+    pub fn show(&mut self, ui: &mut egui::Ui) {
         // egui::Window::new("Settings")
         //     .min_width(500.0)
         //     .min_height(400.0)
         //     .open(&mut open_window)
         //     .show(ctx, |ui| {
-                // the top tab panel
-                egui::TopBottomPanel::top("settings_tab_panel").show_inside(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        if ui
-                            .selectable_label(self.active_tab == SettingsTab::Metadata, "Metadata")
-                            .clicked()
-                        {
-                            self.active_tab = SettingsTab::Metadata;
-                        }
-                        if ui
-                            .selectable_label(self.active_tab == SettingsTab::General, "General")
-                            .clicked()
-                        {
-                            self.active_tab = SettingsTab::General;
-                        }
-                        if ui
-                            .selectable_label(self.active_tab == SettingsTab::Stroke, "Stroke")
-                            .clicked()
-                        {
-                            self.active_tab = SettingsTab::Stroke;
-                        }
-                        if ui
-                            .selectable_label(
-                                self.active_tab == SettingsTab::Typeset,
-                                "Typesetting",
-                            )
-                            .clicked()
-                        {
-                            self.active_tab = SettingsTab::Typeset;
-                        }
-                        if ui
-                            .selectable_label(self.active_tab == SettingsTab::Editor, "Editor")
-                            .clicked()
-                        {
-                            self.active_tab = SettingsTab::Editor;
-                        }
-                    })
-                });
-
-                // the bottom button panel
-                egui::TopBottomPanel::bottom("settings_bottom_panel").show_inside(ui, |ui| {
-                    ui.horizontal_centered(|ui| {
-                        if ui.button("Apply").clicked() {
-                            self.save();
-                        }
-                        // if ui.button("Save").clicked() {
-                        //     self.save(settings, metadata, modified);
-                        //     open = false;
-                        // }
-                        // if ui.button("Discard").clicked() {
-                        //     open = false;
-                        // }
-                    })
-                });
-                match self.active_tab {
-                    SettingsTab::Metadata => self.show_metadata(ui),
-                    SettingsTab::General => self.show_general(ui),
-                    SettingsTab::Stroke => self.show_stroke(ui),
-                    SettingsTab::Typeset => self.show_typeset(ui),
-                    SettingsTab::Editor => self.show_editor(ui),
+        // the top tab panel
+        egui::TopBottomPanel::top("settings_tab_panel").show_inside(ui, |ui| {
+            ui.horizontal(|ui| {
+                if ui
+                    .selectable_label(self.active_tab == SettingsTab::Metadata, "Metadata")
+                    .clicked()
+                {
+                    self.active_tab = SettingsTab::Metadata;
                 }
-            // });
+                if ui
+                    .selectable_label(self.active_tab == SettingsTab::General, "General")
+                    .clicked()
+                {
+                    self.active_tab = SettingsTab::General;
+                }
+                if ui
+                    .selectable_label(self.active_tab == SettingsTab::Stroke, "Stroke")
+                    .clicked()
+                {
+                    self.active_tab = SettingsTab::Stroke;
+                }
+                if ui
+                    .selectable_label(self.active_tab == SettingsTab::Typeset, "Typesetting")
+                    .clicked()
+                {
+                    self.active_tab = SettingsTab::Typeset;
+                }
+                if ui
+                    .selectable_label(self.active_tab == SettingsTab::Editor, "Editor")
+                    .clicked()
+                {
+                    self.active_tab = SettingsTab::Editor;
+                }
+            })
+        });
+
+        // the bottom button panel
+        egui::TopBottomPanel::bottom("settings_bottom_panel").show_inside(ui, |ui| {
+            ui.horizontal_centered(|ui| {
+                if ui.button("Apply").clicked() {
+                    self.save();
+                }
+                // if ui.button("Save").clicked() {
+                //     self.save(settings, metadata, modified);
+                //     open = false;
+                // }
+                // if ui.button("Discard").clicked() {
+                //     open = false;
+                // }
+            })
+        });
+        match self.active_tab {
+            SettingsTab::Metadata => self.show_metadata(ui),
+            SettingsTab::General => self.show_general(ui),
+            SettingsTab::Stroke => self.show_stroke(ui),
+            SettingsTab::Typeset => self.show_typeset(ui),
+            SettingsTab::Editor => self.show_editor(ui),
+        }
+        // });
     }
 
     /// Copies the local copy of the settings back to the main save data
-    fn save(
-        &mut self,
-    ) {
+    fn save(&mut self) {
         self.savefile.borrow_mut().settings = self.local_state.clone();
         self.savefile.borrow_mut().metadata = self.local_metadata.clone();
-        self.savefile.borrow_mut().settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
+        self.savefile.borrow_mut().settings.stroke_settings =
+            self.strokes_local.clone().into_iter().collect();
         self.savefile.borrow_mut().settings.pens = self.pens_local.clone().into_iter().collect();
         *self.file_modified.borrow_mut() = true;
     }

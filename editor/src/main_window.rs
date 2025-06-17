@@ -1,12 +1,22 @@
 use eframe::App;
 use egui::FontData;
 use egui_dock::{DockArea, DockState};
-use std::{cell::RefCell, path, rc::Rc};
+use std::{
+    cell::RefCell,
+    num::NonZeroUsize,
+    path,
+    rc::Rc,
+    sync::{mpsc, Arc, Mutex},
+    thread,
+};
 
 use crate::{
     menu_bar::MenuCommand,
+    typeset_thread::{typeset_thread, TypesetCache, TypesetTask},
     windows::{
-        parser_editor::ParserEditor, settings_window::SettingsWindow, tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer}
+        parser_editor::ParserEditor,
+        settings_window::SettingsWindow,
+        tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer},
     },
 };
 
@@ -30,6 +40,9 @@ pub struct MainWindow {
     /// The character selection side bar state
     side_bar: side_bar::SideBar,
     dock_state: DockState<GmyEditorTab>,
+    typeset_tasks: mpsc::Sender<TypesetTask>,
+    typeset_recv: Option<mpsc::Receiver<TypesetTask>>,
+    typeset_cache: Arc<Mutex<TypesetCache>>,
     /// The typesetter window state; this is an option because it needs the egui context to initialize
     typesetter: Option<typeset_editor::Typesetter>,
     /// The chart editor window state
@@ -48,12 +61,20 @@ pub struct MainWindow {
 
 impl Default for MainWindow {
     fn default() -> MainWindow {
+        let (tasks_send, tasks_recv) = mpsc::channel();
+        let typeset_cache = Arc::new(Mutex::new(TypesetCache::new(
+            NonZeroUsize::new(10).unwrap(),
+        )));
+
         MainWindow {
             cur_file: None,
             cur_filename: None,
             save_load: save_load::SaveLoadState::default(),
             side_bar: side_bar::SideBar::default(),
             dock_state: DockState::new(Vec::new()),
+            typeset_tasks: tasks_send,
+            typeset_recv: Some(tasks_recv),
+            typeset_cache,
             typesetter: None,
             charts: None,
             help: help_window::HelpWindow::new(),
@@ -112,6 +133,11 @@ impl App for MainWindow {
             self.session = session::SessionState::load();
             self.typesetter = Some(typeset_editor::Typesetter::new(ctx));
             self.charts = Some(chart_editor::ChartEditor::new(ctx));
+
+            let recv = self.typeset_recv.take().unwrap();
+            let cache = self.typeset_cache.clone();
+            let typeset_ctx = ctx.clone();
+            thread::spawn(move || typeset_thread(recv, cache, typeset_ctx));
         }
         let menu_cmd = menu_bar::show(
             &mut self.cur_file,
@@ -227,10 +253,9 @@ impl App for MainWindow {
                         )) {
                             self.dock_state.set_active_tab(idx);
                         } else {
-                            self.dock_state
-                                .push_to_focused_leaf(GmyEditorTab::Settings(
-                                    SettingsWindow::new(savefile.clone(), self.modified.clone()),
-                                ));
+                            self.dock_state.push_to_focused_leaf(GmyEditorTab::Settings(
+                                SettingsWindow::new(savefile.clone(), self.modified.clone()),
+                            ));
                         }
                     }
                     None => {}
