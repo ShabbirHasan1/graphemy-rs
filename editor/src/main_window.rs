@@ -6,8 +6,7 @@ use std::{cell::RefCell, path, rc::Rc};
 use crate::{
     menu_bar::MenuCommand,
     windows::{
-        parser_editor::ParserEditor,
-        tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer},
+        parser_editor::ParserEditor, settings_window::SettingsWindow, tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer}
     },
 };
 
@@ -33,8 +32,6 @@ pub struct MainWindow {
     dock_state: DockState<GmyEditorTab>,
     /// The typesetter window state; this is an option because it needs the egui context to initialize
     typesetter: Option<typeset_editor::Typesetter>,
-    /// The settings window state
-    settings: settings_window::SettingsWindow,
     /// The chart editor window state
     charts: Option<chart_editor::ChartEditor>,
     /// The help window state
@@ -58,7 +55,6 @@ impl Default for MainWindow {
             side_bar: side_bar::SideBar::default(),
             dock_state: DockState::new(Vec::new()),
             typesetter: None,
-            settings: settings_window::SettingsWindow::new(),
             charts: None,
             help: help_window::HelpWindow::new(),
             editor_counter: 0,
@@ -123,7 +119,6 @@ impl App for MainWindow {
             *self.modified.borrow(),
             &mut self.save_load,
             &mut self.typesetter.as_mut().unwrap(),
-            &mut self.settings,
             &mut self.charts.as_mut().unwrap(),
             &mut self.help,
             &self.session,
@@ -225,7 +220,20 @@ impl App for MainWindow {
                                 ));
                         }
                     }
-                    _ => {}
+                    Some(MenuCommand::OpenSettings) => {
+                        if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::Settings,
+                            "".to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(idx);
+                        } else {
+                            self.dock_state
+                                .push_to_focused_leaf(GmyEditorTab::Settings(
+                                    SettingsWindow::new(savefile.clone(), self.modified.clone()),
+                                ));
+                        }
+                    }
+                    None => {}
                 }
                 egui::CentralPanel::default().show(ctx, |ui| {
                     self.dock_state
@@ -290,7 +298,6 @@ impl App for MainWindow {
             &mut self.cur_file,
             &mut self.cur_filename,
             &mut self.typesetter.as_mut().unwrap(),
-            &mut self.settings,
             &mut self.modified.borrow_mut(),
             &mut self.session,
             ctx,

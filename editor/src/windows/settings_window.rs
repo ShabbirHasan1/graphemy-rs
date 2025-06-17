@@ -1,20 +1,22 @@
+use std::{cell::RefCell, rc::Rc};
+
 use graphemy::{
     character::{LineCap, LineJoin, PenStroke, RectanglePen, StrokeSettings},
     layout::linebreak::{LineSkip, LineWrapTrigger},
     save::{gui::EditorGuide, metadata::SaveMetadata},
-    settings::{FileSettings, WritingDirection},
+    settings::{FileSettings, WritingDirection}, SaveFile,
 };
 
 use crate::util;
 
 /// The settings window state
 pub struct SettingsWindow {
-    /// Whether the window is open
-    open: bool,
+    /// Whether the window is focused
+    pub focused: bool,
     /// The local copy of the settings
-    local_state: Option<FileSettings>,
+    local_state: FileSettings,
     /// The local copy of the metadata
-    local_metadata: Option<SaveMetadata>,
+    local_metadata: SaveMetadata,
     /// The local copy of the stroke settings
     strokes_local: Vec<(String, StrokeSettings)>,
     /// The local copy of the stroke settings
@@ -23,6 +25,8 @@ pub struct SettingsWindow {
     linebreak_allowed_local: String,
     /// The currently active tab
     active_tab: SettingsTab,
+    savefile: Rc<RefCell<SaveFile>>,
+    file_modified: Rc<RefCell<bool>>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -37,62 +41,41 @@ enum SettingsTab {
 
 impl SettingsWindow {
     /// Creates the settings window
-    pub fn new() -> Self {
+    pub fn new(savefile: Rc<RefCell<SaveFile>>, file_modified: Rc<RefCell<bool>>) -> Self {
         Self {
-            open: false,
-            local_state: None,
-            local_metadata: None,
-            strokes_local: Vec::new(),
-            pens_local: Vec::new(),
-            linebreak_allowed_local: "".to_string(),
+            focused: false,
+            local_state: savefile.borrow().settings.clone(),
+            local_metadata: savefile.borrow().metadata.clone(),
+            strokes_local: savefile.borrow().settings
+                .stroke_settings
+                .iter()
+                .map(|(name, stroke)| (name.clone(), stroke.clone()))
+                .collect(),
+            pens_local: savefile.borrow().settings
+                .pens
+                .iter()
+                .map(|(name, stroke)| (name.clone(), stroke.clone()))
+                .collect(),
+            linebreak_allowed_local: match &savefile.borrow().settings.line_wrap.trigger {
+                LineWrapTrigger::AllowedChars(chars) => chars.join("\n"),
+                _ => "".to_string(),
+            },
             active_tab: SettingsTab::General,
+            savefile: savefile.clone(),
+            file_modified: file_modified.clone()
         }
-    }
-
-    /// Opens the settings window
-    pub fn open(&mut self, settings: &FileSettings, metadata: &SaveMetadata) {
-        self.open = true;
-        self.local_state = Some(settings.clone());
-        self.local_metadata = Some(metadata.clone());
-        self.strokes_local = settings
-            .stroke_settings
-            .iter()
-            .map(|(name, stroke)| (name.clone(), stroke.clone()))
-            .collect();
-        self.pens_local = settings
-            .pens
-            .iter()
-            .map(|(name, stroke)| (name.clone(), stroke.clone()))
-            .collect();
-        self.linebreak_allowed_local = match &settings.line_wrap.trigger {
-            LineWrapTrigger::AllowedChars(chars) => chars.join("\n"),
-            _ => "".to_string(),
-        }
-    }
-
-    /// Closes the settings window
-    pub fn close(&mut self) {
-        self.open = false;
     }
 
     /// Renders the settings window
     pub fn show(
         &mut self,
-        ctx: &egui::Context,
-        settings: &mut FileSettings,
-        metadata: &mut SaveMetadata,
-        modified: &mut bool,
+        ui: &mut egui::Ui,
     ) {
-        if !self.open {
-            return;
-        }
-        let mut open = self.open;
-        let mut open_window = self.open;
-        egui::Window::new("Settings")
-            .min_width(500.0)
-            .min_height(400.0)
-            .open(&mut open_window)
-            .show(ctx, |ui| {
+        // egui::Window::new("Settings")
+        //     .min_width(500.0)
+        //     .min_height(400.0)
+        //     .open(&mut open_window)
+        //     .show(ctx, |ui| {
                 // the top tab panel
                 egui::TopBottomPanel::top("settings_tab_panel").show_inside(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -136,15 +119,15 @@ impl SettingsWindow {
                 egui::TopBottomPanel::bottom("settings_bottom_panel").show_inside(ui, |ui| {
                     ui.horizontal_centered(|ui| {
                         if ui.button("Apply").clicked() {
-                            self.save(settings, metadata, modified);
+                            self.save();
                         }
-                        if ui.button("Save").clicked() {
-                            self.save(settings, metadata, modified);
-                            open = false;
-                        }
-                        if ui.button("Discard").clicked() {
-                            open = false;
-                        }
+                        // if ui.button("Save").clicked() {
+                        //     self.save(settings, metadata, modified);
+                        //     open = false;
+                        // }
+                        // if ui.button("Discard").clicked() {
+                        //     open = false;
+                        // }
                     })
                 });
                 match self.active_tab {
@@ -154,44 +137,39 @@ impl SettingsWindow {
                     SettingsTab::Typeset => self.show_typeset(ui),
                     SettingsTab::Editor => self.show_editor(ui),
                 }
-            });
-        self.open = open & open_window;
+            // });
     }
 
     /// Copies the local copy of the settings back to the main save data
     fn save(
         &mut self,
-        settings: &mut FileSettings,
-        metadata: &mut SaveMetadata,
-        modified: &mut bool,
     ) {
-        *settings = self.local_state.as_ref().unwrap().clone();
-        *metadata = self.local_metadata.as_ref().unwrap().clone();
-        settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
-        settings.pens = self.pens_local.clone().into_iter().collect();
-        *modified = true;
+        self.savefile.borrow_mut().settings = self.local_state.clone();
+        self.savefile.borrow_mut().metadata = self.local_metadata.clone();
+        self.savefile.borrow_mut().settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
+        self.savefile.borrow_mut().settings.pens = self.pens_local.clone().into_iter().collect();
+        *self.file_modified.borrow_mut() = true;
     }
 
     fn show_metadata(&mut self, ui: &mut egui::Ui) {
         egui::Grid::new("settings_panel")
             .num_columns(2)
             .show(ui, |ui| {
-                let metadata_int = self.local_metadata.as_mut().unwrap();
                 ui.label("Script Name");
-                ui.text_edit_singleline(&mut metadata_int.name);
+                ui.text_edit_singleline(&mut self.local_metadata.name);
                 ui.end_row();
                 ui.label("Native Name")
                     .on_hover_text("displayed in the writing system");
-                ui.text_edit_singleline(&mut metadata_int.native_name);
+                ui.text_edit_singleline(&mut self.local_metadata.native_name);
                 ui.end_row();
                 ui.label("Designed By").on_hover_text(
                     "intended for use if you implemented the script in \
                         graphemy but are not the original designer",
                 );
-                ui.text_edit_singleline(&mut metadata_int.designer);
+                ui.text_edit_singleline(&mut self.local_metadata.designer);
                 ui.end_row();
                 ui.label("License");
-                ui.text_edit_singleline(&mut metadata_int.license);
+                ui.text_edit_singleline(&mut self.local_metadata.license);
                 ui.end_row();
                 ui.label("Description").on_hover_text("markdown allowed");
                 egui::ScrollArea::vertical()
@@ -200,7 +178,7 @@ impl SettingsWindow {
                     .show(ui, |ui| {
                         ui.add_sized(
                             ui.available_size(),
-                            egui::TextEdit::multiline(&mut metadata_int.description),
+                            egui::TextEdit::multiline(&mut self.local_metadata.description),
                         )
                     });
                 ui.end_row();
@@ -212,15 +190,14 @@ impl SettingsWindow {
         egui::Grid::new("settings_panel")
             .num_columns(2)
             .show(ui, |ui| {
-                let local_state_int = self.local_state.as_mut().unwrap();
                 ui.label("Character Size");
                 ui.add_sized(
                     (40.0, 18.0),
-                    egui::DragValue::new(&mut local_state_int.char_size),
+                    egui::DragValue::new(&mut self.local_state.char_size),
                 );
                 ui.end_row();
                 ui.label("Writing Direction");
-                let mut dir_sel = local_state_int.main_direction.list_index();
+                let mut dir_sel = self.local_state.main_direction.list_index();
                 egui::ComboBox::new("settings_writing_dir", "").show_index(
                     ui,
                     &mut dir_sel,
@@ -234,12 +211,12 @@ impl SettingsWindow {
                         _ => "???",
                     },
                 );
-                if dir_sel != local_state_int.main_direction.list_index() {
-                    local_state_int.main_direction = WritingDirection::from_index(dir_sel);
+                if dir_sel != self.local_state.main_direction.list_index() {
+                    self.local_state.main_direction = WritingDirection::from_index(dir_sel);
                 }
                 ui.end_row();
                 ui.label("Boustrophedon Mode");
-                ui.checkbox(&mut local_state_int.boustrophedon, "");
+                ui.checkbox(&mut self.local_state.boustrophedon, "");
                 ui.end_row();
             });
     }
@@ -377,12 +354,11 @@ impl SettingsWindow {
 
     /// Shows the line break settings tab
     fn show_typeset(&mut self, ui: &mut egui::Ui) {
-        let local_state_int = self.local_state.as_mut().unwrap();
         let halfwidth = ui.available_width() / 2.0;
         ui.horizontal(|ui| {
             ui.label("Line Break Trigger");
             ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            let mut trig_selected = local_state_int.line_wrap.trigger.to_index();
+            let mut trig_selected = self.local_state.line_wrap.trigger.to_index();
             if egui::ComboBox::new("settings_linebreak_trig", "")
                 .show_index(ui, &mut trig_selected, 4, |idx| match idx {
                     0 => "Disabled",
@@ -393,13 +369,13 @@ impl SettingsWindow {
                 })
                 .changed()
             {
-                local_state_int.line_wrap.trigger = LineWrapTrigger::from_index(trig_selected);
-                if let LineWrapTrigger::AllowedChars(chars) = &local_state_int.line_wrap.trigger {
+                self.local_state.line_wrap.trigger = LineWrapTrigger::from_index(trig_selected);
+                if let LineWrapTrigger::AllowedChars(chars) = &self.local_state.line_wrap.trigger {
                     self.linebreak_allowed_local = chars.join("\n");
                 }
             }
         });
-        if let LineWrapTrigger::AllowedChars(chars) = &mut local_state_int.line_wrap.trigger {
+        if let LineWrapTrigger::AllowedChars(chars) = &mut self.local_state.line_wrap.trigger {
             ui.horizontal(|ui| {
                 ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
                 if ui
@@ -417,7 +393,7 @@ impl SettingsWindow {
         ui.horizontal(|ui| {
             ui.label("Line Break Offset");
             ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            let mut skip_selected = local_state_int.line_wrap.skip.to_index();
+            let mut skip_selected = self.local_state.line_wrap.skip.to_index();
             if egui::ComboBox::new("settings_linebreak_offset", "")
                 .show_index(ui, &mut skip_selected, 2, |idx| match idx {
                     0 => "Static",
@@ -426,12 +402,12 @@ impl SettingsWindow {
                 })
                 .changed()
             {
-                local_state_int.line_wrap.skip = LineSkip::from_index(skip_selected);
+                self.local_state.line_wrap.skip = LineSkip::from_index(skip_selected);
             }
         });
         ui.horizontal(|ui| {
             ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            match &mut local_state_int.line_wrap.skip {
+            match &mut self.local_state.line_wrap.skip {
                 LineSkip::Static(v) => {
                     ui.add(egui::DragValue::new(&mut v.x).prefix("x "));
                     ui.add(egui::DragValue::new(&mut v.y).prefix("y "));
@@ -462,46 +438,45 @@ impl SettingsWindow {
             ui.label("Space Width");
             ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
             ui.add(
-                egui::DragValue::new(&mut local_state_int.justify.min_space)
+                egui::DragValue::new(&mut self.local_state.justify.min_space)
                     .speed(0.1)
                     .prefix("min ")
-                    .range(0.0..=local_state_int.justify.default_space),
+                    .range(0.0..=self.local_state.justify.default_space),
             );
             ui.add(
-                egui::DragValue::new(&mut local_state_int.justify.default_space)
+                egui::DragValue::new(&mut self.local_state.justify.default_space)
                     .speed(0.1)
                     .prefix("default ")
-                    .range(local_state_int.justify.min_space..=f32::INFINITY),
+                    .range(self.local_state.justify.min_space..=f32::INFINITY),
             );
             ui.add(
-                egui::DragValue::new(&mut local_state_int.justify.max_space)
+                egui::DragValue::new(&mut self.local_state.justify.max_space)
                     .speed(0.1)
                     .prefix("max ")
-                    .range(local_state_int.justify.default_space..=f32::INFINITY),
+                    .range(self.local_state.justify.default_space..=f32::INFINITY),
             );
         });
         ui.separator();
         ui.heading("Default Typeset Settings");
         util::show_typeset_settings(
             "settings_typeset_settings",
-            &mut local_state_int.typeset,
+            &mut self.local_state.typeset,
             ui,
         );
     }
 
     fn show_editor(&mut self, ui: &mut egui::Ui) {
-        let local_state_int = self.local_state.as_mut().unwrap();
         egui::Grid::new("editor_settings")
             .num_columns(2)
             .show(ui, |ui| {
                 ui.label("Grid Size");
                 ui.add_sized(
                     (40.0, 18.0),
-                    egui::DragValue::new(&mut local_state_int.grid_size),
+                    egui::DragValue::new(&mut self.local_state.grid_size),
                 );
                 ui.end_row();
                 ui.label("Show Default Grid");
-                ui.checkbox(&mut local_state_int.editor.default_grid, "");
+                ui.checkbox(&mut self.local_state.editor.default_grid, "");
                 ui.end_row();
             });
         ui.separator();
@@ -512,7 +487,7 @@ impl SettingsWindow {
                 .show(ui, |ui| {
                     let mut queue_delete = None;
 
-                    for (idx, guide) in local_state_int.editor.guides.iter_mut().enumerate() {
+                    for (idx, guide) in self.local_state.editor.guides.iter_mut().enumerate() {
                         if ui.button("-").clicked() {
                             queue_delete = Some(idx);
                         };
@@ -531,10 +506,10 @@ impl SettingsWindow {
                     }
 
                     if let Some(idx) = queue_delete {
-                        local_state_int.editor.guides.remove(idx);
+                        self.local_state.editor.guides.remove(idx);
                     }
                     if ui.button("+").clicked() {
-                        local_state_int.editor.guides.push(EditorGuide::default());
+                        self.local_state.editor.guides.push(EditorGuide::default());
                     };
                 });
         });

@@ -15,6 +15,7 @@ use crate::{
 
 pub enum MenuCommand {
     OpenParser,
+    OpenSettings,
 }
 
 /// Renders the top menu bar
@@ -24,7 +25,6 @@ pub fn show(
     modified: bool,
     save_load: &mut save_load::SaveLoadState,
     typesetter: &mut typeset_editor::Typesetter,
-    settings_window: &mut settings_window::SettingsWindow,
     charts_window: &mut chart_editor::ChartEditor,
     help_window: &mut help_window::HelpWindow,
     session: &session::SessionState,
@@ -84,14 +84,7 @@ pub fn show(
                     cmd = Some(MenuCommand::OpenParser)
                 }
                 if ui.button("Settings").clicked() {
-                    settings_window.open(
-                        &cur_file.as_ref().unwrap().borrow().settings,
-                        &cur_file.as_ref().unwrap().borrow().metadata,
-                    );
-                    ctx.move_to_top(egui::LayerId::new(
-                        egui::Order::Middle,
-                        egui::Id::from("Settings"),
-                    ));
+                    cmd = Some(MenuCommand::OpenSettings)
                 }
                 if ui.button("Charts").clicked() {
                     charts_window.open(ctx);
@@ -120,7 +113,6 @@ pub fn show(
             if schedule_close {
                 *cur_file = None;
                 typesetter.clear();
-                settings_window.close();
             }
         });
     });
