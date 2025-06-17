@@ -4,11 +4,9 @@ mod details_panel;
 mod structure_edit;
 mod variant_panel;
 
-use std::{cell::RefCell, rc::Rc};
-
 use structure_edit::StructureEditor;
 
-use graphemy::{character::*, SaveFile};
+use graphemy::character::*;
 
 use crate::{
     file_handle::FileHandle,
@@ -383,12 +381,6 @@ impl CharEditor {
         }
     }
 
-    /// Sets the `to_top` flag
-    // pub fn move_to_top(&mut self, ctx: &egui::Context) {
-    //     let gui_id = egui::Id::new(format!("editor_window_{}", self.id));
-    //     ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, gui_id));
-    // }
-
     /// Returns the character name
     pub fn title(&self) -> String {
         format!(
@@ -396,5 +388,16 @@ impl CharEditor {
             self.char_name,
             if self.modified { " *" } else { "" }
         )
+    }
+
+    pub fn try_close(&mut self) -> bool {
+        if self.try_close {
+            false
+        } else if self.modified {
+            self.try_close = true;
+            false
+        } else {
+            true
+        }
     }
 }

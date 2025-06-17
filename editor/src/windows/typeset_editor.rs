@@ -177,6 +177,10 @@ impl TypesetInput {
         }
         //});
     }
+
+    pub fn get_text(&self) -> String {
+        self.text.borrow().to_string()
+    }
 }
 
 impl TypesetPreview {

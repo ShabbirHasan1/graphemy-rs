@@ -112,4 +112,11 @@ impl TabViewer for GmyTabViewer {
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         }
     }
+
+    fn on_close(&mut self, tab: &mut Self::Tab) -> bool {
+        match tab {
+            GmyEditorTab::CharEditor(ce) => ce.try_close(),
+            _ => true,
+        }
+    }
 }

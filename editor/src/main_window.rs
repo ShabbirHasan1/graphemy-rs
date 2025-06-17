@@ -2,34 +2,26 @@ use eframe::App;
 use egui::FontData;
 use egui_dock::{DockArea, DockState};
 use std::{
-    cell::RefCell,
     num::NonZeroUsize,
     path,
-    rc::Rc,
     sync::{mpsc, Arc, Mutex},
     thread,
 };
 
 use crate::{
     file_handle::FileHandle,
-    menu_bar::MenuCommand,
+    menu_bar::{self, MenuCommand},
+    session, side_bar,
     typeset_thread::{typeset_thread, TypesetCache, TypesetTask},
     windows::{
+        char_editor, chart_editor, help_window,
         parser_editor::ParserEditor,
+        save_load,
         settings_window::SettingsWindow,
         tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer},
         typeset_editor::TypesetInput,
     },
 };
-
-use super::{
-    menu_bar, session, side_bar,
-    windows::{
-        char_editor, chart_editor, help_window, parser_editor, save_load, settings_window,
-        typeset_editor,
-    },
-};
-use graphemy::SaveFile;
 
 /// The main window data, this contains all the state data used by the graphemy GUI
 pub struct MainWindow {
@@ -134,10 +126,20 @@ impl App for MainWindow {
             let typeset_ctx = ctx.clone();
             thread::spawn(move || typeset_thread(recv, cache, typeset_ctx));
         }
+        let mut typeset_inputs = Vec::new();
+        let mut typeset_previews = Vec::new();
+        self.dock_state
+            .iter_all_tabs()
+            .for_each(|(_, tab)| match tab {
+                GmyEditorTab::TypesetInput(ti) => typeset_inputs.push((ti.id, ti.get_text())),
+                GmyEditorTab::TypesetPreview(tp) => typeset_previews.push(tp.id),
+                _ => {}
+            });
         let menu_cmd = menu_bar::show(
             &mut self.cur_file,
             &mut self.cur_filename,
             &mut self.save_load,
+            &typeset_inputs,
             &mut self.charts.as_mut().unwrap(),
             &mut self.help,
             &self.session,
@@ -218,15 +220,6 @@ impl App for MainWindow {
                     }
                     self.editor_counter += 1;
                 }
-                let mut typeset_inputs = Vec::new();
-                let mut typeset_previews = Vec::new();
-                self.dock_state
-                    .iter_all_tabs()
-                    .for_each(|(_, tab)| match tab {
-                        GmyEditorTab::TypesetInput(ti) => typeset_inputs.push(ti.id),
-                        GmyEditorTab::TypesetPreview(tp) => typeset_previews.push(tp.id),
-                        _ => {}
-                    });
                 match menu_cmd {
                     Some(MenuCommand::OpenParser) => {
                         if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
@@ -256,10 +249,13 @@ impl App for MainWindow {
                     Some(MenuCommand::OpenTypesetter) => {
                         let next_typesetter = (1..)
                             .find(|idx| {
-                                !typeset_inputs.contains(idx) || !typeset_previews.contains(idx)
+                                !typeset_inputs
+                                    .iter()
+                                    .find(|(i_idx, _)| idx == i_idx)
+                                    .is_some()
+                                    || !typeset_previews.contains(idx)
                             })
                             .unwrap_or(0);
-                        println!("{next_typesetter}");
                         let (input, preview) = TypesetInput::new(
                             next_typesetter,
                             self.typeset_tasks.clone(),
@@ -271,15 +267,23 @@ impl App for MainWindow {
                         self.dock_state
                             .push_to_focused_leaf(GmyEditorTab::TypesetInput(input));
                     }
+                    Some(MenuCommand::FocusTypesetter(idx)) => {
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::TypesetPreview,
+                            idx.to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(tab_idx);
+                        }
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::TypesetInput,
+                            idx.to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(tab_idx);
+                        }
+                    }
                     None => {}
                 }
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    // remove typeset windows that don't have a partner
-                    // self.dock_state.retain_tabs(|tab| match tab {
-                    //     GmyEditorTab::TypesetInput(ti) => typeset_previews.contains(&ti.id),
-                    //     GmyEditorTab::TypesetPreview(tp) => typeset_inputs.contains(&tp.id),
-                    //     _ => true,
-                    // });
                     // unfocus all tabs since we can't be sure what tab might have been focused before
                     self.dock_state
                         .iter_all_tabs_mut()

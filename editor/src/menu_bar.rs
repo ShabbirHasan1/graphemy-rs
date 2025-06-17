@@ -18,6 +18,7 @@ pub enum MenuCommand {
     OpenParser,
     OpenSettings,
     OpenTypesetter,
+    FocusTypesetter(usize),
 }
 
 /// Renders the top menu bar
@@ -25,6 +26,7 @@ pub fn show(
     cur_file: &mut Option<FileHandle>,
     cur_filename: &mut Option<path::PathBuf>,
     save_load: &mut save_load::SaveLoadState,
+    open_typesetters: &Vec<(usize, String)>,
     charts_window: &mut chart_editor::ChartEditor,
     help_window: &mut help_window::HelpWindow,
     session: &session::SessionState,
@@ -78,10 +80,22 @@ pub fn show(
             });
 
             ui.add_enabled_ui(file_active, |ui| {
-                if ui.button("Typeset").clicked() {
-                    //typesetter.open(&cur_file.as_ref().unwrap().borrow().settings, ctx);
-                    cmd = Some(MenuCommand::OpenTypesetter)
-                }
+                ui.menu_button("Typeset", |ui| {
+                    for (idx, text) in open_typesetters {
+                        if ui
+                            .add(egui::Button::new(format!("{idx}: {text}")).truncate())
+                            .clicked()
+                        {
+                            cmd = Some(MenuCommand::FocusTypesetter(*idx));
+                            ui.close_menu();
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("New Typesetter").clicked() {
+                        cmd = Some(MenuCommand::OpenTypesetter);
+                        ui.close_menu();
+                    }
+                });
                 if ui.button("Parsing").clicked() {
                     cmd = Some(MenuCommand::OpenParser)
                 }
