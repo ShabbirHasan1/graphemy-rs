@@ -9,9 +9,10 @@ use resvg::{
     tiny_skia::{self, Pixmap},
     usvg,
 };
+use serde::{Deserialize, Serialize};
 use svg::Document;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 /// Settings for customizing the graphemy render output
 pub struct RenderSettings {
     /// how to determine the size of the final output
@@ -49,7 +50,7 @@ impl RenderSettings {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum RenderColor {
     /// inserts a stylesheet which allows overriding the text color of the generated SVG by setting the
     /// css variable `--graphemy-color-override`, defaulting to white (`rgb(255,255,255)`)
@@ -75,7 +76,7 @@ impl RenderColor {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 /// Options for determining the output size of the rendered result
 pub enum OutputSize {
     /// scales the output so that the larger dimension is the given size
