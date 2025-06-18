@@ -2,6 +2,7 @@ use egui_dock::TabViewer;
 
 use crate::windows::{
     char_editor::CharEditor,
+    chart_editor::ChartEditor,
     parser_editor::ParserEditor,
     settings_window::SettingsWindow,
     typeset_editor::{TypesetInput, TypesetPreview},
@@ -14,6 +15,7 @@ pub enum GmyEditorTabType {
     Settings,
     TypesetInput,
     TypesetPreview,
+    ChartEditor,
 }
 
 pub enum GmyEditorTab {
@@ -22,6 +24,7 @@ pub enum GmyEditorTab {
     Settings(SettingsWindow),
     TypesetInput(TypesetInput),
     TypesetPreview(TypesetPreview),
+    ChartEditor(ChartEditor),
     SearchDummy(GmyEditorTabType, String),
 }
 
@@ -33,6 +36,7 @@ impl GmyEditorTab {
             Self::Settings(settings) => settings.focused = true,
             Self::TypesetInput(ti) => ti.focused = true,
             Self::TypesetPreview(_) => {}
+            Self::ChartEditor(ce) => ce.focused = true,
             Self::SearchDummy(_, _) => {}
         }
     }
@@ -44,6 +48,7 @@ impl GmyEditorTab {
             Self::Settings(settings) => settings.focused = false,
             Self::TypesetInput(ti) => ti.focused = false,
             Self::TypesetPreview(_) => {}
+            Self::ChartEditor(ce) => ce.focused = false,
             Self::SearchDummy(_, _) => {}
         }
     }
@@ -68,6 +73,10 @@ impl PartialEq for GmyEditorTab {
             | (Self::SearchDummy(GmyEditorTabType::TypesetPreview, id), Self::TypesetPreview(tp)) => {
                 tp.id.to_string() == *id
             }
+            (Self::ChartEditor(ti), Self::SearchDummy(GmyEditorTabType::ChartEditor, id))
+            | (Self::SearchDummy(GmyEditorTabType::ChartEditor, id), Self::ChartEditor(ti)) => {
+                ti.id.to_string() == *id
+            }
             _ => false,
         }
     }
@@ -84,7 +93,8 @@ impl TabViewer for GmyTabViewer {
             GmyEditorTab::ParserEditor(_) => "Parsing".into(),
             GmyEditorTab::Settings(_) => "Settings".into(),
             GmyEditorTab::TypesetInput(ti) => format!("Typeset Input {}", ti.id).into(),
-            GmyEditorTab::TypesetPreview(tp) => format!("Typeset Output {}", tp.id).into(),
+            GmyEditorTab::TypesetPreview(tp) => tp.title().into(),
+            GmyEditorTab::ChartEditor(ce) => ce.title().into(),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         }
     }
@@ -96,6 +106,7 @@ impl TabViewer for GmyTabViewer {
             GmyEditorTab::Settings(settings) => settings.show(ui),
             GmyEditorTab::TypesetInput(ti) => ti.show(ui),
             GmyEditorTab::TypesetPreview(tp) => tp.show(ui),
+            GmyEditorTab::ChartEditor(ce) => ce.show(ui),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         };
     }
@@ -109,6 +120,7 @@ impl TabViewer for GmyTabViewer {
             GmyEditorTab::TypesetPreview(tp) => {
                 egui::Id::from(format!("typeset_preview_{}", tp.id))
             }
+            GmyEditorTab::ChartEditor(ce) => egui::Id::from(format!("chart_editor_{}", ce.id)),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         }
     }

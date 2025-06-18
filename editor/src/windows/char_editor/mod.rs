@@ -384,7 +384,7 @@ impl CharEditor {
     /// Returns the character name
     pub fn title(&self) -> String {
         format!(
-            "Editing {}{}",
+            "Character: {}{}",
             self.char_name,
             if self.modified { " *" } else { "" }
         )

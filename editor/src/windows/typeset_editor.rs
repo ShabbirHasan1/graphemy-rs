@@ -184,6 +184,27 @@ impl TypesetInput {
 }
 
 impl TypesetPreview {
+    pub fn new(
+        id: usize,
+        reference: Rc<RefCell<TypesetResultRef>>,
+        cache: Arc<Mutex<TypesetCache>>,
+        size: Rc<RefCell<(f32, f32)>>,
+    ) -> Self {
+        Self {
+            id,
+            reference,
+            cache,
+            size,
+        }
+    }
+
+    pub fn title(&self) -> String {
+        match *self.reference.borrow() {
+            TypesetResultRef::Normal(ref idx) => format!("Typeset Output {idx}"),
+            TypesetResultRef::Chart(ref name) => format!("Chart Output: {name}"),
+        }
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui) {
         *self.size.borrow_mut() = (ui.available_width() * 0.95, ui.available_height() * 0.95);
 

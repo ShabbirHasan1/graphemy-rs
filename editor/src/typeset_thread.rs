@@ -22,7 +22,7 @@ impl TypesetResultRef {
     pub fn to_string(&self) -> String {
         match self {
             Self::Normal(s) => s.clone(),
-            _ => "".to_string(),
+            Self::Chart(name) => name.clone(),
         }
     }
 }
@@ -68,6 +68,9 @@ pub fn typeset_thread(
                 ctx.request_repaint();
             }
             Ok(TypesetTask::Chart(name, chart, render_settings)) => {
+                let _ = cache
+                    .lock()
+                    .map(|mut c| c.pop(&TypesetResultRef::Chart(name.clone())));
                 let res = (|engine: &Result<Engine<'_>, String>| {
                     let svg = chart
                         .typeset(engine.as_ref()?, &render_settings)

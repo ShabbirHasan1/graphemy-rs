@@ -19,6 +19,8 @@ pub enum MenuCommand {
     OpenSettings,
     OpenTypesetter,
     FocusTypesetter(usize),
+    OpenChart(usize),
+    NewChart(usize, usize),
 }
 
 /// Renders the top menu bar
@@ -27,7 +29,7 @@ pub fn show(
     cur_filename: &mut Option<path::PathBuf>,
     save_load: &mut save_load::SaveLoadState,
     open_typesetters: &Vec<(usize, String)>,
-    charts_window: &mut chart_editor::ChartEditor,
+    charts: Vec<String>,
     help_window: &mut help_window::HelpWindow,
     session: &session::SessionState,
     ctx: &egui::Context,
@@ -102,9 +104,40 @@ pub fn show(
                 if ui.button("Settings").clicked() {
                     cmd = Some(MenuCommand::OpenSettings)
                 }
-                if ui.button("Charts").clicked() {
-                    charts_window.open(ctx);
-                }
+                ui.menu_button("Charts", |ui| {
+                    for (idx, name) in charts.iter().enumerate() {
+                        if ui.button(name).clicked() {
+                            cmd = Some(MenuCommand::OpenChart(idx + chart_editor::ID_OFFSET))
+                        }
+                    }
+                    ui.separator();
+                    ui.menu_button("New Chart", |ui| {
+                        let mut hovered_size = None;
+                        egui::Grid::new("add_chart_menu")
+                            .num_columns(10)
+                            .min_col_width(10.0)
+                            .max_col_width(10.0)
+                            .show(ui, |ui| {
+                                for row in 0..10 {
+                                    for col in 0..10 {
+                                        let btn = ui.button(".");
+                                        if btn.hovered() {
+                                            hovered_size = Some((col + 1, row + 1));
+                                        }
+                                        if btn.clicked() {
+                                            cmd = Some(MenuCommand::NewChart(col + 1, row + 1));
+                                        }
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                        if let Some((cols, rows)) = hovered_size {
+                            ui.label(format!("{cols}×{rows}"));
+                        } else {
+                            ui.label("");
+                        }
+                    });
+                });
             });
             if ui.button("Help").clicked() {
                 help_window.open();

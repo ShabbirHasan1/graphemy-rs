@@ -1,6 +1,7 @@
 use eframe::App;
 use egui::FontData;
 use egui_dock::{DockArea, DockState};
+use graphemy::{chart::CharacterChart, save};
 use std::{
     num::NonZeroUsize,
     path,
@@ -14,7 +15,9 @@ use crate::{
     session, side_bar,
     typeset_thread::{typeset_thread, TypesetCache, TypesetTask},
     windows::{
-        char_editor, chart_editor, help_window,
+        char_editor,
+        chart_editor::{self, ChartEditor},
+        help_window,
         parser_editor::ParserEditor,
         save_load,
         settings_window::SettingsWindow,
@@ -37,8 +40,6 @@ pub struct MainWindow {
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
     typeset_recv: Option<mpsc::Receiver<TypesetTask>>,
     typeset_cache: Arc<Mutex<TypesetCache>>,
-    /// The chart editor window state
-    charts: Option<chart_editor::ChartEditor>,
     /// The help window state
     help: help_window::HelpWindow,
     /// The number of editors created, used to give each a unique egui ID
@@ -65,7 +66,6 @@ impl Default for MainWindow {
             typeset_tasks: tasks_send,
             typeset_recv: Some(tasks_recv),
             typeset_cache,
-            charts: None,
             help: help_window::HelpWindow::new(),
             editor_counter: 0,
             startup: true,
@@ -119,7 +119,6 @@ impl App for MainWindow {
             });
 
             self.session = session::SessionState::load();
-            self.charts = Some(chart_editor::ChartEditor::new(ctx));
 
             let recv = self.typeset_recv.take().unwrap();
             let cache = self.typeset_cache.clone();
@@ -135,12 +134,23 @@ impl App for MainWindow {
                 GmyEditorTab::TypesetPreview(tp) => typeset_previews.push(tp.id),
                 _ => {}
             });
+        let charts = self
+            .cur_file
+            .as_ref()
+            .map(|sf| {
+                sf.borrow()
+                    .charts
+                    .iter()
+                    .map(|(name, _)| name.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
         let menu_cmd = menu_bar::show(
             &mut self.cur_file,
             &mut self.cur_filename,
             &mut self.save_load,
             &typeset_inputs,
-            &mut self.charts.as_mut().unwrap(),
+            charts,
             &mut self.help,
             &self.session,
             ctx,
@@ -281,6 +291,61 @@ impl App for MainWindow {
                             self.dock_state.set_active_tab(tab_idx);
                         }
                     }
+                    Some(MenuCommand::OpenChart(idx)) => {
+                        let mut open = false;
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::ChartEditor,
+                            idx.to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(tab_idx);
+                            open = true;
+                        }
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::TypesetPreview,
+                            idx.to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(tab_idx);
+                            open = true;
+                        }
+                        if !open {
+                            if let Some((name, chart)) =
+                                savefile.borrow().charts.get(idx - chart_editor::ID_OFFSET)
+                            {
+                                let (edit, preview) = ChartEditor::new(
+                                    idx,
+                                    chart.clone(),
+                                    name.clone(),
+                                    self.typeset_tasks.clone(),
+                                    self.typeset_cache.clone(),
+                                    savefile.clone(),
+                                );
+                                self.dock_state
+                                    .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
+                                self.dock_state
+                                    .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
+                            }
+                        }
+                    }
+                    Some(MenuCommand::NewChart(w, h)) => {
+                        savefile.modify(|sf| {
+                            sf.charts
+                                .push(("New Chart".to_string(), CharacterChart::new(w, h)));
+                        });
+                        let (name, chart) = savefile.borrow().charts.last().unwrap().clone();
+                        let idx = savefile.borrow().charts.len() - 1 + chart_editor::ID_OFFSET;
+                        let (edit, preview) = ChartEditor::new(
+                            idx,
+                            chart.clone(),
+                            name.clone(),
+                            self.typeset_tasks.clone(),
+                            self.typeset_cache.clone(),
+                            savefile.clone(),
+                        );
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
+                    }
                     None => {}
                 }
                 egui::CentralPanel::default().show(ctx, |ui| {
@@ -295,12 +360,6 @@ impl App for MainWindow {
                     DockArea::new(&mut self.dock_state)
                         .style(egui_dock::Style::from_egui(ctx.style().as_ref()))
                         .show_inside(ui, &mut GmyTabViewer);
-                    // self.charts.as_mut().unwrap().show(
-                    //     ctx,
-                    //     &mut savefile.charts,
-                    //     (&savefile.characters, &savefile.parser, &savefile.settings),
-                    //     &mut self.modified.borrow_mut(),
-                    // );
                 });
             }
             None => {
