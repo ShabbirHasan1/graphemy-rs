@@ -7,32 +7,16 @@ use svg::node::element::SVG;
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
 pub enum TypesetResultRef {
-    Normal(String),
-    Chart(String),
-}
-
-impl TypesetResultRef {
-    pub fn is_empty(&self) -> bool {
-        match self {
-            Self::Normal(s) => s.is_empty(),
-            _ => false,
-        }
-    }
-
-    pub fn to_string(&self) -> String {
-        match self {
-            Self::Normal(s) => s.clone(),
-            Self::Chart(name) => name.clone(),
-        }
-    }
+    Normal(usize),
+    Chart(usize),
 }
 
 pub type TypesetCache = LruCache<TypesetResultRef, Result<(SVG, egui::TextureHandle), String>>;
 
 pub enum TypesetTask {
     UpdateFile(SaveFile),
-    Normal(String, TypesetSettings, RenderSettings),
-    Chart(String, CharacterChart, RenderSettings),
+    Normal(usize, String, TypesetSettings, RenderSettings),
+    Chart(usize, CharacterChart, RenderSettings),
 }
 
 pub fn typeset_thread(
@@ -46,7 +30,7 @@ pub fn typeset_thread(
             Ok(TypesetTask::UpdateFile(sf)) => {
                 engine = Engine::try_from(sf).map_err(|e| e.to_string())
             }
-            Ok(TypesetTask::Normal(input, typeset_settings, render_settings)) => {
+            Ok(TypesetTask::Normal(id, input, typeset_settings, render_settings)) => {
                 let res = (|engine: &Result<Engine<'_>, String>| {
                     let svg = engine
                         .as_ref()?
@@ -64,13 +48,13 @@ pub fn typeset_thread(
                 })(&engine);
                 let _ = cache
                     .lock()
-                    .map(|mut c| c.put(TypesetResultRef::Normal(input), res));
+                    .map(|mut c| c.put(TypesetResultRef::Normal(id), res));
                 ctx.request_repaint();
             }
-            Ok(TypesetTask::Chart(name, chart, render_settings)) => {
+            Ok(TypesetTask::Chart(idx, chart, render_settings)) => {
                 let _ = cache
                     .lock()
-                    .map(|mut c| c.pop(&TypesetResultRef::Chart(name.clone())));
+                    .map(|mut c| c.pop(&TypesetResultRef::Chart(idx)));
                 let res = (|engine: &Result<Engine<'_>, String>| {
                     let svg = chart
                         .typeset(engine.as_ref()?, &render_settings)
@@ -82,7 +66,7 @@ pub fn typeset_thread(
                         pixmap.data(),
                     );
                     let tex = ctx.load_texture(
-                        format!("__chart__{name}"),
+                        format!("__chart__{idx}"),
                         image,
                         egui::TextureOptions::default(),
                     );
@@ -90,7 +74,7 @@ pub fn typeset_thread(
                 })(&engine);
                 let _ = cache
                     .lock()
-                    .map(|mut c| c.put(TypesetResultRef::Chart(name), res));
+                    .map(|mut c| c.put(TypesetResultRef::Chart(idx), res));
                 ctx.request_repaint();
             }
             Err(_) => {}

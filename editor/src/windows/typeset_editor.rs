@@ -22,7 +22,7 @@ pub struct TypesetInput {
     pub id: usize,
     pub focused: bool,
     /// The text entered to typeset
-    text: Rc<RefCell<TypesetResultRef>>,
+    text: TypesetNameRef,
     needs_redraw: bool,
     /// The export dialog
     exporter: Option<ExportModal>,
@@ -39,7 +39,7 @@ pub struct TypesetInput {
 
 pub struct TypesetPreview {
     pub id: usize,
-    reference: Rc<RefCell<TypesetResultRef>>,
+    reference: TypesetNameRef,
     cache: Arc<Mutex<TypesetCache>>,
     size: Rc<RefCell<(f32, f32)>>,
 }
@@ -51,7 +51,10 @@ impl TypesetInput {
         cache: Arc<Mutex<TypesetCache>>,
         settings: &FileSettings,
     ) -> (TypesetInput, TypesetPreview) {
-        let text = Rc::new(RefCell::new(TypesetResultRef::Normal(String::new())));
+        let text = TypesetNameRef {
+            chart: false,
+            value: Rc::new(RefCell::new(String::new())),
+        };
         let size = Rc::new(RefCell::new((100.0, 100.0)));
         let preview = TypesetPreview {
             id,
@@ -86,14 +89,10 @@ impl TypesetInput {
         //     .min_width(350.0)
         //     .show(ctx, |ui| {
         ui.horizontal(|ui| {
-            let mut dummy = String::new();
-            let mut input_ref = self.text.borrow_mut();
-            let text_ref = if let TypesetResultRef::Normal(ref mut s) = *input_ref {
-                s
-            } else {
-                &mut dummy
-            };
-            if ui.text_edit_multiline(text_ref).changed() {
+            if ui
+                .text_edit_multiline(&mut *self.text.value.borrow_mut())
+                .changed()
+            {
                 self.needs_redraw = true;
             }
             ui.vertical(|ui| {
@@ -115,7 +114,7 @@ impl TypesetInput {
                         self.needs_redraw |= util::show_render_settings(
                             &mut self.render_settings,
                             "typeset_render_settings",
-                            Some(&text_ref),
+                            Some(&self.text.value.borrow()),
                             ui,
                         );
                         ui.separator();
@@ -125,11 +124,12 @@ impl TypesetInput {
                     });
                 }
                 if ui.button("🗑").on_hover_text("Clear Text").clicked() {
-                    *self.text.borrow_mut() = TypesetResultRef::Normal("".to_string());
+                    *self.text.value.borrow_mut() = "".to_string();
                 }
             });
+            let output_ref = TypesetResultRef::Normal(self.id);
             let res_available = if let Ok(mut cache) = self.cache.try_lock() {
-                matches!(cache.get(&input_ref), Some(Ok(_)))
+                matches!(cache.get(&output_ref), Some(Ok(_)))
             } else {
                 false
             };
@@ -144,7 +144,7 @@ impl TypesetInput {
                     self.cache
                         .lock()
                         .unwrap()
-                        .get(&input_ref)
+                        .get(&output_ref)
                         .as_ref()
                         .unwrap()
                         .as_ref()
@@ -159,7 +159,8 @@ impl TypesetInput {
             let (w, h) = *self.size.borrow();
             self.render_settings.size = OutputSize::MaxRect(w, h);
             if let Ok(_) = self.typeset_tasks.send(TypesetTask::Normal(
-                self.text.borrow().to_string(),
+                self.id,
+                self.text.value.borrow().to_string(),
                 self.typeset_settings.clone(),
                 self.render_settings.clone(),
             )) {
@@ -179,14 +180,20 @@ impl TypesetInput {
     }
 
     pub fn get_text(&self) -> String {
-        self.text.borrow().to_string()
+        self.text.value.borrow().to_string()
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct TypesetNameRef {
+    pub chart: bool,
+    pub value: Rc<RefCell<String>>,
 }
 
 impl TypesetPreview {
     pub fn new(
         id: usize,
-        reference: Rc<RefCell<TypesetResultRef>>,
+        reference: TypesetNameRef,
         cache: Arc<Mutex<TypesetCache>>,
         size: Rc<RefCell<(f32, f32)>>,
     ) -> Self {
@@ -199,9 +206,14 @@ impl TypesetPreview {
     }
 
     pub fn title(&self) -> String {
-        match *self.reference.borrow() {
-            TypesetResultRef::Normal(ref idx) => format!("Typeset Output {idx}"),
-            TypesetResultRef::Chart(ref name) => format!("Chart Output: {name}"),
+        if self.reference.chart {
+            format!("Chart Output: {}", self.reference.value.borrow())
+        } else {
+            format!(
+                "Typeset Output {} ({})",
+                self.id,
+                self.reference.value.borrow()
+            )
         }
     }
 
@@ -209,7 +221,12 @@ impl TypesetPreview {
         *self.size.borrow_mut() = (ui.available_width() * 0.95, ui.available_height() * 0.95);
 
         if let Ok(mut cache_lock) = self.cache.try_lock() {
-            match cache_lock.get(&self.reference.borrow()) {
+            let output_ref = if self.reference.chart {
+                TypesetResultRef::Chart(self.id)
+            } else {
+                TypesetResultRef::Normal(self.id)
+            };
+            match cache_lock.get(&output_ref) {
                 Some(Ok((_, texture))) => {
                     ui.add(
                         egui::Image::new(egui::ImageSource::Texture(
@@ -224,7 +241,7 @@ impl TypesetPreview {
                     ui.add_sized(ui.available_size(), egui::Label::new(s));
                 }
                 None => {
-                    if self.reference.borrow().is_empty() {
+                    if self.reference.value.borrow().is_empty() {
                         ui.allocate_space(ui.available_size());
                     } else {
                         ui.add_sized(ui.available_size(), egui::Spinner::new());

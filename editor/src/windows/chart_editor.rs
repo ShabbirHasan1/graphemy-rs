@@ -14,7 +14,7 @@ use crate::{
     file_handle::FileHandle,
     typeset_thread::{TypesetCache, TypesetResultRef, TypesetTask},
     util::{self, show_render_settings},
-    windows::typeset_editor::TypesetPreview,
+    windows::typeset_editor::{TypesetNameRef, TypesetPreview},
 };
 
 use super::export::ExportModal;
@@ -26,7 +26,7 @@ pub struct ChartEditor {
     pub focused: bool,
     /// The current chart and its name
     chart: CharacterChart,
-    chart_name: Rc<RefCell<TypesetResultRef>>,
+    chart_name: TypesetNameRef,
     /// Flag signifying the local state of the chart has been modified
     modified: bool,
     needs_redraw: bool,
@@ -54,7 +54,10 @@ impl ChartEditor {
         cache: Arc<Mutex<TypesetCache>>,
         savefile: FileHandle,
     ) -> (Self, TypesetPreview) {
-        let name_ref = Rc::new(RefCell::new(TypesetResultRef::Chart(name)));
+        let name_ref = TypesetNameRef {
+            chart: true,
+            value: Rc::new(RefCell::new(name)),
+        };
         let size = Rc::new(RefCell::new((500.0, 500.0)));
         let render_settings = RenderSettings::new(&savefile.borrow().settings);
         let chart_edit = Self {
@@ -81,7 +84,7 @@ impl ChartEditor {
     pub fn title(&self) -> String {
         format!(
             "Chart: {}{}",
-            self.chart_name.borrow().to_string(),
+            self.chart_name.value.borrow().to_string(),
             if self.modified { " *" } else { "" }
         )
     }
@@ -110,10 +113,11 @@ impl ChartEditor {
         //     .show(ctx, |ui| {
         egui::TopBottomPanel::top(format!("chart_top_panel_{}", self.id)).show_inside(ui, |ui| {
             ui.horizontal(|ui| {
-                if let TypesetResultRef::Chart(ref mut name) = *self.chart_name.borrow_mut() {
-                    if ui.text_edit_singleline(name).changed() {
-                        self.modified = true;
-                    };
+                if ui
+                    .text_edit_singleline(&mut *self.chart_name.value.borrow_mut())
+                    .changed()
+                {
+                    self.modified = true;
                 };
                 let settings_button = ui.button("⚙");
                 if settings_button.clicked() {
@@ -130,13 +134,13 @@ impl ChartEditor {
                         },
                     );
                 }
-                let name_ref = self.chart_name.borrow_mut();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("↻").clicked() {
                         self.needs_redraw = true;
                     }
+                    let res_ref = TypesetResultRef::Chart(self.id);
                     let res_available = if let Ok(mut cache) = self.cache.try_lock() {
-                        matches!(cache.get(&name_ref), Some(Ok(_)))
+                        matches!(cache.get(&res_ref), Some(Ok(_)))
                     } else {
                         false
                     };
@@ -148,7 +152,7 @@ impl ChartEditor {
                             self.cache
                                 .lock()
                                 .unwrap()
-                                .get(&name_ref)
+                                .get(&res_ref)
                                 .as_ref()
                                 .unwrap()
                                 .as_ref()
@@ -162,7 +166,7 @@ impl ChartEditor {
                     let (w, h) = *self.size.borrow();
                     self.render_settings.size = OutputSize::MaxRect(w, h);
                     if let Ok(_) = self.typeset_tasks.send(TypesetTask::Chart(
-                        name_ref.to_string(),
+                        self.id,
                         self.chart.clone(),
                         self.render_settings.clone(),
                     )) {
@@ -187,8 +191,10 @@ impl ChartEditor {
 
         if save {
             self.savefile.modify(|sf| {
-                *sf.charts.get_mut(self.id - ID_OFFSET).unwrap() =
-                    (self.chart_name.borrow().to_string(), self.chart.clone());
+                *sf.charts.get_mut(self.id - ID_OFFSET).unwrap() = (
+                    self.chart_name.value.borrow().to_string(),
+                    self.chart.clone(),
+                );
                 self.modified = false;
             });
         }
