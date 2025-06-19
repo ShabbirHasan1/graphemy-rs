@@ -88,11 +88,6 @@ impl TypesetInput {
         if !self.focused {
             self.settings_open = false;
         }
-        // egui::Window::new("Typeset")
-        //     .id(gui_id)
-        //     .open(&mut self.open)
-        //     .min_width(350.0)
-        //     .show(ctx, |ui| {
         ui.horizontal(|ui| {
             if ui
                 .text_edit_multiline(&mut *self.text.value.borrow_mut())

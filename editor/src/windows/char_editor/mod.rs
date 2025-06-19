@@ -128,17 +128,6 @@ impl CharEditor {
                 }
             });
         }
-        // egui::Window::new(format!(
-        //     "Editing {}{}",
-        //     self.char_name,
-        //     if self.modified { " *" } else { "" }
-        // ))
-        // .id(gui_id)
-        // .interactable(!self.try_save)
-        // .open(&mut open)
-        // .min_width(700.0)
-        // .min_height(700.0)
-        // .show(ctx, |ui| {
         egui::TopBottomPanel::top(format!("editor_top_panel_{}", self.id)).show_inside(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui.text_edit_singleline(&mut self.char_name).changed() {
@@ -270,7 +259,6 @@ impl CharEditor {
             self.focused,
             &mut self.modified,
         );
-        //});
         if self
             .try_close
             .update(ui, &format!("Character \"{}\"", self.char_name), false)

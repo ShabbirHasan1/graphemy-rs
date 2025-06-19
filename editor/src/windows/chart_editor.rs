@@ -115,12 +115,6 @@ impl ChartEditor {
                 }
             });
         }
-        // egui::Window::new("Charts")
-        //     .id(gui_id)
-        //     .min_width(500.0)
-        //     .min_height(400.0)
-        //     .open(&mut open_window)
-        //     .show(ctx, |ui| {
         egui::TopBottomPanel::top(format!("chart_top_panel_{}", self.id)).show_inside(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui

@@ -396,17 +396,6 @@ impl App for MainWindow {
                     self.dock_state
                         .find_active_focused()
                         .map(|(_, tab)| tab.focus());
-                    //self.dock_state.iter_all_nodes().for_each(|(sidx, node)| println!("{sidx:?} {node:?}"));
-                    // let mut closed_one = false;
-                    // self.dock_state.retain_tabs(|tab| {
-                    //     if !closed_one && tab.should_close() {
-                    //         println!("Closing {}", tab.title());
-                    //         closed_one = true;
-                    //         false
-                    //     } else {
-                    //         true
-                    //     }
-                    // });
                     DockArea::new(&mut self.dock_state)
                         .style(egui_dock::Style::from_egui(ctx.style().as_ref()))
                         .show_leaf_close_all_buttons(false)

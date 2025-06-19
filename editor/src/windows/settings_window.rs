@@ -75,11 +75,6 @@ impl SettingsWindow {
 
     /// Renders the settings window
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        // egui::Window::new("Settings")
-        //     .min_width(500.0)
-        //     .min_height(400.0)
-        //     .open(&mut open_window)
-        //     .show(ctx, |ui| {
         // the top tab panel
         egui::TopBottomPanel::top("settings_tab_panel").show_inside(ui, |ui| {
             ui.horizontal(|ui| {
@@ -146,7 +141,6 @@ impl SettingsWindow {
         if self.try_close.update(ui, "Settings", true) {
             self.save();
         }
-        // });
     }
 
     /// Copies the local copy of the settings back to the main save data

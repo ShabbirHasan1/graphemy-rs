@@ -203,10 +203,6 @@ impl ParserEditor {
     /// Renders the parser editor window
     pub fn show(&mut self, ui: &mut egui::Ui) {
         let mut schedule_delete = None;
-        // egui::Window::new("Parsing")
-        //     .min_width(430.0)
-        //     .open(&mut open)
-        //     .show(ctx, |ui| {
         egui::SidePanel::right("parser_editor_side")
             .resizable(true)
             .min_width(100.0)
@@ -318,7 +314,6 @@ impl ParserEditor {
                 self.save();
             };
         }
-        //});
         if let Some(del_idx) = schedule_delete {
             if let Some(sel_idx) = self.sel_rule {
                 match sel_idx.cmp(&del_idx) {
