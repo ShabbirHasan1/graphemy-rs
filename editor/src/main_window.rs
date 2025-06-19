@@ -36,9 +36,13 @@ pub struct MainWindow {
     save_load: save_load::SaveLoadState,
     /// The character selection side bar state
     side_bar: side_bar::SideBar,
+    /// The docking area state
     dock_state: DockState<GmyEditorTab>,
+    /// Handle to send data to the typesetter thread
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
+    /// Handle to the channel used by the typesetter to receive data, removed when the typesetter thread starts up
     typeset_recv: Option<mpsc::Receiver<TypesetTask>>,
+    /// The cache of typesetting results
     typeset_cache: Arc<Mutex<TypesetCache>>,
     /// The help window state
     help: help_window::HelpWindow,

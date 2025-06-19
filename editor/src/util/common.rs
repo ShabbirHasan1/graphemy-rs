@@ -6,6 +6,7 @@ use graphemy::{
 
 use crate::util::GmyWidgets;
 
+/// shows the render settings ui
 pub fn show_render_settings(
     settings: &mut RenderSettings,
     name: &str,
@@ -75,6 +76,7 @@ pub fn show_render_settings(
     ret
 }
 
+/// shows the typeset settings ui
 pub fn show_typeset_settings(
     name: &str,
     settings: &mut TypesetSettings,
@@ -112,11 +114,13 @@ pub fn show_typeset_settings(
     modified
 }
 
+/// An icon shown in a modal dialog
 pub enum ModalIcon {
     Warn,
     Error,
 }
 
+/// Shows the body of a modal dialog with an icon and text
 pub fn modal_body(ui: &mut egui::Ui, icon: Option<ModalIcon>, content: impl Into<WidgetText>) {
     ui.horizontal(|ui| {
         if let Some(icn) = icon {
@@ -147,22 +151,31 @@ pub fn modal_body(ui: &mut egui::Ui, icon: Option<ModalIcon>, content: impl Into
     });
 }
 
+/// Used to wrap modal buttons with the right layout
 pub fn modal_buttons(ui: &mut egui::Ui, add_content: impl FnOnce(&mut egui::Ui)) {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), add_content);
 }
 
+/// Handles save-on close behavior in a standardized way for all windows
 pub enum CloseHandler {
+    /// Idle state, do nothing
     Idle,
+    /// A close has been requested, but either needs confirmation from the user or from the main window of a pair
     Confirm,
+    /// Wait state for if there are potential other confirmations (e.g. ok to overwrite)
     Wait,
+    /// Close is confirmed, window will close at the next opportunity
     Close,
 }
 
 impl CloseHandler {
+    /// Creates a handler in idle state
     pub fn new() -> Self {
         Self::Idle
     }
 
+    /// Returns true if the window should close, either if `self` is in `Close` state or
+    /// if it is in `Confirm` state and `can_force` is set
     pub fn should_close(&mut self, can_force: bool) -> bool {
         match self {
             Self::Close => true,
@@ -178,6 +191,7 @@ impl CloseHandler {
         }
     }
 
+    /// initiates a closing action, closing if `modified` is false and going to confirmation state otherwise
     pub fn try_close(&mut self, modified: bool) {
         if modified {
             *self = Self::Confirm;
@@ -187,6 +201,8 @@ impl CloseHandler {
     }
 
     /// Shows the update confirmation if necessary, returning `true` if the user asked to save
+    /// if `continue_auto` is true, the window will close after confirmation, otherwise
+    /// additional confirmations may be handled using `.confirm()` and `.abort()`
     pub fn update(&mut self, ui: &mut egui::Ui, name: &str, continue_auto: bool) -> bool {
         match self {
             Self::Confirm => {
@@ -223,16 +239,19 @@ impl CloseHandler {
         }
     }
 
+    /// Confirms a close that required additional confirmation
     pub fn confirm(&mut self) {
         if matches!(self, Self::Wait) {
             *self = Self::Close
         }
     }
 
+    /// Aborts a close regardless of current state
     pub fn abort(&mut self) {
         *self = Self::Idle
     }
 
+    /// Closes regardless of the current state
     pub fn force_close(&mut self) {
         *self = Self::Close
     }

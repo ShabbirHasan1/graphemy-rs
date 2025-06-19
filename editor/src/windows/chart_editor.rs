@@ -22,16 +22,21 @@ use crate::{
 
 use super::export::ExportModal;
 
+/// Offset applied to chart editor ids to avoid clashes with typesetter previews
 pub const ID_OFFSET: usize = 1000;
 
 pub struct ChartEditor {
+    /// The window id, equals the chart index plus [ID_OFFSET]
     pub id: usize,
+    /// Whether the window has focus
     pub focused: bool,
-    /// The current chart and its name
+    /// The current chart
     chart: CharacterChart,
+    /// The name of the current chart
     chart_name: TypesetNameRef,
     /// Flag signifying the local state of the chart has been modified
     modified: bool,
+    /// Whether the preview should be redrawn
     needs_redraw: bool,
     /// The open status of the settings panel
     settings_open: bool,
@@ -41,12 +46,19 @@ pub struct ChartEditor {
     render_settings_panel: bool,
     /// The export dialog
     exporter: Option<ExportModal>,
+    /// The save data to save to
     savefile: FileHandle,
+    /// A handle to send data to the typesetter thread
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
+    /// A handle to receive typeset results
     cache: Arc<Mutex<TypesetCache>>,
+    /// The current size of the preview window
     size: Rc<RefCell<(f32, f32)>>,
+    /// Handles closing the chart editor and its preview
     try_close: Rc<RefCell<CloseHandler>>,
+    /// Used to ask for confirmation before deleting a chart
     delete_confirm: bool,
+    /// Used to tell the main window to delete a chart and adjust other chart editor ids
     cmd_out: Option<TabCommand>,
 }
 
@@ -416,14 +428,17 @@ impl ChartEditor {
         });
     }
 
+    /// Starts the closing sequence
     pub fn try_close(&mut self) {
         self.try_close.borrow_mut().try_close(true);
     }
 
+    /// Returns `true` if the window should close
     pub fn should_close(&mut self) -> bool {
         self.try_close.borrow_mut().should_close(!self.modified)
     }
 
+    /// Gets the most recent output command
     pub fn get_command(&mut self) -> Option<TabCommand> {
         if let Some(TabCommand::DeleteChart(_)) = self.cmd_out {
             self.try_close.borrow_mut().force_close();

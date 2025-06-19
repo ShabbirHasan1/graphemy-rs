@@ -49,8 +49,11 @@ pub struct CharEditor {
     pub modified: bool,
     /// Flag to try saving, showing a confirmation dialog when overwriting another character
     try_save: bool,
+    /// Handles closing the editor
     try_close: CloseHandler,
+    /// The savefile to save the character to
     savefile: FileHandle,
+    /// Whether the window is focused
     pub focused: bool,
 }
 
@@ -360,10 +363,12 @@ impl CharEditor {
         )
     }
 
+    /// Starts a closing sequence
     pub fn try_close(&mut self) {
         self.try_close.try_close(self.modified)
     }
 
+    /// Returns `true` if the editor should close
     pub fn should_close(&mut self) -> bool {
         self.try_close.should_close(false)
     }

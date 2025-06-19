@@ -19,10 +19,13 @@ use super::export::ExportModal;
 
 /// The typesetter window state
 pub struct TypesetInput {
+    /// The typesetter id
     pub id: usize,
+    /// Whether the window has focus
     pub focused: bool,
     /// The text entered to typeset
     text: TypesetNameRef,
+    /// Set if the preview needs to be regenerated
     needs_redraw: bool,
     /// The export dialog
     exporter: Option<ExportModal>,
@@ -32,21 +35,32 @@ pub struct TypesetInput {
     typeset_settings: TypesetSettings,
     /// The current render settings
     render_settings: RenderSettings,
+    /// A handle to send data to the typesetter thread
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
+    /// A handle to get data from the typesetter thread
     cache: Arc<Mutex<TypesetCache>>,
+    /// The current size of the preview
     size: Rc<RefCell<(f32, f32)>>,
+    /// Handles closing the window and its preview
     try_close: Rc<RefCell<CloseHandler>>,
 }
 
+/// A typesetter preview window, used by both typesetter and chart editors
 pub struct TypesetPreview {
+    /// The id of the typesetter or chart editor this preview is attached to
     pub id: usize,
+    /// A reference to the input string or chart name
     reference: TypesetNameRef,
+    /// A handle to get data from the typesetter thread
     cache: Arc<Mutex<TypesetCache>>,
+    /// The current size of the window, shared reference with the parent
     size: Rc<RefCell<(f32, f32)>>,
+    /// Handles closing of the window and its parent
     try_close: Rc<RefCell<CloseHandler>>,
 }
 
 impl TypesetInput {
+    /// Creates a new pair of typesetter and preview
     pub fn new(
         id: usize,
         tasks: mpsc::SyncSender<TypesetTask>,
@@ -194,6 +208,7 @@ impl TypesetInput {
     }
 }
 
+/// A reference to the input text or chart name for typeset previews
 #[derive(Debug, Clone)]
 pub struct TypesetNameRef {
     pub chart: bool,
@@ -201,6 +216,7 @@ pub struct TypesetNameRef {
 }
 
 impl TypesetPreview {
+    /// Creates a new preview
     pub fn new(
         id: usize,
         reference: TypesetNameRef,
@@ -217,6 +233,7 @@ impl TypesetPreview {
         }
     }
 
+    /// Returns the title, including the chart name for charts and truncated input for normal typesetters
     pub fn title(&self) -> String {
         if self.reference.chart {
             format!("Chart Output: {}", self.reference.value.borrow())
@@ -238,6 +255,7 @@ impl TypesetPreview {
         }
     }
 
+    /// Shows the preview window
     pub fn show(&mut self, ui: &mut egui::Ui) {
         *self.size.borrow_mut() = (ui.available_width() * 0.95, ui.available_height() * 0.95);
 
@@ -272,10 +290,12 @@ impl TypesetPreview {
         }
     }
 
+    /// Starts the closing sequence
     pub fn try_close(&mut self) {
         self.try_close.borrow_mut().try_close(true);
     }
 
+    /// Returns `true` if the window should close
     pub fn should_close(&mut self) -> bool {
         self.try_close.borrow_mut().should_close(false)
     }

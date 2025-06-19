@@ -26,8 +26,11 @@ pub struct SettingsWindow {
     linebreak_allowed_local: String,
     /// The currently active tab
     active_tab: SettingsTab,
+    /// Whether the local settings have been modified
     pub modified: bool,
+    /// The save data to save to
     savefile: FileHandle,
+    /// Handles closing the window
     try_close: CloseHandler,
 }
 
@@ -588,10 +591,12 @@ impl SettingsWindow {
         });
     }
 
+    /// Starts the closing sequence
     pub fn try_close(&mut self) {
         self.try_close.try_close(self.modified);
     }
 
+    /// Returns `true` if the window should close
     pub fn should_close(&mut self) -> bool {
         self.try_close.should_close(false)
     }

@@ -26,9 +26,13 @@ pub struct ParserEditor {
     visualize: bool,
     /// An attempted action canceled by the current rule being modified
     action: Option<ParserEditAction>,
+    /// Handles closing the window
     try_close: CloseHandler,
+    /// Whether the current rule has been modified
     pub modified: bool,
+    /// The save file to save to
     savefile: FileHandle,
+    /// Whether the window has focus
     pub focused: bool,
 }
 
@@ -430,10 +434,12 @@ impl ParserEditor {
         }
     }
 
+    /// Starts a closing sequence
     pub fn try_close(&mut self) {
         self.try_close.try_close(self.modified);
     }
 
+    /// Returns `true` if the window should close
     pub fn should_close(&mut self) -> bool {
         self.try_close.should_close(false)
     }

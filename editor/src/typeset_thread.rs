@@ -6,6 +6,7 @@ use lru::LruCache;
 use svg::node::element::SVG;
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
+/// A reference to a typeset result
 pub enum TypesetResultRef {
     Normal(usize),
     Chart(usize),
@@ -13,12 +14,17 @@ pub enum TypesetResultRef {
 
 pub type TypesetCache = LruCache<TypesetResultRef, Result<(SVG, egui::TextureHandle), String>>;
 
+/// A task to send to the typesetter thread
 pub enum TypesetTask {
+    /// Rebuilds the typesetter thread's engine from the latest save data
     UpdateFile(SaveFile),
+    /// Typesets a normal job
     Normal(usize, String, TypesetSettings, RenderSettings),
+    /// typesets a chart
     Chart(usize, CharacterChart, RenderSettings),
 }
 
+/// The typesetter thread
 pub fn typeset_thread(
     tasks: mpsc::Receiver<TypesetTask>,
     cache: Arc<Mutex<TypesetCache>>,

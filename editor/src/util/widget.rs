@@ -1,7 +1,10 @@
 use egui::{Response, WidgetText};
 
+/// simple custom widgets to call on [egui::Ui]
 pub trait GmyWidgets {
+    /// a button highlighted in an alert color
     fn alert_button(&mut self, text: impl Into<WidgetText>) -> Response;
+    /// a highlighted button
     fn highlight_button(&mut self, text: impl Into<WidgetText>) -> Response;
 }
 

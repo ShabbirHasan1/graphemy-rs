@@ -6,6 +6,7 @@ use crate::{
     windows::{chart_editor, help_window, save_load},
 };
 
+/// Commands from the menu to the main window to open new windows
 pub enum MenuCommand {
     OpenParser,
     OpenSettings,
