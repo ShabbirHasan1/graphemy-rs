@@ -1,5 +1,6 @@
 use egui::{Color32, DragAndDrop};
-use graphemy::character::CharLibrary;
+
+use crate::file_handle::FileHandle;
 
 /// Command for opening a new character editor video created by the side bar
 #[derive(Debug)]
@@ -31,17 +32,12 @@ pub struct SideBar {
 
 impl SideBar {
     /// Renders the character selection side bar, returning a command if applicable
-    pub fn update(
-        &mut self,
-        char_lib: &CharLibrary,
-        ctx: &egui::Context,
-        _frame: &mut eframe::Frame,
-    ) -> Option<OpenCharCmd> {
+    pub fn update(&mut self, savefile: &FileHandle, ctx: &egui::Context) -> Option<OpenCharCmd> {
         let mut ret = None;
         egui::SidePanel::right("char_selector")
             .resizable(true)
             .width_range(150.0..=400.0)
-            .default_width(200.0)
+            .default_width(150.0)
             .show(ctx, |ui| {
                 ui.label("Character Definitions");
                 ui.separator();
@@ -50,8 +46,11 @@ impl SideBar {
                     .max_width(ui.available_width())
                     .max_height(ui.available_height() - 50.0)
                     .show(ui, |ui| {
+                        let char_lib = &savefile.borrow().characters;
                         let (categories, uncategorized) = char_lib.list();
-                        self.category_names = char_lib
+                        self.category_names = savefile
+                            .borrow()
+                            .characters
                             .categories()
                             .into_iter()
                             .map(|s| s.to_string())

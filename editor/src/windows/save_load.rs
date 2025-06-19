@@ -1,20 +1,26 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::mpsc};
 
+use egui_dock::DockState;
 use graphemy::save::{LoadError, SaveFile};
 
 use crate::{
+    file_handle::FileHandle,
     session::SessionState,
+    typeset_thread::TypesetTask,
     util::{self, modal_body, modal_buttons, GmyWidgets},
+    windows::tab::GmyEditorTab,
 };
 
-use super::{parser_editor, settings_window, typeset_editor};
-
+#[derive(Default)]
 /// The possible states of the save/load dialogs
 pub enum SaveLoadState {
+    #[default]
     /// No active or pending action
     Idle,
     /// Creating a new file
     New,
+    /// Notify the users there are unsaved changes in sub-windows
+    ModifiedWindows(NextAction),
     /// A currently open file needs to be closed for the given [NextAction] to happen but is not saved
     SaveOnClose(NextAction),
     /// Saving the currently open file
@@ -39,35 +45,43 @@ pub enum NextAction {
     Close,
 }
 
-impl Default for SaveLoadState {
-    fn default() -> Self {
-        Self::Idle
-    }
-}
-
 impl SaveLoadState {
     /// Shows any dialogs relating to saving and loading files
     pub fn show(
         &mut self,
-        cur_file: &mut Option<SaveFile>,
+        cur_file: &mut Option<FileHandle>,
         cur_filename: &mut Option<std::path::PathBuf>,
-        typesetter: &mut typeset_editor::Typesetter,
-        parser_editor: &mut parser_editor::ParserEditor,
-        settings_window: &mut settings_window::SettingsWindow,
-        modified: &mut bool,
         session: &mut SessionState,
+        typeset_thread: &mpsc::SyncSender<TypesetTask>,
+        dock_state: &mut DockState<GmyEditorTab>,
         ctx: &egui::Context,
     ) {
         match self {
             Self::Idle => {}
             Self::New => {
-                *modified = false;
-                *cur_file = Some(SaveFile::default());
+                *cur_file = Some(FileHandle::new(SaveFile::default(), typeset_thread.clone()));
                 *cur_filename = None;
-                typesetter.clear();
-                parser_editor.clear();
-                settings_window.close();
                 *self = Self::Idle;
+            }
+            Self::ModifiedWindows(next) => {
+                let next = next.clone(); // copy next action to get around borrow checker issues
+                egui::Modal::new(egui::Id::new("confirm_close_modal")).show(ctx, |ui| {
+                    ui.set_max_width(400.0);
+                    modal_body(
+                        ui,
+                        Some(util::ModalIcon::Warn),
+                        "There are open windows with unsaved changes, continue anyway?",
+                    );
+                    modal_buttons(ui, |ui| {
+                        if ui.highlight_button("Cancel").clicked() {
+                            *self = Self::Idle;
+                        }
+                        if ui.alert_button("Discard").clicked() {
+                            *dock_state = DockState::new(Vec::new());
+                            self.go_next(Some(next), ctx, cur_file, cur_filename);
+                        }
+                    });
+                });
             }
             Self::SaveOnClose(next) => {
                 let next = next.clone(); // copy next action to get around borrow checker issues
@@ -82,17 +96,9 @@ impl SaveLoadState {
                         if ui.button("Save").clicked() {
                             match (&cur_file, &cur_filename) {
                                 (Some(savefile), Some(filename)) => {
-                                    let _ = savefile.save(filename);
+                                    let _ = savefile.borrow().save(filename);
                                     session.access_file(filename);
-                                    self.go_next(
-                                        Some(next.clone()),
-                                        ctx,
-                                        cur_file,
-                                        cur_filename,
-                                        typesetter,
-                                        parser_editor,
-                                        settings_window,
-                                    );
+                                    self.go_next(Some(next.clone()), ctx, cur_file, cur_filename);
                                 }
                                 (Some(_), None) => {
                                     let mut dialog = egui_file::FileDialog::save_file(Some(
@@ -111,24 +117,20 @@ impl SaveLoadState {
                             *self = Self::Idle;
                         }
                         if ui.alert_button("Discard").clicked() {
-                            self.go_next(
-                                Some(next.clone()),
-                                ctx,
-                                cur_file,
-                                cur_filename,
-                                typesetter,
-                                parser_editor,
-                                settings_window,
-                            );
+                            self.go_next(Some(next), ctx, cur_file, cur_filename);
                         }
                     });
                 });
             }
             Self::Save => {
                 if let Some(filename) = cur_filename {
-                    let _ = cur_file.as_ref().unwrap().save(&filename.to_path_buf());
+                    let _ = cur_file
+                        .as_ref()
+                        .unwrap()
+                        .borrow()
+                        .save(&filename.to_path_buf());
                     session.access_file(filename);
-                    *modified = false;
+                    cur_file.as_mut().map(|sf| sf.clear_modified());
                     *self = Self::Idle;
                 } else {
                     let mut dialog = egui_file::FileDialog::save_file(None).apply_settings();
@@ -143,19 +145,11 @@ impl SaveLoadState {
                         let mut filename = filename.to_path_buf();
                         filename.set_extension("gmy");
                         *cur_filename = Some(filename.clone());
-                        let _ = cur_file.as_ref().unwrap().save(&filename);
+                        let _ = cur_file.as_ref().unwrap().borrow().save(&filename);
                         session.access_file(&filename);
-                        *modified = false;
+                        cur_file.as_mut().map(|sf| sf.clear_modified());
                         let next = next.clone();
-                        self.go_next(
-                            next,
-                            ctx,
-                            cur_file,
-                            cur_filename,
-                            typesetter,
-                            parser_editor,
-                            settings_window,
-                        );
+                        self.go_next(next, ctx, cur_file, cur_filename);
                     } else {
                         *self = Self::Idle;
                     }
@@ -171,11 +165,7 @@ impl SaveLoadState {
                         match SaveFile::load(&filename_buf) {
                             Ok(mut savefile) => {
                                 savefile.characters.repair();
-                                typesetter.clear();
-                                parser_editor.clear();
-                                settings_window.close();
-                                *cur_file = Some(savefile);
-                                *modified = false;
+                                *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
                                 session.access_file(&filename_buf);
                                 *cur_filename = Some(filename_buf);
                                 *self = Self::Idle;
@@ -192,11 +182,7 @@ impl SaveLoadState {
                 match SaveFile::load(&filename_buf) {
                     Ok(mut savefile) => {
                         savefile.characters.repair();
-                        typesetter.clear();
-                        parser_editor.clear();
-                        settings_window.close();
-                        *cur_file = Some(savefile);
-                        *modified = false;
+                        *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
                         session.access_file(&filename_buf);
                         *cur_filename = Some(filename_buf);
                         *self = Self::Idle;
@@ -229,20 +215,14 @@ impl SaveLoadState {
         &mut self,
         next: Option<NextAction>,
         ctx: &egui::Context,
-        cur_file: &mut Option<SaveFile>,
+        cur_file: &mut Option<FileHandle>,
         cur_filename: &mut Option<std::path::PathBuf>,
-        typesetter: &mut typeset_editor::Typesetter,
-        parser_editor: &mut parser_editor::ParserEditor,
-        settings_window: &mut settings_window::SettingsWindow,
     ) {
         match next {
             None => *self = Self::Idle,
             Some(NextAction::Load) => {
                 *cur_file = None;
                 *cur_filename = None;
-                typesetter.clear();
-                parser_editor.clear();
-                settings_window.close();
                 let mut dialog = egui_file::FileDialog::open_file(None).apply_settings();
                 dialog.open();
                 *self = Self::Load(dialog)
@@ -250,26 +230,17 @@ impl SaveLoadState {
             Some(NextAction::LoadFrom(filename)) => {
                 *cur_file = None;
                 *cur_filename = None;
-                typesetter.clear();
-                parser_editor.clear();
-                settings_window.close();
                 *self = Self::LoadFrom(filename)
             }
             Some(NextAction::Exit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Some(NextAction::Close) => {
                 *cur_file = None;
                 *cur_filename = None;
-                typesetter.clear();
-                parser_editor.clear();
-                settings_window.close();
                 *self = Self::Idle;
             }
             Some(NextAction::New) => {
                 *cur_file = None;
                 *cur_filename = None;
-                typesetter.clear();
-                parser_editor.clear();
-                settings_window.close();
                 *self = Self::New;
             }
         }
@@ -279,15 +250,19 @@ impl SaveLoadState {
     pub fn try_close(
         &mut self,
         modified: bool,
+        modified_windows: bool,
         cur_filename: &mut Option<std::path::PathBuf>,
         exit: bool,
     ) -> bool {
-        if modified {
-            let next = if exit {
-                NextAction::Exit
-            } else {
-                NextAction::Close
-            };
+        let next = if exit {
+            NextAction::Exit
+        } else {
+            NextAction::Close
+        };
+        if modified_windows {
+            *self = Self::ModifiedWindows(next);
+            false
+        } else if modified {
             *self = Self::SaveOnClose(next);
             false
         } else {
@@ -309,8 +284,10 @@ impl SaveLoadState {
     }
 
     /// Opens a dialog to select a file to load
-    pub fn load(&mut self, initial_path: Option<PathBuf>, modified: bool) {
-        if modified {
+    pub fn load(&mut self, initial_path: Option<PathBuf>, modified: bool, modified_windows: bool) {
+        if modified_windows {
+            *self = Self::ModifiedWindows(NextAction::Load)
+        } else if modified {
             *self = Self::SaveOnClose(NextAction::Load)
         } else {
             let mut dialog = egui_file::FileDialog::open_file(initial_path).apply_settings();
@@ -320,8 +297,10 @@ impl SaveLoadState {
     }
 
     /// Loads a file directly from the given `path` without opening a dialog
-    pub fn load_path(&mut self, path: PathBuf, modified: bool) {
-        if modified {
+    pub fn load_path(&mut self, path: PathBuf, modified: bool, modified_windows: bool) {
+        if modified_windows {
+            *self = Self::ModifiedWindows(NextAction::LoadFrom(path))
+        } else if modified {
             *self = Self::SaveOnClose(NextAction::LoadFrom(path))
         } else {
             *self = Self::LoadFrom(path)
@@ -329,8 +308,10 @@ impl SaveLoadState {
     }
 
     /// Creates a new file
-    pub fn create(&mut self, modified: bool) {
-        if modified {
+    pub fn create(&mut self, modified: bool, modified_windows: bool) {
+        if modified_windows {
+            *self = Self::ModifiedWindows(NextAction::New);
+        } else if modified {
             *self = Self::SaveOnClose(NextAction::New);
         } else {
             *self = Self::New;

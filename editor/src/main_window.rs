@@ -1,42 +1,53 @@
 use eframe::App;
 use egui::FontData;
-use std::path;
+use egui_dock::{DockArea, DockState};
+use graphemy::chart::CharacterChart;
+use std::{
+    num::NonZeroUsize,
+    path,
+    sync::{mpsc, Arc, Mutex},
+    thread,
+};
 
-use super::{
-    menu_bar, session, side_bar,
+use crate::{
+    file_handle::FileHandle,
+    menu_bar::{self, MenuCommand},
+    session, side_bar,
+    typeset_thread::{typeset_thread, TypesetCache, TypesetTask},
     windows::{
-        char_editor, chart_editor, help_window, parser_editor, save_load, settings_window,
-        typeset_editor,
+        char_editor,
+        chart_editor::{self, ChartEditor},
+        help_window,
+        parser_editor::ParserEditor,
+        save_load,
+        settings_window::SettingsWindow,
+        tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer, TabCommand},
+        typeset_editor::TypesetInput,
     },
 };
-use graphemy::SaveFile;
 
 /// The main window data, this contains all the state data used by the graphemy GUI
 pub struct MainWindow {
     /// The currently opened file, if any
-    cur_file: Option<SaveFile>,
+    cur_file: Option<FileHandle>,
     /// The name of the current file, if it is not a new file
     cur_filename: Option<path::PathBuf>,
     /// The save/load state of the program
     save_load: save_load::SaveLoadState,
     /// The character selection side bar state
     side_bar: side_bar::SideBar,
-    /// Any open character editors
-    open_editors: Vec<char_editor::CharEditor>,
-    /// The typesetter window state; this is an option because it needs the egui context to initialize
-    typesetter: Option<typeset_editor::Typesetter>,
-    /// The parser editor state
-    parser_editor: parser_editor::ParserEditor,
-    /// The settings window state
-    settings: settings_window::SettingsWindow,
-    /// The chart editor window state
-    charts: Option<chart_editor::ChartEditor>,
+    /// The docking area state
+    dock_state: DockState<GmyEditorTab>,
+    /// Handle to send data to the typesetter thread
+    typeset_tasks: mpsc::SyncSender<TypesetTask>,
+    /// Handle to the channel used by the typesetter to receive data, removed when the typesetter thread starts up
+    typeset_recv: Option<mpsc::Receiver<TypesetTask>>,
+    /// The cache of typesetting results
+    typeset_cache: Arc<Mutex<TypesetCache>>,
     /// The help window state
     help: help_window::HelpWindow,
     /// The number of editors created, used to give each a unique egui ID
     editor_counter: i32,
-    /// The modified state of the current file
-    modified: bool,
     /// Whether this is the first frame
     startup: bool,
     /// State persisted across sessions
@@ -45,19 +56,22 @@ pub struct MainWindow {
 
 impl Default for MainWindow {
     fn default() -> MainWindow {
+        let (tasks_send, tasks_recv) = mpsc::sync_channel(1);
+        let typeset_cache = Arc::new(Mutex::new(TypesetCache::new(
+            NonZeroUsize::new(10).unwrap(),
+        )));
+
         MainWindow {
             cur_file: None,
             cur_filename: None,
             save_load: save_load::SaveLoadState::default(),
             side_bar: side_bar::SideBar::default(),
-            open_editors: Vec::new(),
-            typesetter: None,
-            parser_editor: parser_editor::ParserEditor::new(),
-            settings: settings_window::SettingsWindow::new(),
-            charts: None,
+            dock_state: DockState::new(Vec::new()),
+            typeset_tasks: tasks_send,
+            typeset_recv: Some(tasks_recv),
+            typeset_cache,
             help: help_window::HelpWindow::new(),
             editor_counter: 0,
-            modified: false,
             startup: true,
             session: session::SessionState::default(),
         }
@@ -109,131 +123,308 @@ impl App for MainWindow {
             });
 
             self.session = session::SessionState::load();
-            self.typesetter = Some(typeset_editor::Typesetter::new(ctx));
-            self.charts = Some(chart_editor::ChartEditor::new(ctx));
+
+            let recv = self.typeset_recv.take().unwrap();
+            let cache = self.typeset_cache.clone();
+            let typeset_ctx = ctx.clone();
+            thread::spawn(move || typeset_thread(recv, cache, typeset_ctx));
         }
-        menu_bar::show(
+        let mut typeset_inputs = Vec::new();
+        let mut typeset_previews = Vec::new();
+        self.dock_state
+            .iter_all_tabs()
+            .for_each(|(_, tab)| match tab {
+                GmyEditorTab::TypesetInput(ti) => typeset_inputs.push((ti.id, ti.get_text())),
+                GmyEditorTab::TypesetPreview(tp) => typeset_previews.push(tp.id),
+                _ => {}
+            });
+        let charts = self
+            .cur_file
+            .as_ref()
+            .map(|sf| {
+                sf.borrow()
+                    .charts
+                    .iter()
+                    .map(|(name, _)| name.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let modified_windows = !self
+            .dock_state
+            .iter_all_tabs()
+            .all(|(_, tab)| tab.can_close());
+        let menu_cmd = menu_bar::show(
             &mut self.cur_file,
             &mut self.cur_filename,
-            self.modified,
             &mut self.save_load,
-            &mut self.typesetter.as_mut().unwrap(),
-            &mut self.parser_editor,
-            &mut self.settings,
-            &mut self.charts.as_mut().unwrap(),
+            &typeset_inputs,
+            charts,
             &mut self.help,
             &self.session,
+            modified_windows,
             ctx,
         );
         match &mut self.cur_file {
             Some(savefile) => {
-                let open_char_cmd = self.side_bar.update(&mut savefile.characters, ctx, _frame);
+                let open_char_cmd = self.side_bar.update(savefile, ctx);
                 if let Some(cmd) = open_char_cmd {
                     match cmd {
-                        side_bar::OpenCharCmd::New => self.open_editors.push(
-                            char_editor::CharEditor::new(self.editor_counter, &savefile.settings),
-                        ),
+                        side_bar::OpenCharCmd::New => {
+                            self.dock_state
+                                .push_to_focused_leaf(GmyEditorTab::CharEditor(
+                                    char_editor::CharEditor::new(
+                                        self.editor_counter,
+                                        savefile.clone(),
+                                    ),
+                                ))
+                        }
                         side_bar::OpenCharCmd::Existing(name) => {
-                            if let Some(ed) = self
-                                .open_editors
-                                .iter_mut()
-                                .find(|ed| ed.char_name() == name)
-                            {
-                                ed.move_to_top(ctx);
+                            if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                                GmyEditorTabType::CharEditor,
+                                name.clone(),
+                            )) {
+                                self.dock_state.set_active_tab(idx);
                             } else if let Some(ed) = char_editor::CharEditor::with_char(
                                 &name,
-                                &savefile.characters,
-                                &savefile.settings,
                                 self.editor_counter,
+                                savefile.clone(),
                             ) {
-                                self.open_editors.push(ed);
+                                self.dock_state
+                                    .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
                             }
                         }
                         side_bar::OpenCharCmd::Copy(name) => {
-                            if let Some(ch) = savefile.characters.get(&name) {
-                                let new_char = ch.clone();
+                            let sf_clone = savefile.clone();
+                            let char_copy =
+                                savefile.borrow().characters.get(&name).map(|ch| ch.clone());
+                            if let Some(ch) = char_copy {
                                 let new_name = name + " copy";
-                                savefile.characters.insert(new_name.clone(), new_char);
+                                savefile.modify(|sf| {
+                                    sf.characters.insert(new_name.clone(), ch);
+                                });
                                 if let Some(ed) = char_editor::CharEditor::with_char(
                                     &new_name,
-                                    &savefile.characters,
-                                    &savefile.settings,
                                     self.editor_counter,
+                                    sf_clone,
                                 ) {
-                                    self.open_editors.push(ed);
+                                    self.dock_state
+                                        .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
                                 }
                             }
                         }
                         side_bar::OpenCharCmd::Delete(name) => {
-                            savefile.characters.remove(&name);
-                            self.modified = true;
+                            savefile.modify(|sf| {
+                                sf.characters.remove(&name);
+                            });
                         }
                         side_bar::OpenCharCmd::AddCategory(name) => {
-                            savefile.characters.add_category(name);
-                            self.modified = true;
+                            savefile.modify(|sf| sf.characters.add_category(name));
                         }
                         side_bar::OpenCharCmd::RemoveCategory(name) => {
-                            savefile.characters.remove_category(&name);
-                            self.modified = true;
+                            savefile.modify(|sf| sf.characters.remove_category(&name));
                         }
                         side_bar::OpenCharCmd::MoveToCategory { ch, old, new, idx } => {
-                            savefile.characters.move_char(
-                                &ch,
-                                old.as_ref().map(|s| s.as_str()),
-                                new.as_ref().map(|s| s.as_str()),
-                                idx,
-                            );
-                            self.modified = true;
+                            savefile.modify(|sf| {
+                                sf.characters.move_char(
+                                    &ch,
+                                    old.as_ref().map(|s| s.as_str()),
+                                    new.as_ref().map(|s| s.as_str()),
+                                    idx,
+                                )
+                            });
                         }
                         side_bar::OpenCharCmd::MoveCategory(name, idx) => {
-                            savefile.characters.move_category(&name, idx);
-                            self.modified = true;
+                            savefile.modify(|sf| sf.characters.move_category(&name, idx));
                         }
                     }
                     self.editor_counter += 1;
                 }
-                egui::CentralPanel::default().show(ctx, |_ui| {
-                    self.open_editors.retain_mut(|ed| {
-                        ed.show(
-                            ctx,
-                            &mut savefile.characters,
-                            &savefile.settings,
-                            &mut self.modified,
-                        )
-                    });
-                    self.typesetter.as_mut().unwrap().show(
-                        ctx,
-                        &savefile.characters,
-                        &savefile.parser,
-                        &savefile.settings,
-                    );
-                    self.parser_editor
-                        .show(ctx, &mut savefile.parser, &mut self.modified);
-                    self.settings.show(
-                        ctx,
-                        &mut savefile.settings,
-                        &mut savefile.metadata,
-                        &mut self.modified,
-                    );
-                    self.charts.as_mut().unwrap().show(
-                        ctx,
-                        &mut savefile.charts,
-                        (&savefile.characters, &savefile.parser, &savefile.settings),
-                        &mut self.modified,
-                    );
+                match menu_cmd {
+                    Some(MenuCommand::OpenParser) => {
+                        if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::ParserEditor,
+                            "".to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(idx);
+                        } else {
+                            self.dock_state
+                                .push_to_focused_leaf(GmyEditorTab::ParserEditor(
+                                    ParserEditor::new(savefile.clone()),
+                                ));
+                        }
+                    }
+                    Some(MenuCommand::OpenSettings) => {
+                        if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::Settings,
+                            "".to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(idx);
+                        } else {
+                            self.dock_state.push_to_focused_leaf(GmyEditorTab::Settings(
+                                SettingsWindow::new(savefile.clone()),
+                            ));
+                        }
+                    }
+                    Some(MenuCommand::OpenTypesetter) => {
+                        let next_typesetter = (1..)
+                            .find(|idx| {
+                                !typeset_inputs
+                                    .iter()
+                                    .find(|(i_idx, _)| idx == i_idx)
+                                    .is_some()
+                                    || !typeset_previews.contains(idx)
+                            })
+                            .unwrap_or(0);
+                        let (input, preview) = TypesetInput::new(
+                            next_typesetter,
+                            self.typeset_tasks.clone(),
+                            self.typeset_cache.clone(),
+                            &savefile.borrow().settings,
+                        );
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::TypesetInput(input));
+                    }
+                    Some(MenuCommand::FocusTypesetter(idx)) => {
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::TypesetPreview,
+                            idx.to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(tab_idx);
+                        }
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::TypesetInput,
+                            idx.to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(tab_idx);
+                        }
+                    }
+                    Some(MenuCommand::OpenChart(idx)) => {
+                        let mut open = false;
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::ChartEditor,
+                            idx.to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(tab_idx);
+                            open = true;
+                        }
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            GmyEditorTabType::TypesetPreview,
+                            idx.to_string(),
+                        )) {
+                            self.dock_state.set_active_tab(tab_idx);
+                            open = true;
+                        }
+                        if !open {
+                            if let Some((name, chart)) =
+                                savefile.borrow().charts.get(idx - chart_editor::ID_OFFSET)
+                            {
+                                let (edit, preview) = ChartEditor::new(
+                                    idx,
+                                    chart.clone(),
+                                    name.clone(),
+                                    self.typeset_tasks.clone(),
+                                    self.typeset_cache.clone(),
+                                    savefile.clone(),
+                                );
+                                self.dock_state
+                                    .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
+                                self.dock_state
+                                    .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
+                            }
+                        }
+                    }
+                    Some(MenuCommand::NewChart(w, h)) => {
+                        savefile.modify(|sf| {
+                            sf.charts
+                                .push(("New Chart".to_string(), CharacterChart::new(w, h)));
+                        });
+                        let (name, chart) = savefile.borrow().charts.last().unwrap().clone();
+                        let idx = savefile.borrow().charts.len() - 1 + chart_editor::ID_OFFSET;
+                        let (edit, preview) = ChartEditor::new(
+                            idx,
+                            chart.clone(),
+                            name.clone(),
+                            self.typeset_tasks.clone(),
+                            self.typeset_cache.clone(),
+                            savefile.clone(),
+                        );
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
+                    }
+                    None => {}
+                }
+                let mut deleted_chart = None;
+                match self
+                    .dock_state
+                    .iter_all_tabs_mut()
+                    .filter_map(|(_, tab)| tab.get_command())
+                    .next()
+                {
+                    Some(TabCommand::DeleteChart(idx)) => {
+                        savefile.modify(|sf| {
+                            sf.charts
+                                .remove(idx - crate::windows::chart_editor::ID_OFFSET);
+                        });
+                        deleted_chart = Some(idx);
+                    }
+                    _ => {}
+                }
+                // if a chart was deleted, shift the ids of other charts
+                if let Some(idx) = deleted_chart {
+                    self.dock_state
+                        .iter_all_tabs_mut()
+                        .for_each(|(_, tab)| match tab {
+                            GmyEditorTab::ChartEditor(ce) => {
+                                if ce.id > idx {
+                                    ce.id -= 1
+                                }
+                            }
+                            GmyEditorTab::TypesetPreview(tp) => {
+                                if tp.id > idx {
+                                    tp.id -= 1
+                                }
+                            }
+                            _ => {}
+                        });
+                }
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    // unfocus all tabs since we can't be sure what tab might have been focused before
+                    self.dock_state
+                        .iter_all_tabs_mut()
+                        .for_each(|(_, tab)| tab.unfocus());
+                    // tell the focused tab it's focused
+                    self.dock_state
+                        .find_active_focused()
+                        .map(|(_, tab)| tab.focus());
+                    DockArea::new(&mut self.dock_state)
+                        .style(egui_dock::Style::from_egui(ctx.style().as_ref()))
+                        .show_leaf_close_all_buttons(false)
+                        .show_inside(ui, &mut GmyTabViewer::default());
                 });
             }
             None => {
-                self.open_editors.clear();
                 egui::CentralPanel::default().show(ctx, |ui| {
                     ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
                         ui.heading("no file open");
                         if ui.button("New").clicked() {
-                            self.save_load.create(self.modified);
+                            self.save_load.create(
+                                self.cur_file
+                                    .as_ref()
+                                    .map(|sf| sf.modified())
+                                    .unwrap_or(false),
+                                modified_windows,
+                            );
                         }
                         if ui.button("Open").clicked() {
-                            self.save_load
-                                .load(Some(self.session.recent_path().into()), false);
+                            self.save_load.load(
+                                Some(self.session.recent_path().into()),
+                                false,
+                                modified_windows,
+                            );
                         }
                         if ui.button("Exit").clicked() {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close)
@@ -255,11 +446,9 @@ impl App for MainWindow {
         self.save_load.show(
             &mut self.cur_file,
             &mut self.cur_filename,
-            &mut self.typesetter.as_mut().unwrap(),
-            &mut self.parser_editor,
-            &mut self.settings,
-            &mut self.modified,
             &mut self.session,
+            &self.typeset_tasks,
+            &mut self.dock_state,
             ctx,
         );
         self.help.show(ctx);

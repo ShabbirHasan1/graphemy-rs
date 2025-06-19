@@ -73,6 +73,27 @@ impl CharacterChart {
         }
     }
 
+    pub fn resize(&mut self, cols: usize, rows: usize) {
+        self.chart.iter_mut().for_each(|row| {
+            if row.len() > cols {
+                row.truncate(cols);
+            } else if row.len() < cols {
+                let to_add = cols - row.len();
+                row.append(&mut (0..to_add).map(|_| ChartCell::default()).collect());
+            }
+        });
+        if self.chart.len() > rows {
+            self.chart.truncate(rows);
+        } else if self.chart.len() < rows {
+            let to_add = rows - self.chart.len();
+            self.chart.append(
+                &mut (0..to_add)
+                    .map(|_| (0..cols).map(|_| ChartCell::default()).collect())
+                    .collect(),
+            );
+        }
+    }
+
     /// Generates an SVG of the chart
     pub fn typeset(
         &self,

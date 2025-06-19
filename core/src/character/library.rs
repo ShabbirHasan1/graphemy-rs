@@ -28,7 +28,9 @@ impl From<HashMap<String, CharDefinition>> for CharLibrary {
 impl CharLibrary {
     /// Adds a new uncategorized character, returning a previous character stored under the same name if one exists
     pub fn insert(&mut self, key: String, val: CharDefinition) -> Option<CharDefinition> {
-        self.uncategorized.push(key.clone());
+        if !self.contains_key(&key) {
+            self.uncategorized.push(key.clone());
+        }
         self.library.insert(key, val)
     }
 

@@ -5,4 +5,5 @@ pub mod help_window;
 pub mod parser_editor;
 pub mod save_load;
 pub mod settings_window;
+pub mod tab;
 pub mod typeset_editor;

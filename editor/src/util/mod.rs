@@ -20,6 +20,7 @@ pub(super) fn blackout(ctx: &egui::Context) {
     ctx.move_to_top(area_resp.response.layer_id);
 }
 
+/// lazily loads fonts from the os when needed for typesetting charts
 pub static OS_FONTDB: std::sync::LazyLock<std::sync::Arc<fontdb::Database>> =
     std::sync::LazyLock::new(|| {
         let mut db = fontdb::Database::default();
@@ -27,6 +28,7 @@ pub static OS_FONTDB: std::sync::LazyLock<std::sync::Arc<fontdb::Database>> =
         std::sync::Arc::new(db)
     });
 
+/// Shows a popup panel for settings etc.
 pub fn popup_panel<T>(
     id_salt: &str,
     parent: &egui::Response,

@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use graphemy::{layout::render::{RenderColor, RenderSettings}, TypesetArea};
+use graphemy::{
+    layout::render::{RenderColor, RenderSettings},
+    TypesetArea,
+};
 
 use crate::size_spec::SizeSpec;
 
@@ -117,11 +120,7 @@ impl TypesetArgs {
             };
 
             let pixmap = engine
-                .render_pixels(
-                    &input,
-                    typeset_settings,
-                    render_settings,
-                )
+                .render_pixels(&input, typeset_settings, render_settings)
                 .expect("could not typeset the given input string");
 
             // write to png
@@ -141,11 +140,7 @@ impl TypesetArgs {
             );
         } else {
             let rendered = engine
-                .render(
-                    &input,
-                    typeset_settings,
-                    render_settings,
-                )
+                .render(&input, typeset_settings, render_settings)
                 .expect("could not typeset the given input string");
 
             // output as svg
