@@ -24,6 +24,7 @@ pub fn show(
     charts: Vec<String>,
     help_window: &mut help_window::HelpWindow,
     session: &session::SessionState,
+    modified_windows: bool,
     ctx: &egui::Context,
 ) -> Option<MenuCommand> {
     let file_active = cur_file.is_some();
@@ -34,18 +35,22 @@ pub fn show(
         ui.horizontal(|ui| {
             ui.menu_button("File", |ui| {
                 if ui.small_button("New").clicked() {
-                    save_load.create(modified);
+                    save_load.create(modified, modified_windows);
                     ui.close_menu();
                 }
                 if ui.small_button("Open").clicked() {
-                    save_load.load(Some(session.recent_path().into()), modified);
+                    save_load.load(
+                        Some(session.recent_path().into()),
+                        modified,
+                        modified_windows,
+                    );
                     ui.close_menu();
                 }
                 let recent = session.recent_files();
                 ui.menu_button("Open Recent", |ui| {
                     for f in recent {
                         if ui.small_button(f).clicked() {
-                            save_load.load_path(PathBuf::from(f), modified);
+                            save_load.load_path(PathBuf::from(f), modified, modified_windows);
                             ui.close_menu();
                         }
                     }
@@ -60,14 +65,14 @@ pub fn show(
                         ui.close_menu();
                     }
                     if ui.small_button("Close").clicked() {
-                        if save_load.try_close(modified, cur_filename, false) {
+                        if save_load.try_close(modified, modified_windows, cur_filename, false) {
                             schedule_close = true;
                         }
                         ui.close_menu();
                     }
                 });
                 if ui.small_button("Exit").clicked()
-                    && save_load.try_close(modified, cur_filename, true)
+                    && save_load.try_close(modified, modified_windows, cur_filename, true)
                 {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }

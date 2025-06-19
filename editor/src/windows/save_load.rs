@@ -1,5 +1,6 @@
 use std::{path::PathBuf, sync::mpsc};
 
+use egui_dock::DockState;
 use graphemy::save::{LoadError, SaveFile};
 
 use crate::{
@@ -7,14 +8,19 @@ use crate::{
     session::SessionState,
     typeset_thread::TypesetTask,
     util::{self, modal_body, modal_buttons, GmyWidgets},
+    windows::tab::GmyEditorTab,
 };
 
+#[derive(Default)]
 /// The possible states of the save/load dialogs
 pub enum SaveLoadState {
+    #[default]
     /// No active or pending action
     Idle,
     /// Creating a new file
     New,
+    /// Notify the users there are unsaved changes in sub-windows
+    ModifiedWindows(NextAction),
     /// A currently open file needs to be closed for the given [NextAction] to happen but is not saved
     SaveOnClose(NextAction),
     /// Saving the currently open file
@@ -39,12 +45,6 @@ pub enum NextAction {
     Close,
 }
 
-impl Default for SaveLoadState {
-    fn default() -> Self {
-        Self::Idle
-    }
-}
-
 impl SaveLoadState {
     /// Shows any dialogs relating to saving and loading files
     pub fn show(
@@ -53,6 +53,7 @@ impl SaveLoadState {
         cur_filename: &mut Option<std::path::PathBuf>,
         session: &mut SessionState,
         typeset_thread: &mpsc::SyncSender<TypesetTask>,
+        dock_state: &mut DockState<GmyEditorTab>,
         ctx: &egui::Context,
     ) {
         match self {
@@ -61,6 +62,26 @@ impl SaveLoadState {
                 *cur_file = Some(FileHandle::new(SaveFile::default(), typeset_thread.clone()));
                 *cur_filename = None;
                 *self = Self::Idle;
+            }
+            Self::ModifiedWindows(next) => {
+                let next = next.clone(); // copy next action to get around borrow checker issues
+                egui::Modal::new(egui::Id::new("confirm_close_modal")).show(ctx, |ui| {
+                    ui.set_max_width(400.0);
+                    modal_body(
+                        ui,
+                        Some(util::ModalIcon::Warn),
+                        "There are open windows with unsaved changes, continue anyway?",
+                    );
+                    modal_buttons(ui, |ui| {
+                        if ui.highlight_button("Cancel").clicked() {
+                            *self = Self::Idle;
+                        }
+                        if ui.alert_button("Discard").clicked() {
+                            *dock_state = DockState::new(Vec::new());
+                            self.go_next(Some(next), ctx, cur_file, cur_filename);
+                        }
+                    });
+                });
             }
             Self::SaveOnClose(next) => {
                 let next = next.clone(); // copy next action to get around borrow checker issues
@@ -96,7 +117,7 @@ impl SaveLoadState {
                             *self = Self::Idle;
                         }
                         if ui.alert_button("Discard").clicked() {
-                            self.go_next(Some(next.clone()), ctx, cur_file, cur_filename);
+                            self.go_next(Some(next), ctx, cur_file, cur_filename);
                         }
                     });
                 });
@@ -229,15 +250,19 @@ impl SaveLoadState {
     pub fn try_close(
         &mut self,
         modified: bool,
+        modified_windows: bool,
         cur_filename: &mut Option<std::path::PathBuf>,
         exit: bool,
     ) -> bool {
-        if modified {
-            let next = if exit {
-                NextAction::Exit
-            } else {
-                NextAction::Close
-            };
+        let next = if exit {
+            NextAction::Exit
+        } else {
+            NextAction::Close
+        };
+        if modified_windows {
+            *self = Self::ModifiedWindows(next);
+            false
+        } else if modified {
             *self = Self::SaveOnClose(next);
             false
         } else {
@@ -259,8 +284,10 @@ impl SaveLoadState {
     }
 
     /// Opens a dialog to select a file to load
-    pub fn load(&mut self, initial_path: Option<PathBuf>, modified: bool) {
-        if modified {
+    pub fn load(&mut self, initial_path: Option<PathBuf>, modified: bool, modified_windows: bool) {
+        if modified_windows {
+            *self = Self::ModifiedWindows(NextAction::Load)
+        } else if modified {
             *self = Self::SaveOnClose(NextAction::Load)
         } else {
             let mut dialog = egui_file::FileDialog::open_file(initial_path).apply_settings();
@@ -270,8 +297,10 @@ impl SaveLoadState {
     }
 
     /// Loads a file directly from the given `path` without opening a dialog
-    pub fn load_path(&mut self, path: PathBuf, modified: bool) {
-        if modified {
+    pub fn load_path(&mut self, path: PathBuf, modified: bool, modified_windows: bool) {
+        if modified_windows {
+            *self = Self::ModifiedWindows(NextAction::LoadFrom(path))
+        } else if modified {
             *self = Self::SaveOnClose(NextAction::LoadFrom(path))
         } else {
             *self = Self::LoadFrom(path)
@@ -279,8 +308,10 @@ impl SaveLoadState {
     }
 
     /// Creates a new file
-    pub fn create(&mut self, modified: bool) {
-        if modified {
+    pub fn create(&mut self, modified: bool, modified_windows: bool) {
+        if modified_windows {
+            *self = Self::ModifiedWindows(NextAction::New);
+        } else if modified {
             *self = Self::SaveOnClose(NextAction::New);
         } else {
             *self = Self::New;

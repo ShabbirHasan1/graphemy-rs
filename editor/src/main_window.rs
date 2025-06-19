@@ -145,6 +145,10 @@ impl App for MainWindow {
                     .collect()
             })
             .unwrap_or_default();
+        let modified_windows = !self
+            .dock_state
+            .iter_all_tabs()
+            .all(|(_, tab)| tab.can_close());
         let menu_cmd = menu_bar::show(
             &mut self.cur_file,
             &mut self.cur_filename,
@@ -153,6 +157,7 @@ impl App for MainWindow {
             charts,
             &mut self.help,
             &self.session,
+            modified_windows,
             ctx,
         );
         match &mut self.cur_file {
@@ -418,11 +423,15 @@ impl App for MainWindow {
                                     .as_ref()
                                     .map(|sf| sf.modified())
                                     .unwrap_or(false),
+                                modified_windows,
                             );
                         }
                         if ui.button("Open").clicked() {
-                            self.save_load
-                                .load(Some(self.session.recent_path().into()), false);
+                            self.save_load.load(
+                                Some(self.session.recent_path().into()),
+                                false,
+                                modified_windows,
+                            );
                         }
                         if ui.button("Exit").clicked() {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close)
@@ -446,6 +455,7 @@ impl App for MainWindow {
             &mut self.cur_filename,
             &mut self.session,
             &self.typeset_tasks,
+            &mut self.dock_state,
             ctx,
         );
         self.help.show(ctx);
