@@ -123,6 +123,7 @@ pub fn show(
                                         }
                                         if btn.clicked() {
                                             cmd = Some(MenuCommand::NewChart(col + 1, row + 1));
+                                            ui.close_menu();
                                         }
                                     }
                                     ui.end_row();

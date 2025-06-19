@@ -270,6 +270,46 @@ impl ChartEditor {
         egui::Grid::new("chart_settings")
             .num_columns(2)
             .show(ui, |ui| {
+                ui.label("Size");
+                ui.horizontal(|ui| {
+                    let cur_size = (chart.chart[0].len(), chart.chart.len());
+                    ui.label(format!("{}×{}", cur_size.0, cur_size.1));
+                    let mut hovered_size = None;
+                    let mut resize = None;
+                    ui.menu_button("Resize", |ui| {
+                        egui::Grid::new("add_chart_menu")
+                            .num_columns(10)
+                            .min_col_width(10.0)
+                            .max_col_width(10.0)
+                            .show(ui, |ui| {
+                                for row in 0..10 {
+                                    for col in 0..10 {
+                                        let btn = ui.selectable_label(
+                                            col < cur_size.0 && row < cur_size.1,
+                                            ".",
+                                        );
+                                        if btn.hovered() {
+                                            hovered_size = Some((col + 1, row + 1));
+                                        }
+                                        if btn.clicked() {
+                                            resize = Some((col + 1, row + 1));
+                                            ui.close_menu();
+                                        }
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                        if let Some((cols, rows)) = hovered_size {
+                            ui.label(format!("{cols}×{rows}"));
+                        } else {
+                            ui.label("");
+                        }
+                    });
+                    if let Some((cols, rows)) = resize {
+                        chart.resize(cols, rows);
+                    }
+                });
+                ui.end_row();
                 ui.label("Layout");
                 let mut dir_sel = chart.settings.cell_layout.list_index();
                 egui::ComboBox::new("chart_settings_dir", "").show_index(
