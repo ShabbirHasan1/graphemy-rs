@@ -1,4 +1,4 @@
-use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::mpsc};
+use std::{path::PathBuf, sync::mpsc};
 
 use graphemy::save::{LoadError, SaveFile};
 

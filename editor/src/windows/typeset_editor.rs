@@ -12,7 +12,7 @@ use graphemy::{
 
 use crate::{
     typeset_thread::{TypesetCache, TypesetResultRef, TypesetTask},
-    util,
+    util::{self, CloseHandler},
 };
 
 use super::export::ExportModal;
@@ -35,6 +35,7 @@ pub struct TypesetInput {
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
     cache: Arc<Mutex<TypesetCache>>,
     size: Rc<RefCell<(f32, f32)>>,
+    try_close: Rc<RefCell<CloseHandler>>,
 }
 
 pub struct TypesetPreview {
@@ -42,6 +43,7 @@ pub struct TypesetPreview {
     reference: TypesetNameRef,
     cache: Arc<Mutex<TypesetCache>>,
     size: Rc<RefCell<(f32, f32)>>,
+    try_close: Rc<RefCell<CloseHandler>>,
 }
 
 impl TypesetInput {
@@ -56,11 +58,13 @@ impl TypesetInput {
             value: Rc::new(RefCell::new(String::new())),
         };
         let size = Rc::new(RefCell::new((100.0, 100.0)));
+        let try_close = Rc::new(RefCell::new(CloseHandler::new()));
         let preview = TypesetPreview {
             id,
             reference: text.clone(),
             cache: cache.clone(),
             size: size.clone(),
+            try_close: try_close.clone(),
         };
         let input = TypesetInput {
             id,
@@ -74,6 +78,7 @@ impl TypesetInput {
             typeset_tasks: tasks,
             cache,
             size,
+            try_close,
         };
         (input, preview)
     }
@@ -176,11 +181,20 @@ impl TypesetInput {
         if close_exporter {
             self.exporter = None;
         }
-        //});
+
+        self.try_close.borrow_mut().update(ui, "", true);
     }
 
     pub fn get_text(&self) -> String {
         self.text.value.borrow().to_string()
+    }
+
+    pub fn try_close(&mut self) {
+        self.try_close.borrow_mut().try_close(true);
+    }
+
+    pub fn should_close(&mut self) -> bool {
+        self.try_close.borrow_mut().should_close(true)
     }
 }
 
@@ -196,12 +210,14 @@ impl TypesetPreview {
         reference: TypesetNameRef,
         cache: Arc<Mutex<TypesetCache>>,
         size: Rc<RefCell<(f32, f32)>>,
+        try_close: Rc<RefCell<CloseHandler>>,
     ) -> Self {
         Self {
             id,
             reference,
             cache,
             size,
+            try_close,
         }
     }
 
@@ -209,11 +225,20 @@ impl TypesetPreview {
         if self.reference.chart {
             format!("Chart Output: {}", self.reference.value.borrow())
         } else {
-            format!(
-                "Typeset Output {} ({})",
-                self.id,
-                self.reference.value.borrow()
-            )
+            let text = self.reference.value.borrow();
+            if text.len() > 0 {
+                let truncated = if text.len() > 10 {
+                    let mut trunc = text.clone();
+                    trunc.truncate(10);
+                    trunc += "...";
+                    trunc
+                } else {
+                    text.to_string()
+                };
+                format!("Typeset Output {} ({})", self.id, truncated)
+            } else {
+                format!("Typeset Output {}", self.id)
+            }
         }
     }
 
@@ -249,5 +274,13 @@ impl TypesetPreview {
                 }
             }
         }
+    }
+
+    pub fn try_close(&mut self) {
+        self.try_close.borrow_mut().try_close(true);
+    }
+
+    pub fn should_close(&mut self) -> bool {
+        self.try_close.borrow_mut().should_close(false)
     }
 }

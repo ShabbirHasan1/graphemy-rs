@@ -1,15 +1,12 @@
-use std::{cell::RefCell, cmp::Ordering, rc::Rc};
+use std::cmp::Ordering;
 
 use char_visualization::Visualize;
-use graphemy::{
-    parsing::{self, CharParser, NormalizationMode, ParseRuleType, ParsedCharacter},
-    SaveFile,
-};
+use graphemy::parsing::{self, NormalizationMode, ParseRuleType, ParsedCharacter};
 
 use crate::{
     file_handle::FileHandle,
     syntax,
-    util::{self, modal_body, modal_buttons, GmyWidgets},
+    util::{self, modal_body, modal_buttons, CloseHandler, GmyWidgets},
 };
 mod char_visualization;
 
@@ -29,7 +26,8 @@ pub struct ParserEditor {
     visualize: bool,
     /// An attempted action canceled by the current rule being modified
     action: Option<ParserEditAction>,
-    modified: bool,
+    try_close: CloseHandler,
+    pub modified: bool,
     savefile: FileHandle,
     pub focused: bool,
 }
@@ -53,6 +51,7 @@ impl ParserEditor {
             test_err: None,
             visualize: false,
             action: None,
+            try_close: CloseHandler::new(),
             modified: false,
             savefile,
             focused: false,
@@ -388,6 +387,19 @@ impl ParserEditor {
                 _ => {}
             }
         }
+        if self.try_close.update(
+            ui,
+            &format!(
+                "Parser rule \"{}\"",
+                self.display_rule
+                    .as_ref()
+                    .map(|(name, _, _)| name.as_str())
+                    .unwrap_or("")
+            ),
+            true,
+        ) {
+            self.save();
+        }
     }
 
     /// Saves the currently displayed rule to the parser
@@ -413,5 +425,13 @@ impl ParserEditor {
                 self.modified = false;
             });
         }
+    }
+
+    pub fn try_close(&mut self) {
+        self.try_close.try_close(self.modified);
+    }
+
+    pub fn should_close(&mut self) -> bool {
+        self.try_close.should_close(false)
     }
 }

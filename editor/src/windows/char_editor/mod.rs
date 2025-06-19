@@ -10,7 +10,7 @@ use graphemy::character::*;
 
 use crate::{
     file_handle::FileHandle,
-    util::{self, modal_body, modal_buttons, GmyWidgets},
+    util::{self, modal_body, modal_buttons, CloseHandler, GmyWidgets},
 };
 
 /// Representation of a component selection used by component panel and details panel
@@ -49,8 +49,7 @@ pub struct CharEditor {
     pub modified: bool,
     /// Flag to try saving, showing a confirmation dialog when overwriting another character
     try_save: bool,
-    /// Flag to try closing, showing a confirmation dialog when `modified`
-    try_close: bool,
+    try_close: CloseHandler,
     savefile: FileHandle,
     pub focused: bool,
 }
@@ -78,7 +77,7 @@ impl CharEditor {
             structure_edit: StructureEditor::new(initial_bb),
             modified: false,
             try_save: false,
-            try_close: false,
+            try_close: CloseHandler::new(),
             savefile,
             focused: false,
         })
@@ -104,7 +103,7 @@ impl CharEditor {
             structure_edit: StructureEditor::new(initial_bb),
             modified: false,
             try_save: false,
-            try_close: false,
+            try_close: CloseHandler::new(),
             savefile: _sf,
             focused: false,
         }
@@ -118,7 +117,6 @@ impl CharEditor {
     /// - [variant_panel::show_options]
     /// - [StructureEditor::show]
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        let mut open = true;
         let mut force_close = false;
         if self.focused && self.modified {
             ui.ctx().input_mut(|i| {
@@ -273,37 +271,15 @@ impl CharEditor {
             &mut self.modified,
         );
         //});
-        if !open && self.modified {
-            self.try_close = true;
-            open = true;
-        }
-        if self.try_close {
-            egui::Modal::new(egui::Id::new(format!("editor_confirm_close_{}", self.id))).show(
-                ui.ctx(),
-                |ui| {
-                    ui.set_max_width(400.0);
-                    ui.vertical(|ui| {
-                        modal_body(
-                            ui,
-                            Some(util::ModalIcon::Warn),
-                            "There are unsaved changes in this character, save before closing?",
-                        );
-                        modal_buttons(ui, |ui| {
-                            if ui.button("Save").clicked() {
-                                self.try_save = !self.save(false);
-                                open = self.try_save;
-                            }
-                            if ui.highlight_button("Cancel").clicked() {
-                                self.try_close = false;
-                                self.try_save = false;
-                            }
-                            if ui.alert_button("Discard").clicked() {
-                                open = false;
-                            }
-                        });
-                    });
-                },
-            );
+        if self
+            .try_close
+            .update(ui, &format!("Character \"{}\"", self.char_name), false)
+        {
+            if self.save(false) {
+                self.try_close.confirm();
+            } else {
+                self.try_save = true;
+            }
         }
         if self.try_save {
             egui::Modal::new(egui::Id::new(format!("editor_confirm_save_{}", self.id))).show(
@@ -322,14 +298,16 @@ impl CharEditor {
                             if ui.button("Save").clicked() {
                                 self.save(true);
                                 self.try_save = false;
-                                open = !self.try_close;
+                                self.try_close.confirm();
                             }
                             if ui.highlight_button("Cancel").clicked() {
-                                self.try_close = false;
+                                self.try_close.abort();
                                 self.try_save = false;
                             }
-                            if self.try_close && ui.alert_button("Discard").clicked() {
-                                open = false;
+                            if matches!(self.try_close, CloseHandler::Wait)
+                                && ui.alert_button("Discard").clicked()
+                            {
+                                self.try_close.confirm();
                             }
                         });
                     });
@@ -390,14 +368,11 @@ impl CharEditor {
         )
     }
 
-    pub fn try_close(&mut self) -> bool {
-        if self.try_close {
-            false
-        } else if self.modified {
-            self.try_close = true;
-            false
-        } else {
-            true
-        }
+    pub fn try_close(&mut self) {
+        self.try_close.try_close(self.modified)
+    }
+
+    pub fn should_close(&mut self) -> bool {
+        self.try_close.should_close(false)
     }
 }

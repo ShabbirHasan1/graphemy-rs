@@ -1,17 +1,9 @@
-use std::{
-    cell::RefCell,
-    path::{self, PathBuf},
-    rc::Rc,
-};
-
-use graphemy::SaveFile;
+use std::path::{self, PathBuf};
 
 use crate::{
     file_handle::FileHandle,
     session,
-    windows::{
-        chart_editor, help_window, parser_editor, save_load, settings_window, typeset_editor,
-    },
+    windows::{chart_editor, help_window, save_load},
 };
 
 pub enum MenuCommand {

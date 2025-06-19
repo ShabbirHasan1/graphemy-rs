@@ -1,5 +1,4 @@
 use egui::{Color32, DragAndDrop};
-use graphemy::character::CharLibrary;
 
 use crate::file_handle::FileHandle;
 

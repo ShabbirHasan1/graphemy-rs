@@ -4,6 +4,8 @@ use graphemy::{
     RenderSettings,
 };
 
+use crate::util::GmyWidgets;
+
 pub fn show_render_settings(
     settings: &mut RenderSettings,
     name: &str,
@@ -147,4 +149,91 @@ pub fn modal_body(ui: &mut egui::Ui, icon: Option<ModalIcon>, content: impl Into
 
 pub fn modal_buttons(ui: &mut egui::Ui, add_content: impl FnOnce(&mut egui::Ui)) {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), add_content);
+}
+
+pub enum CloseHandler {
+    Idle,
+    Confirm,
+    Wait,
+    Close,
+}
+
+impl CloseHandler {
+    pub fn new() -> Self {
+        Self::Idle
+    }
+
+    pub fn should_close(&mut self, can_force: bool) -> bool {
+        match self {
+            Self::Close => true,
+            Self::Confirm => {
+                if can_force {
+                    *self = Self::Close;
+                    true
+                } else {
+                    false
+                }
+            }
+            _ => false,
+        }
+    }
+
+    pub fn try_close(&mut self, modified: bool) {
+        if modified {
+            *self = Self::Confirm;
+        } else {
+            *self = Self::Close;
+        }
+    }
+
+    /// Shows the update confirmation if necessary, returning `true` if the user asked to save
+    pub fn update(&mut self, ui: &mut egui::Ui, name: &str, continue_auto: bool) -> bool {
+        match self {
+            Self::Confirm => {
+                let mut save = false;
+                egui::Modal::new(egui::Id::new(format!("confirm_close_modal_{}", name))).show(
+                    ui.ctx(),
+                    |ui| {
+                        modal_body(
+                            ui,
+                            Some(ModalIcon::Warn),
+                            format!("{} has unsaved changes", name),
+                        );
+                        modal_buttons(ui, |ui| {
+                            if ui.button("Save").clicked() {
+                                save = true;
+                                if continue_auto {
+                                    *self = Self::Close
+                                } else {
+                                    *self = Self::Wait
+                                }
+                            }
+                            if ui.highlight_button("Cancel").clicked() {
+                                *self = Self::Idle
+                            }
+                            if ui.alert_button("Discard").clicked() {
+                                *self = Self::Close
+                            }
+                        });
+                    },
+                );
+                save
+            }
+            _ => false,
+        }
+    }
+
+    pub fn confirm(&mut self) {
+        if matches!(self, Self::Wait) {
+            *self = Self::Close
+        }
+    }
+
+    pub fn abort(&mut self) {
+        *self = Self::Idle
+    }
+
+    pub fn force_close(&mut self) {
+        *self = Self::Close
+    }
 }

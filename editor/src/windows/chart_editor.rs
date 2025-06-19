@@ -13,7 +13,7 @@ use graphemy::{
 use crate::{
     file_handle::FileHandle,
     typeset_thread::{TypesetCache, TypesetResultRef, TypesetTask},
-    util::{self, show_render_settings},
+    util::{self, show_render_settings, CloseHandler},
     windows::typeset_editor::{TypesetNameRef, TypesetPreview},
 };
 
@@ -42,6 +42,7 @@ pub struct ChartEditor {
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
     cache: Arc<Mutex<TypesetCache>>,
     size: Rc<RefCell<(f32, f32)>>,
+    try_close: Rc<RefCell<CloseHandler>>,
 }
 
 impl ChartEditor {
@@ -60,6 +61,7 @@ impl ChartEditor {
         };
         let size = Rc::new(RefCell::new((500.0, 500.0)));
         let render_settings = RenderSettings::new(&savefile.borrow().settings);
+        let try_close = Rc::new(RefCell::new(CloseHandler::new()));
         let chart_edit = Self {
             id,
             focused: false,
@@ -75,8 +77,9 @@ impl ChartEditor {
             typeset_tasks: tasks,
             cache: cache.clone(),
             size: size.clone(),
+            try_close: try_close.clone(),
         };
-        let preview = TypesetPreview::new(id, name_ref, cache, size);
+        let preview = TypesetPreview::new(id, name_ref, cache, size, try_close);
         (chart_edit, preview)
     }
 
@@ -207,6 +210,12 @@ impl ChartEditor {
         if close_exporter {
             self.exporter = None;
         }
+
+        self.try_close.borrow_mut().update(
+            ui,
+            &format!("Chart \"{}\"", self.chart_name.value.borrow()),
+            true,
+        );
     }
 
     /// Renders the chart options panel
@@ -348,5 +357,13 @@ impl ChartEditor {
                 });
             ui.allocate_space(ui.available_size());
         });
+    }
+
+    pub fn try_close(&mut self) {
+        self.try_close.borrow_mut().try_close(true);
+    }
+
+    pub fn should_close(&mut self) -> bool {
+        self.try_close.borrow_mut().should_close(!self.modified)
     }
 }

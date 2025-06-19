@@ -28,7 +28,25 @@ pub enum GmyEditorTab {
     SearchDummy(GmyEditorTabType, String),
 }
 
+impl std::fmt::Debug for GmyEditorTab {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.get_type().fmt(f)
+    }
+}
+
 impl GmyEditorTab {
+    fn get_type(&self) -> GmyEditorTabType {
+        match self {
+            Self::CharEditor(_) => GmyEditorTabType::CharEditor,
+            Self::ParserEditor(_) => GmyEditorTabType::ParserEditor,
+            Self::Settings(_) => GmyEditorTabType::Settings,
+            Self::TypesetInput(_) => GmyEditorTabType::TypesetInput,
+            Self::TypesetPreview(_) => GmyEditorTabType::TypesetPreview,
+            Self::ChartEditor(_) => GmyEditorTabType::ChartEditor,
+            Self::SearchDummy(_, _) => unreachable!(),
+        }
+    }
+
     pub fn focus(&mut self) {
         match self {
             Self::CharEditor(ce) => ce.focused = true,
@@ -50,6 +68,39 @@ impl GmyEditorTab {
             Self::TypesetPreview(_) => {}
             Self::ChartEditor(ce) => ce.focused = false,
             Self::SearchDummy(_, _) => {}
+        }
+    }
+
+    pub fn should_close(&mut self) -> bool {
+        match self {
+            GmyEditorTab::CharEditor(ce) => ce.should_close(),
+            GmyEditorTab::ParserEditor(pe) => pe.should_close(),
+            GmyEditorTab::Settings(settings) => settings.should_close(),
+            GmyEditorTab::TypesetInput(ti) => ti.should_close(),
+            GmyEditorTab::TypesetPreview(tp) => tp.should_close(),
+            GmyEditorTab::ChartEditor(ce) => ce.should_close(),
+            _ => false,
+        }
+    }
+
+    pub fn can_close(&self) -> bool {
+        match self {
+            Self::CharEditor(ce) => !ce.modified,
+            Self::ParserEditor(pe) => !pe.modified,
+            Self::Settings(settings) => !settings.modified,
+            _ => true,
+        }
+    }
+
+    pub fn title(&self) -> String {
+        match self {
+            GmyEditorTab::CharEditor(ce) => ce.title().into(),
+            GmyEditorTab::ParserEditor(_) => "Parsing".into(),
+            GmyEditorTab::Settings(_) => "Settings".into(),
+            GmyEditorTab::TypesetInput(ti) => format!("Typeset Input {}", ti.id).into(),
+            GmyEditorTab::TypesetPreview(tp) => tp.title().into(),
+            GmyEditorTab::ChartEditor(ce) => ce.title().into(),
+            GmyEditorTab::SearchDummy(_, _) => unreachable!(),
         }
     }
 }
@@ -82,21 +133,16 @@ impl PartialEq for GmyEditorTab {
     }
 }
 
-pub struct GmyTabViewer;
+#[derive(Default)]
+pub struct GmyTabViewer {
+    closed_one: bool,
+}
 
 impl TabViewer for GmyTabViewer {
     type Tab = GmyEditorTab;
 
     fn title(&mut self, tab: &mut Self::Tab) -> egui::WidgetText {
-        match tab {
-            GmyEditorTab::CharEditor(ce) => ce.title().into(),
-            GmyEditorTab::ParserEditor(_) => "Parsing".into(),
-            GmyEditorTab::Settings(_) => "Settings".into(),
-            GmyEditorTab::TypesetInput(ti) => format!("Typeset Input {}", ti.id).into(),
-            GmyEditorTab::TypesetPreview(tp) => tp.title().into(),
-            GmyEditorTab::ChartEditor(ce) => ce.title().into(),
-            GmyEditorTab::SearchDummy(_, _) => unreachable!(),
-        }
+        tab.title().into()
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
@@ -127,8 +173,43 @@ impl TabViewer for GmyTabViewer {
 
     fn on_close(&mut self, tab: &mut Self::Tab) -> bool {
         match tab {
-            GmyEditorTab::CharEditor(ce) => ce.try_close(),
+            GmyEditorTab::CharEditor(ce) => {
+                ce.try_close();
+                false
+            }
+            GmyEditorTab::ParserEditor(pe) => {
+                pe.try_close();
+                false
+            }
+            GmyEditorTab::Settings(settings) => {
+                settings.try_close();
+                false
+            }
+            GmyEditorTab::TypesetInput(ti) => {
+                ti.try_close();
+                false
+            }
+            GmyEditorTab::TypesetPreview(tp) => {
+                tp.try_close();
+                false
+            }
+            GmyEditorTab::ChartEditor(ce) => {
+                ce.try_close();
+                false
+            }
             _ => true,
+        }
+    }
+
+    fn force_close(&mut self, tab: &mut Self::Tab) -> bool {
+        // because some odd behavior seems to happen if multiple tabs are closed at once (possibly library bug)
+        // ensure only one tab is closed per frame
+        if !self.closed_one {
+            let close = tab.should_close();
+            self.closed_one = close;
+            close
+        } else {
+            false
         }
     }
 }

@@ -1,14 +1,14 @@
-use std::{cell::RefCell, rc::Rc};
-
 use graphemy::{
     character::{LineCap, LineJoin, PenStroke, RectanglePen, StrokeSettings},
     layout::linebreak::{LineSkip, LineWrapTrigger},
     save::{gui::EditorGuide, metadata::SaveMetadata},
     settings::{FileSettings, WritingDirection},
-    SaveFile,
 };
 
-use crate::{file_handle::FileHandle, util};
+use crate::{
+    file_handle::FileHandle,
+    util::{self, CloseHandler},
+};
 
 /// The settings window state
 pub struct SettingsWindow {
@@ -26,7 +26,9 @@ pub struct SettingsWindow {
     linebreak_allowed_local: String,
     /// The currently active tab
     active_tab: SettingsTab,
+    pub modified: bool,
     savefile: FileHandle,
+    try_close: CloseHandler,
 }
 
 #[derive(Debug, PartialEq)]
@@ -65,7 +67,9 @@ impl SettingsWindow {
                 _ => "".to_string(),
             },
             active_tab: SettingsTab::General,
+            modified: false,
             savefile: savefile.clone(),
+            try_close: CloseHandler::new(),
         }
     }
 
@@ -115,16 +119,21 @@ impl SettingsWindow {
         // the bottom button panel
         egui::TopBottomPanel::bottom("settings_bottom_panel").show_inside(ui, |ui| {
             ui.horizontal_centered(|ui| {
-                if ui.button("Apply").clicked() {
-                    self.save();
+                ui.add_enabled_ui(self.modified, |ui| {
+                    if ui.button("Apply").clicked() {
+                        self.save();
+                    }
+                    if ui.button("Save").clicked() {
+                        self.save();
+                        self.try_close.force_close();
+                    }
+                });
+                if ui
+                    .button(if self.modified { "Discard" } else { "Close" })
+                    .clicked()
+                {
+                    self.try_close.force_close();
                 }
-                // if ui.button("Save").clicked() {
-                //     self.save(settings, metadata, modified);
-                //     open = false;
-                // }
-                // if ui.button("Discard").clicked() {
-                //     open = false;
-                // }
             })
         });
         match self.active_tab {
@@ -133,6 +142,9 @@ impl SettingsWindow {
             SettingsTab::Stroke => self.show_stroke(ui),
             SettingsTab::Typeset => self.show_typeset(ui),
             SettingsTab::Editor => self.show_editor(ui),
+        }
+        if self.try_close.update(ui, "Settings", true) {
+            self.save();
         }
         // });
     }
@@ -145,6 +157,7 @@ impl SettingsWindow {
             sf.settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
             sf.settings.pens = self.pens_local.clone().into_iter().collect();
         });
+        self.modified = false;
     }
 
     fn show_metadata(&mut self, ui: &mut egui::Ui) {
@@ -152,30 +165,40 @@ impl SettingsWindow {
             .num_columns(2)
             .show(ui, |ui| {
                 ui.label("Script Name");
-                ui.text_edit_singleline(&mut self.local_metadata.name);
+                self.modified |= ui
+                    .text_edit_singleline(&mut self.local_metadata.name)
+                    .changed();
                 ui.end_row();
                 ui.label("Native Name")
                     .on_hover_text("displayed in the writing system");
-                ui.text_edit_singleline(&mut self.local_metadata.native_name);
+                self.modified |= ui
+                    .text_edit_singleline(&mut self.local_metadata.native_name)
+                    .changed();
                 ui.end_row();
                 ui.label("Designed By").on_hover_text(
                     "intended for use if you implemented the script in \
                         graphemy but are not the original designer",
                 );
-                ui.text_edit_singleline(&mut self.local_metadata.designer);
+                self.modified |= ui
+                    .text_edit_singleline(&mut self.local_metadata.designer)
+                    .changed();
                 ui.end_row();
                 ui.label("License");
-                ui.text_edit_singleline(&mut self.local_metadata.license);
+                self.modified |= ui
+                    .text_edit_singleline(&mut self.local_metadata.license)
+                    .changed();
                 ui.end_row();
                 ui.label("Description").on_hover_text("markdown allowed");
                 egui::ScrollArea::vertical()
                     .max_height(ui.available_height())
                     .min_scrolled_height(250.0)
                     .show(ui, |ui| {
-                        ui.add_sized(
-                            ui.available_size(),
-                            egui::TextEdit::multiline(&mut self.local_metadata.description),
-                        )
+                        self.modified |= ui
+                            .add_sized(
+                                ui.available_size(),
+                                egui::TextEdit::multiline(&mut self.local_metadata.description),
+                            )
+                            .changed();
                     });
                 ui.end_row();
             });
@@ -187,32 +210,34 @@ impl SettingsWindow {
             .num_columns(2)
             .show(ui, |ui| {
                 ui.label("Character Size");
-                ui.add_sized(
-                    (40.0, 18.0),
-                    egui::DragValue::new(&mut self.local_state.char_size),
-                );
+                self.modified |= ui
+                    .add_sized(
+                        (40.0, 18.0),
+                        egui::DragValue::new(&mut self.local_state.char_size),
+                    )
+                    .changed();
                 ui.end_row();
                 ui.label("Writing Direction");
                 let mut dir_sel = self.local_state.main_direction.list_index();
-                egui::ComboBox::new("settings_writing_dir", "").show_index(
-                    ui,
-                    &mut dir_sel,
-                    5,
-                    |idx| match idx {
+                if egui::ComboBox::new("settings_writing_dir", "")
+                    .show_index(ui, &mut dir_sel, 5, |idx| match idx {
                         0 => "Left to Right",
                         1 => "Right to Left",
                         2 => "Top Down",
                         3 => "Bottom Up",
                         4 => "Custom",
                         _ => "???",
-                    },
-                );
-                if dir_sel != self.local_state.main_direction.list_index() {
+                    })
+                    .changed()
+                {
                     self.local_state.main_direction = WritingDirection::from_index(dir_sel);
+                    self.modified = true;
                 }
                 ui.end_row();
                 ui.label("Boustrophedon Mode");
-                ui.checkbox(&mut self.local_state.boustrophedon, "");
+                self.modified |= ui
+                    .checkbox(&mut self.local_state.boustrophedon, "")
+                    .changed();
                 ui.end_row();
             });
     }
@@ -236,51 +261,56 @@ impl SettingsWindow {
                         if ui.button("-").clicked() {
                             queue_delete = Some(idx);
                         };
-                        ui.add_sized((100.0, 18.0), egui::TextEdit::singleline(name));
+                        self.modified |= ui
+                            .add_sized((100.0, 18.0), egui::TextEdit::singleline(name))
+                            .changed();
                         let mut cap_idx = stroke.cap as usize;
-                        egui::ComboBox::new(format!("settings_stroke_{name}_cap"), "").show_index(
-                            ui,
-                            &mut cap_idx,
-                            3,
-                            |idx| match idx {
+                        if egui::ComboBox::new(format!("settings_stroke_{name}_cap"), "")
+                            .show_index(ui, &mut cap_idx, 3, |idx| match idx {
                                 0 => "Butt",
                                 1 => "Round",
                                 2 => "Square",
                                 _ => unreachable!(),
-                            },
-                        );
-                        stroke.cap = match cap_idx {
-                            0 => LineCap::Butt,
-                            1 => LineCap::Round,
-                            2 => LineCap::Square,
-                            _ => unreachable!(),
+                            })
+                            .changed()
+                        {
+                            self.modified = true;
+                            stroke.cap = match cap_idx {
+                                0 => LineCap::Butt,
+                                1 => LineCap::Round,
+                                2 => LineCap::Square,
+                                _ => unreachable!(),
+                            };
                         };
                         let mut join_idx = stroke.join as usize;
-                        egui::ComboBox::new(format!("settings_stroke_{name}_join"), "").show_index(
-                            ui,
-                            &mut join_idx,
-                            3,
-                            |idx| match idx {
+                        if egui::ComboBox::new(format!("settings_stroke_{name}_join"), "")
+                            .show_index(ui, &mut join_idx, 3, |idx| match idx {
                                 0 => "Miter",
                                 1 => "Round",
                                 2 => "Bevel",
                                 _ => unreachable!(),
-                            },
-                        );
-                        stroke.join = match join_idx {
-                            0 => LineJoin::Miter,
-                            1 => LineJoin::Round,
-                            2 => LineJoin::Bevel,
-                            _ => unreachable!(),
+                            })
+                            .changed()
+                        {
+                            self.modified = true;
+                            stroke.join = match join_idx {
+                                0 => LineJoin::Miter,
+                                1 => LineJoin::Round,
+                                2 => LineJoin::Bevel,
+                                _ => unreachable!(),
+                            };
                         };
-                        ui.add_sized(
-                            (50.0, 18.0),
-                            egui::DragValue::new(&mut stroke.width).speed(0.05),
-                        );
+                        self.modified |= ui
+                            .add_sized(
+                                (50.0, 18.0),
+                                egui::DragValue::new(&mut stroke.width).speed(0.05),
+                            )
+                            .changed();
                         ui.end_row();
                     }
                     if let Some(idx) = queue_delete {
                         self.strokes_local.remove(idx);
+                        self.modified = true;
                     }
                     if ui.button("+").clicked() {
                         let mut name = "new".to_string();
@@ -296,6 +326,7 @@ impl SettingsWindow {
                             count += 1;
                         }
                         self.strokes_local.push((name, StrokeSettings::default()));
+                        self.modified = true;
                     };
                 });
             ui.separator();
@@ -309,15 +340,20 @@ impl SettingsWindow {
                         if ui.button("-").clicked() {
                             queue_delete = Some(idx);
                         };
-                        ui.add_sized((100.0, 18.0), egui::TextEdit::singleline(name));
+                        self.modified |= ui
+                            .add_sized((100.0, 18.0), egui::TextEdit::singleline(name))
+                            .changed();
                         match pen {
                             PenStroke::Rect(rect) => {
                                 ui.label("rectangle");
                                 ui.menu_button("settings", |ui| {
                                     ui.horizontal(|ui| {
-                                        ui.add(egui::DragValue::new(&mut rect.height));
-                                        ui.add(egui::DragValue::new(&mut rect.width));
-                                        ui.drag_angle(&mut rect.angle);
+                                        self.modified |= ui
+                                            .add(egui::DragValue::new(&mut rect.height))
+                                            .changed();
+                                        self.modified |=
+                                            ui.add(egui::DragValue::new(&mut rect.width)).changed();
+                                        self.modified |= ui.drag_angle(&mut rect.angle).changed();
                                     });
                                 });
                             }
@@ -326,6 +362,7 @@ impl SettingsWindow {
                     }
                     if let Some(idx) = queue_delete {
                         self.pens_local.remove(idx);
+                        self.modified = true;
                     }
                     if ui.button("+").clicked() {
                         let mut name = "new".to_string();
@@ -342,6 +379,7 @@ impl SettingsWindow {
                         }
                         self.pens_local
                             .push((name, PenStroke::Rect(RectanglePen::default())));
+                        self.modified = true;
                     };
                 });
             ui.allocate_space(ui.available_size());
@@ -369,6 +407,7 @@ impl SettingsWindow {
                 if let LineWrapTrigger::AllowedChars(chars) = &self.local_state.line_wrap.trigger {
                     self.linebreak_allowed_local = chars.join("\n");
                 }
+                self.modified = true;
             }
         });
         if let LineWrapTrigger::AllowedChars(chars) = &mut self.local_state.line_wrap.trigger {
@@ -383,6 +422,7 @@ impl SettingsWindow {
                         .split_whitespace()
                         .map(|s| s.to_string())
                         .collect();
+                    self.modified = true;
                 };
             });
         }
@@ -399,62 +439,73 @@ impl SettingsWindow {
                 .changed()
             {
                 self.local_state.line_wrap.skip = LineSkip::from_index(skip_selected);
+                self.modified = true;
             }
         });
         ui.horizontal(|ui| {
             ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
             match &mut self.local_state.line_wrap.skip {
                 LineSkip::Static(v) => {
-                    ui.add(egui::DragValue::new(&mut v.x).prefix("x "));
-                    ui.add(egui::DragValue::new(&mut v.y).prefix("y "));
+                    self.modified |= ui
+                        .add(egui::DragValue::new(&mut v.x).prefix("x "))
+                        .changed();
+                    self.modified |= ui
+                        .add(egui::DragValue::new(&mut v.y).prefix("y "))
+                        .changed();
                 }
                 LineSkip::Auto(dir, offset) => {
                     let mut dir_sel = dir.list_index();
-                    egui::ComboBox::new("settings_writing_dir", "").show_index(
-                        ui,
-                        &mut dir_sel,
-                        5,
-                        |idx| match idx {
+                    if egui::ComboBox::new("settings_writing_dir", "")
+                        .show_index(ui, &mut dir_sel, 5, |idx| match idx {
                             0 => "Left to Right",
                             1 => "Right to Left",
                             2 => "Top Down",
                             3 => "Bottom Up",
                             4 => "Custom",
                             _ => "???",
-                        },
-                    );
-                    if dir_sel != dir.list_index() {
+                        })
+                        .changed()
+                    {
                         *dir = WritingDirection::from_index(dir_sel);
+                        self.modified = true;
                     }
-                    ui.add(egui::DragValue::new(offset).prefix("offset "));
+                    self.modified |= ui
+                        .add(egui::DragValue::new(offset).prefix("offset "))
+                        .changed();
                 }
             }
         });
         ui.horizontal(|ui| {
             ui.label("Space Width");
             ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            ui.add(
-                egui::DragValue::new(&mut self.local_state.justify.min_space)
-                    .speed(0.1)
-                    .prefix("min ")
-                    .range(0.0..=self.local_state.justify.default_space),
-            );
-            ui.add(
-                egui::DragValue::new(&mut self.local_state.justify.default_space)
-                    .speed(0.1)
-                    .prefix("default ")
-                    .range(self.local_state.justify.min_space..=f32::INFINITY),
-            );
-            ui.add(
-                egui::DragValue::new(&mut self.local_state.justify.max_space)
-                    .speed(0.1)
-                    .prefix("max ")
-                    .range(self.local_state.justify.default_space..=f32::INFINITY),
-            );
+            self.modified |= ui
+                .add(
+                    egui::DragValue::new(&mut self.local_state.justify.min_space)
+                        .speed(0.1)
+                        .prefix("min ")
+                        .range(0.0..=self.local_state.justify.default_space),
+                )
+                .changed();
+            self.modified |= ui
+                .add(
+                    egui::DragValue::new(&mut self.local_state.justify.default_space)
+                        .speed(0.1)
+                        .prefix("default ")
+                        .range(self.local_state.justify.min_space..=f32::INFINITY),
+                )
+                .changed();
+            self.modified |= ui
+                .add(
+                    egui::DragValue::new(&mut self.local_state.justify.max_space)
+                        .speed(0.1)
+                        .prefix("max ")
+                        .range(self.local_state.justify.default_space..=f32::INFINITY),
+                )
+                .changed();
         });
         ui.separator();
         ui.heading("Default Typeset Settings");
-        util::show_typeset_settings(
+        self.modified |= util::show_typeset_settings(
             "settings_typeset_settings",
             &mut self.local_state.typeset,
             ui,
@@ -466,13 +517,17 @@ impl SettingsWindow {
             .num_columns(2)
             .show(ui, |ui| {
                 ui.label("Grid Size");
-                ui.add_sized(
-                    (40.0, 18.0),
-                    egui::DragValue::new(&mut self.local_state.grid_size),
-                );
+                self.modified |= ui
+                    .add_sized(
+                        (40.0, 18.0),
+                        egui::DragValue::new(&mut self.local_state.grid_size),
+                    )
+                    .changed();
                 ui.end_row();
                 ui.label("Show Default Grid");
-                ui.checkbox(&mut self.local_state.editor.default_grid, "");
+                self.modified |= ui
+                    .checkbox(&mut self.local_state.editor.default_grid, "")
+                    .changed();
                 ui.end_row();
             });
         ui.separator();
@@ -487,27 +542,41 @@ impl SettingsWindow {
                         if ui.button("-").clicked() {
                             queue_delete = Some(idx);
                         };
-                        ui.add(
-                            egui::DragValue::new(&mut guide.origin.x)
-                                .speed(0.1)
-                                .prefix("x "),
-                        );
-                        ui.add(
-                            egui::DragValue::new(&mut guide.origin.y)
-                                .speed(0.1)
-                                .prefix("y "),
-                        );
-                        ui.drag_angle(&mut guide.angle);
+                        self.modified |= ui
+                            .add(
+                                egui::DragValue::new(&mut guide.origin.x)
+                                    .speed(0.1)
+                                    .prefix("x "),
+                            )
+                            .changed();
+                        self.modified |= ui
+                            .add(
+                                egui::DragValue::new(&mut guide.origin.y)
+                                    .speed(0.1)
+                                    .prefix("y "),
+                            )
+                            .changed();
+                        self.modified |= ui.drag_angle(&mut guide.angle).changed();
                         ui.end_row();
                     }
 
                     if let Some(idx) = queue_delete {
                         self.local_state.editor.guides.remove(idx);
+                        self.modified = true;
                     }
                     if ui.button("+").clicked() {
                         self.local_state.editor.guides.push(EditorGuide::default());
+                        self.modified = true;
                     };
                 });
         });
+    }
+
+    pub fn try_close(&mut self) {
+        self.try_close.try_close(self.modified);
+    }
+
+    pub fn should_close(&mut self) -> bool {
+        self.try_close.should_close(false)
     }
 }
