@@ -18,6 +18,10 @@ pub enum GmyEditorTabType {
     ChartEditor,
 }
 
+pub enum TabCommand {
+    DeleteChart(usize),
+}
+
 pub enum GmyEditorTab {
     CharEditor(CharEditor),
     ParserEditor(ParserEditor),
@@ -101,6 +105,13 @@ impl GmyEditorTab {
             GmyEditorTab::TypesetPreview(tp) => tp.title().into(),
             GmyEditorTab::ChartEditor(ce) => ce.title().into(),
             GmyEditorTab::SearchDummy(_, _) => unreachable!(),
+        }
+    }
+
+    pub fn get_command(&mut self) -> Option<TabCommand> {
+        match self {
+            GmyEditorTab::ChartEditor(ce) => ce.get_command(),
+            _ => None,
         }
     }
 }

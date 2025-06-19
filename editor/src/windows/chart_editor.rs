@@ -13,8 +13,11 @@ use graphemy::{
 use crate::{
     file_handle::FileHandle,
     typeset_thread::{TypesetCache, TypesetResultRef, TypesetTask},
-    util::{self, show_render_settings, CloseHandler},
-    windows::typeset_editor::{TypesetNameRef, TypesetPreview},
+    util::{self, show_render_settings, CloseHandler, GmyWidgets},
+    windows::{
+        tab::TabCommand,
+        typeset_editor::{TypesetNameRef, TypesetPreview},
+    },
 };
 
 use super::export::ExportModal;
@@ -43,6 +46,8 @@ pub struct ChartEditor {
     cache: Arc<Mutex<TypesetCache>>,
     size: Rc<RefCell<(f32, f32)>>,
     try_close: Rc<RefCell<CloseHandler>>,
+    delete_confirm: bool,
+    cmd_out: Option<TabCommand>,
 }
 
 impl ChartEditor {
@@ -78,6 +83,8 @@ impl ChartEditor {
             cache: cache.clone(),
             size: size.clone(),
             try_close: try_close.clone(),
+            delete_confirm: false,
+            cmd_out: None,
         };
         let preview = TypesetPreview::new(id, name_ref, cache, size, try_close);
         (chart_edit, preview)
@@ -247,9 +254,21 @@ impl ChartEditor {
             Self::chart_settings(&mut self.chart, &mut self.modified, ui);
         }
         ui.separator();
-        if ui.button("close").clicked() {
-            self.settings_open = false;
-        }
+        ui.horizontal(|ui| {
+            if ui.button("close").clicked() {
+                self.settings_open = false;
+            }
+            if self.delete_confirm {
+                ui.label("Confirm delete?");
+                if ui.alert_button("Delete").clicked() {
+                    self.cmd_out = Some(TabCommand::DeleteChart(self.id));
+                }
+            } else {
+                if ui.button("Delete").clicked() {
+                    self.delete_confirm = true;
+                }
+            }
+        });
     }
 
     /// Renders the chart settings tab
@@ -366,5 +385,12 @@ impl ChartEditor {
 
     pub fn should_close(&mut self) -> bool {
         self.try_close.borrow_mut().should_close(!self.modified)
+    }
+
+    pub fn get_command(&mut self) -> Option<TabCommand> {
+        if let Some(TabCommand::DeleteChart(_)) = self.cmd_out {
+            self.try_close.borrow_mut().force_close();
+        }
+        self.cmd_out.take()
     }
 }

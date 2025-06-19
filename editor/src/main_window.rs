@@ -21,7 +21,7 @@ use crate::{
         parser_editor::ParserEditor,
         save_load,
         settings_window::SettingsWindow,
-        tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer},
+        tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer, TabCommand},
         typeset_editor::TypesetInput,
     },
 };
@@ -347,6 +347,40 @@ impl App for MainWindow {
                             .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
                     }
                     None => {}
+                }
+                let mut deleted_chart = None;
+                match self
+                    .dock_state
+                    .iter_all_tabs_mut()
+                    .filter_map(|(_, tab)| tab.get_command())
+                    .next()
+                {
+                    Some(TabCommand::DeleteChart(idx)) => {
+                        savefile.modify(|sf| {
+                            sf.charts
+                                .remove(idx - crate::windows::chart_editor::ID_OFFSET);
+                        });
+                        deleted_chart = Some(idx);
+                    }
+                    _ => {}
+                }
+                // if a chart was deleted, shift the ids of other charts
+                if let Some(idx) = deleted_chart {
+                    self.dock_state
+                        .iter_all_tabs_mut()
+                        .for_each(|(_, tab)| match tab {
+                            GmyEditorTab::ChartEditor(ce) => {
+                                if ce.id > idx {
+                                    ce.id -= 1
+                                }
+                            }
+                            GmyEditorTab::TypesetPreview(tp) => {
+                                if tp.id > idx {
+                                    tp.id -= 1
+                                }
+                            }
+                            _ => {}
+                        });
                 }
                 egui::CentralPanel::default().show(ctx, |ui| {
                     // unfocus all tabs since we can't be sure what tab might have been focused before
