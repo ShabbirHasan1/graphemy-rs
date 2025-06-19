@@ -162,7 +162,8 @@ impl TypesetInput {
 
         if self.needs_redraw {
             let (w, h) = *self.size.borrow();
-            self.render_settings.size = OutputSize::MaxRect(w, h);
+            self.render_settings.size =
+                OutputSize::MaxRect(w * ui.pixels_per_point(), h * ui.pixels_per_point());
             if let Ok(_) = self.typeset_tasks.send(TypesetTask::Normal(
                 self.id,
                 self.text.value.borrow().to_string(),

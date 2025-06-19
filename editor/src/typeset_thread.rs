@@ -59,7 +59,8 @@ pub fn typeset_thread(
                     let svg = chart
                         .typeset(engine.as_ref()?, &render_settings)
                         .map_err(|e| e.to_string())?;
-                    let options = resvg::usvg::Options::default();
+                    let mut options = resvg::usvg::Options::default();
+                    options.fontdb = crate::util::OS_FONTDB.clone();
                     let pixmap = layout::render::pixels(&svg, &options);
                     let image = egui::ColorImage::from_rgba_unmultiplied(
                         [pixmap.width() as _, pixmap.height() as _],
