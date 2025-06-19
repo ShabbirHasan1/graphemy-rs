@@ -24,124 +24,136 @@ pub(super) fn show(
     id: i32,
     sel_component: &mut Option<SelComponent>,
     modified: &mut bool,
+    compact: bool,
 ) -> Option<CompPanelCommand> {
     let mut ret = None;
+    let min_width = if compact { 25.0 } else { 100.0 };
+    let max_width = if compact { 25.0 } else { 200.0 };
     egui::SidePanel::right(format!("editor_side_panel_{}", id))
         .resizable(true)
-        .min_width(100.0)
-        .max_width(200.0)
-        .default_width(100.0)
+        .min_width(min_width)
+        .max_width(max_width)
+        .default_width(min_width)
         .show_inside(ui, |ui| {
-            let mut schedule_delete = None;
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .max_width(ui.available_width())
-                .max_height(ui.available_height() - 40.0)
-                .show(ui, |ui| {
-                    egui::Grid::new(format!("editor_components_{}", id))
-                        .striped(true)
-                        .num_columns(1)
-                        .max_col_width(ui.available_width())
-                        .show(ui, |ui| {
-                            for (idx, comp) in active_structure.components.iter().enumerate() {
-                                let label = ui
-                                    .with_layout(
-                                        egui::Layout::top_down_justified(egui::Align::Min),
-                                        |ui| {
-                                            ui.selectable_label(
-                                                *sel_component
-                                                    == Some(SelComponent::Component(idx)),
-                                                &comp.tag,
-                                            )
-                                        },
-                                    )
-                                    .inner;
-                                if label.clicked() {
-                                    *sel_component = Some(SelComponent::Component(idx));
-                                    ret = Some(CompPanelCommand::Select(
-                                        SelComponent::Component(idx),
-                                        ui.input(|i| {
-                                            i.modifiers.matches_logically(egui::Modifiers::SHIFT)
-                                        }),
-                                    ));
-                                }
-                                label.context_menu(|ui| {
-                                    if ui.button("Delete").clicked() {
-                                        schedule_delete = Some(SelComponent::Component(idx));
-                                        ui.close_menu();
-                                        *modified = true;
+            if !compact {
+                let mut schedule_delete = None;
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .max_width(ui.available_width())
+                    .max_height(ui.available_height() - 40.0)
+                    .show(ui, |ui| {
+                        egui::Grid::new(format!("editor_components_{}", id))
+                            .striped(true)
+                            .num_columns(1)
+                            .max_col_width(ui.available_width())
+                            .show(ui, |ui| {
+                                for (idx, comp) in active_structure.components.iter().enumerate() {
+                                    let label = ui
+                                        .with_layout(
+                                            egui::Layout::top_down_justified(egui::Align::Min),
+                                            |ui| {
+                                                ui.selectable_label(
+                                                    *sel_component
+                                                        == Some(SelComponent::Component(idx)),
+                                                    &comp.tag,
+                                                )
+                                            },
+                                        )
+                                        .inner;
+                                    if label.clicked() {
+                                        *sel_component = Some(SelComponent::Component(idx));
+                                        ret = Some(CompPanelCommand::Select(
+                                            SelComponent::Component(idx),
+                                            ui.input(|i| {
+                                                i.modifiers
+                                                    .matches_logically(egui::Modifiers::SHIFT)
+                                            }),
+                                        ));
                                     }
-                                });
-                                ui.end_row();
-                            }
-                        });
-                    ui.separator();
-                    ui.end_row();
-                    egui::Grid::new(format!("editor_next_{}", id))
-                        .striped(true)
-                        .num_columns(1)
-                        .max_col_width(ui.available_width())
-                        .show(ui, |ui| {
-                            let num_next = active_structure.next.len();
-                            for (idx, _) in active_structure.next.iter().enumerate() {
-                                let label = ui
-                                    .with_layout(
-                                        egui::Layout::top_down_justified(egui::Align::Min),
-                                        |ui| {
-                                            ui.selectable_label(
-                                                *sel_component == Some(SelComponent::Next(idx)),
-                                                format!("next{}", idx),
-                                            )
-                                        },
-                                    )
-                                    .inner;
-                                if label.clicked() {
-                                    *sel_component = Some(SelComponent::Next(idx));
-                                    ret = Some(CompPanelCommand::Select(
-                                        SelComponent::Next(idx),
-                                        ui.input(|i| {
-                                            i.modifiers.matches_logically(egui::Modifiers::SHIFT)
-                                        }),
-                                    ));
+                                    label.context_menu(|ui| {
+                                        if ui.button("Delete").clicked() {
+                                            schedule_delete = Some(SelComponent::Component(idx));
+                                            ui.close_menu();
+                                            *modified = true;
+                                        }
+                                    });
+                                    ui.end_row();
                                 }
-                                label.context_menu(|ui| {
-                                    if ui
-                                        .add_enabled(num_next > 1, egui::Button::new("Delete"))
-                                        .clicked()
-                                    {
-                                        schedule_delete = Some(SelComponent::Next(idx));
-                                        ui.close_menu();
-                                        *modified = true;
+                            });
+                        ui.separator();
+                        ui.end_row();
+                        egui::Grid::new(format!("editor_next_{}", id))
+                            .striped(true)
+                            .num_columns(1)
+                            .max_col_width(ui.available_width())
+                            .show(ui, |ui| {
+                                let num_next = active_structure.next.len();
+                                for (idx, _) in active_structure.next.iter().enumerate() {
+                                    let label = ui
+                                        .with_layout(
+                                            egui::Layout::top_down_justified(egui::Align::Min),
+                                            |ui| {
+                                                ui.selectable_label(
+                                                    *sel_component == Some(SelComponent::Next(idx)),
+                                                    format!("next{}", idx),
+                                                )
+                                            },
+                                        )
+                                        .inner;
+                                    if label.clicked() {
+                                        *sel_component = Some(SelComponent::Next(idx));
+                                        ret = Some(CompPanelCommand::Select(
+                                            SelComponent::Next(idx),
+                                            ui.input(|i| {
+                                                i.modifiers
+                                                    .matches_logically(egui::Modifiers::SHIFT)
+                                            }),
+                                        ));
                                     }
-                                });
-                                ui.end_row();
+                                    label.context_menu(|ui| {
+                                        if ui
+                                            .add_enabled(num_next > 1, egui::Button::new("Delete"))
+                                            .clicked()
+                                        {
+                                            schedule_delete = Some(SelComponent::Next(idx));
+                                            ui.close_menu();
+                                            *modified = true;
+                                        }
+                                    });
+                                    ui.end_row();
+                                }
+                            });
+                    });
+                match schedule_delete {
+                    Some(SelComponent::Component(idx)) => {
+                        active_structure.components.remove(idx);
+                        if let Some(SelComponent::Component(sel_idx)) = sel_component {
+                            if *sel_idx == idx {
+                                *sel_component = None;
+                            } else if *sel_idx > idx {
+                                *sel_component = Some(SelComponent::Component(*sel_idx - 1));
                             }
-                        });
-                });
-            match schedule_delete {
-                Some(SelComponent::Component(idx)) => {
-                    active_structure.components.remove(idx);
-                    if let Some(SelComponent::Component(sel_idx)) = sel_component {
-                        if *sel_idx == idx {
-                            *sel_component = None;
-                        } else if *sel_idx > idx {
-                            *sel_component = Some(SelComponent::Component(*sel_idx - 1));
                         }
                     }
-                }
-                Some(SelComponent::Next(idx)) => {
-                    active_structure.next.remove(idx);
-                    if let Some(SelComponent::Next(sel_idx)) = sel_component {
-                        if *sel_idx == idx {
-                            *sel_component = None;
-                        } else if *sel_idx > idx {
-                            *sel_component = Some(SelComponent::Next(*sel_idx - 1));
+                    Some(SelComponent::Next(idx)) => {
+                        active_structure.next.remove(idx);
+                        if let Some(SelComponent::Next(sel_idx)) = sel_component {
+                            if *sel_idx == idx {
+                                *sel_component = None;
+                            } else if *sel_idx > idx {
+                                *sel_component = Some(SelComponent::Next(*sel_idx - 1));
+                            }
                         }
                     }
-                }
-                None => {}
+                    None => {}
+                };
+            }
+            let layout = if compact {
+                egui::Layout::bottom_up(egui::Align::Center)
+            } else {
+                egui::Layout::left_to_right(egui::Align::Center)
             };
-            ui.horizontal(|ui| {
+            ui.with_layout(layout, |ui| {
                 if ui.button("p").on_hover_text("add new path").clicked() {
                     ret = Some(CompPanelCommand::Create(CreateCommand::Path));
                 };

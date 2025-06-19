@@ -130,7 +130,10 @@ impl CharEditor {
         }
         egui::TopBottomPanel::top(format!("editor_top_panel_{}", self.id)).show_inside(ui, |ui| {
             ui.horizontal(|ui| {
-                if ui.text_edit_singleline(&mut self.char_name).changed() {
+                if ui
+                    .add(egui::TextEdit::singleline(&mut self.char_name).desired_width(100.0))
+                    .changed()
+                {
                     self.modified = true;
                 };
                 variant_panel::show_selector(
@@ -172,6 +175,7 @@ impl CharEditor {
             self.id,
             &mut self.sel_component,
             &mut self.modified,
+            ui.available_width() < 555.0,
         );
 
         egui::TopBottomPanel::bottom(format!("editor_bottom_{}", self.id))
@@ -228,7 +232,7 @@ impl CharEditor {
             }
             None => None,
         };
-        let show_details = ui.available_height() > 300.0 && ui.available_width() > 450.0;
+        let show_details = ui.available_height() > 400.0 && ui.available_width() > 450.0;
         let path_command = if show_details {
             details_panel::show(
                 ui,

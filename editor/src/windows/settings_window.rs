@@ -185,7 +185,7 @@ impl SettingsWindow {
                 ui.label("Description").on_hover_text("markdown allowed");
                 egui::ScrollArea::vertical()
                     .max_height(ui.available_height())
-                    .min_scrolled_height(250.0)
+                    .min_scrolled_height(150.0)
                     .show(ui, |ui| {
                         self.modified |= ui
                             .add_sized(
@@ -241,6 +241,8 @@ impl SettingsWindow {
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.heading("Uniform Strokes");
             egui::Grid::new("settings_stroke_list")
+                .min_col_width(10.0)
+                .max_col_width(75.0)
                 .num_columns(5)
                 .striped(true)
                 .show(ui, |ui| {
@@ -252,14 +254,18 @@ impl SettingsWindow {
                     ui.end_row();
                     let mut queue_delete = None;
                     for (idx, (name, stroke)) in &mut self.strokes_local.iter_mut().enumerate() {
-                        if ui.button("-").clicked() {
+                        if ui
+                            .add(egui::Button::new("-").min_size((18.0, 18.0).into()))
+                            .clicked()
+                        {
                             queue_delete = Some(idx);
                         };
                         self.modified |= ui
-                            .add_sized((100.0, 18.0), egui::TextEdit::singleline(name))
+                            .add(egui::TextEdit::singleline(name).desired_width(75.0))
                             .changed();
                         let mut cap_idx = stroke.cap as usize;
                         if egui::ComboBox::new(format!("settings_stroke_{name}_cap"), "")
+                            .width(75.0)
                             .show_index(ui, &mut cap_idx, 3, |idx| match idx {
                                 0 => "Butt",
                                 1 => "Round",
@@ -278,6 +284,7 @@ impl SettingsWindow {
                         };
                         let mut join_idx = stroke.join as usize;
                         if egui::ComboBox::new(format!("settings_stroke_{name}_join"), "")
+                            .width(75.0)
                             .show_index(ui, &mut join_idx, 3, |idx| match idx {
                                 0 => "Miter",
                                 1 => "Round",
@@ -306,7 +313,10 @@ impl SettingsWindow {
                         self.strokes_local.remove(idx);
                         self.modified = true;
                     }
-                    if ui.button("+").clicked() {
+                    if ui
+                        .add(egui::Button::new("+").min_size((15.0, 15.0).into()))
+                        .clicked()
+                    {
                         let mut name = "new".to_string();
                         let mut count = 1;
                         while self
@@ -382,121 +392,126 @@ impl SettingsWindow {
 
     /// Shows the line break settings tab
     fn show_typeset(&mut self, ui: &mut egui::Ui) {
-        let halfwidth = ui.available_width() / 2.0;
-        ui.horizontal(|ui| {
-            ui.label("Line Break Trigger");
-            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            let mut trig_selected = self.local_state.line_wrap.trigger.to_index();
-            if egui::ComboBox::new("settings_linebreak_trig", "")
-                .show_index(ui, &mut trig_selected, 4, |idx| match idx {
-                    0 => "Disabled",
-                    1 => "Manual",
-                    2 => "Automatic",
-                    3 => "On Characters",
-                    _ => "???",
-                })
-                .changed()
-            {
-                self.local_state.line_wrap.trigger = LineWrapTrigger::from_index(trig_selected);
-                if let LineWrapTrigger::AllowedChars(chars) = &self.local_state.line_wrap.trigger {
-                    self.linebreak_allowed_local = chars.join("\n");
-                }
-                self.modified = true;
-            }
-        });
-        if let LineWrapTrigger::AllowedChars(chars) = &mut self.local_state.line_wrap.trigger {
-            ui.horizontal(|ui| {
-                ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-                if ui
-                    .text_edit_multiline(&mut self.linebreak_allowed_local)
+        egui::Grid::new("settings_typeset")
+            .num_columns(2)
+            .min_col_width(150.0)
+            .show(ui, |ui| {
+                ui.label("Line Break Trigger");
+                let mut trig_selected = self.local_state.line_wrap.trigger.to_index();
+                if egui::ComboBox::new("settings_linebreak_trig", "")
+                    .show_index(ui, &mut trig_selected, 4, |idx| match idx {
+                        0 => "Disabled",
+                        1 => "Manual",
+                        2 => "Automatic",
+                        3 => "On Characters",
+                        _ => "???",
+                    })
                     .changed()
                 {
-                    *chars = self
-                        .linebreak_allowed_local
-                        .split_whitespace()
-                        .map(|s| s.to_string())
-                        .collect();
+                    self.local_state.line_wrap.trigger = LineWrapTrigger::from_index(trig_selected);
+                    if let LineWrapTrigger::AllowedChars(chars) =
+                        &self.local_state.line_wrap.trigger
+                    {
+                        self.linebreak_allowed_local = chars.join("\n");
+                    }
                     self.modified = true;
-                };
-            });
-        }
-        ui.horizontal(|ui| {
-            ui.label("Line Break Offset");
-            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            let mut skip_selected = self.local_state.line_wrap.skip.to_index();
-            if egui::ComboBox::new("settings_linebreak_offset", "")
-                .show_index(ui, &mut skip_selected, 2, |idx| match idx {
-                    0 => "Static",
-                    1 => "Dynamic",
-                    _ => "???",
-                })
-                .changed()
-            {
-                self.local_state.line_wrap.skip = LineSkip::from_index(skip_selected);
-                self.modified = true;
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            match &mut self.local_state.line_wrap.skip {
-                LineSkip::Static(v) => {
-                    self.modified |= ui
-                        .add(egui::DragValue::new(&mut v.x).prefix("x "))
-                        .changed();
-                    self.modified |= ui
-                        .add(egui::DragValue::new(&mut v.y).prefix("y "))
-                        .changed();
                 }
-                LineSkip::Auto(dir, offset) => {
-                    let mut dir_sel = dir.list_index();
-                    if egui::ComboBox::new("settings_writing_dir", "")
-                        .show_index(ui, &mut dir_sel, 5, |idx| match idx {
-                            0 => "Left to Right",
-                            1 => "Right to Left",
-                            2 => "Top Down",
-                            3 => "Bottom Up",
-                            4 => "Custom",
-                            _ => "???",
-                        })
+                ui.end_row();
+                if let LineWrapTrigger::AllowedChars(chars) =
+                    &mut self.local_state.line_wrap.trigger
+                {
+                    ui.label("");
+                    if ui
+                        .text_edit_multiline(&mut self.linebreak_allowed_local)
                         .changed()
                     {
-                        *dir = WritingDirection::from_index(dir_sel);
+                        *chars = self
+                            .linebreak_allowed_local
+                            .split_whitespace()
+                            .map(|s| s.to_string())
+                            .collect();
                         self.modified = true;
-                    }
-                    self.modified |= ui
-                        .add(egui::DragValue::new(offset).prefix("offset "))
-                        .changed();
+                    };
+                    ui.end_row();
                 }
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label("Space Width");
-            ui.allocate_space(((ui.available_width() - halfwidth).max(0.0), 0.0).into());
-            self.modified |= ui
-                .add(
-                    egui::DragValue::new(&mut self.local_state.justify.min_space)
-                        .speed(0.1)
-                        .prefix("min ")
-                        .range(0.0..=self.local_state.justify.default_space),
-                )
-                .changed();
-            self.modified |= ui
-                .add(
-                    egui::DragValue::new(&mut self.local_state.justify.default_space)
-                        .speed(0.1)
-                        .prefix("default ")
-                        .range(self.local_state.justify.min_space..=f32::INFINITY),
-                )
-                .changed();
-            self.modified |= ui
-                .add(
-                    egui::DragValue::new(&mut self.local_state.justify.max_space)
-                        .speed(0.1)
-                        .prefix("max ")
-                        .range(self.local_state.justify.default_space..=f32::INFINITY),
-                )
-                .changed();
-        });
+                ui.label("Line Break Offset");
+                let mut skip_selected = self.local_state.line_wrap.skip.to_index();
+                if egui::ComboBox::new("settings_linebreak_offset", "")
+                    .show_index(ui, &mut skip_selected, 2, |idx| match idx {
+                        0 => "Static",
+                        1 => "Dynamic",
+                        _ => "???",
+                    })
+                    .changed()
+                {
+                    self.local_state.line_wrap.skip = LineSkip::from_index(skip_selected);
+                    self.modified = true;
+                }
+                ui.end_row();
+                ui.label("");
+                match &mut self.local_state.line_wrap.skip {
+                    LineSkip::Static(v) => {
+                        ui.horizontal(|ui| {
+                            self.modified |= ui
+                                .add(egui::DragValue::new(&mut v.x).prefix("x "))
+                                .changed();
+                            self.modified |= ui
+                                .add(egui::DragValue::new(&mut v.y).prefix("y "))
+                                .changed();
+                        });
+                    }
+                    LineSkip::Auto(dir, offset) => {
+                        let mut dir_sel = dir.list_index();
+                        ui.horizontal(|ui| {
+                            if egui::ComboBox::new("settings_writing_dir", "")
+                                .show_index(ui, &mut dir_sel, 5, |idx| match idx {
+                                    0 => "Left to Right",
+                                    1 => "Right to Left",
+                                    2 => "Top Down",
+                                    3 => "Bottom Up",
+                                    4 => "Custom",
+                                    _ => "???",
+                                })
+                                .changed()
+                            {
+                                *dir = WritingDirection::from_index(dir_sel);
+                                self.modified = true;
+                            }
+                            self.modified |= ui
+                                .add(egui::DragValue::new(offset).prefix("offset "))
+                                .changed();
+                        });
+                    }
+                }
+                ui.end_row();
+                ui.label("Space Width");
+                ui.horizontal(|ui| {
+                    self.modified |= ui
+                        .add(
+                            egui::DragValue::new(&mut self.local_state.justify.min_space)
+                                .speed(0.1)
+                                .prefix("min ")
+                                .range(0.0..=self.local_state.justify.default_space),
+                        )
+                        .changed();
+                    self.modified |= ui
+                        .add(
+                            egui::DragValue::new(&mut self.local_state.justify.default_space)
+                                .speed(0.1)
+                                .range(self.local_state.justify.min_space..=f32::INFINITY),
+                        )
+                        .changed();
+                    self.modified |= ui
+                        .add(
+                            egui::DragValue::new(&mut self.local_state.justify.max_space)
+                                .speed(0.1)
+                                .prefix("max ")
+                                .range(self.local_state.justify.default_space..=f32::INFINITY),
+                        )
+                        .changed();
+                });
+                ui.end_row();
+            });
         ui.separator();
         ui.heading("Default Typeset Settings");
         self.modified |= util::show_typeset_settings(
@@ -528,12 +543,16 @@ impl SettingsWindow {
         ui.label("Editor Guides");
         egui::ScrollArea::vertical().show(ui, |ui| {
             egui::Grid::new("settings_stroke_list")
+                .min_col_width(18.0)
                 .num_columns(4)
                 .show(ui, |ui| {
                     let mut queue_delete = None;
 
                     for (idx, guide) in self.local_state.editor.guides.iter_mut().enumerate() {
-                        if ui.button("-").clicked() {
+                        if ui
+                            .add(egui::Button::new("-").min_size((18.0, 18.0).into()))
+                            .clicked()
+                        {
                             queue_delete = Some(idx);
                         };
                         self.modified |= ui
@@ -558,7 +577,10 @@ impl SettingsWindow {
                         self.local_state.editor.guides.remove(idx);
                         self.modified = true;
                     }
-                    if ui.button("+").clicked() {
+                    if ui
+                        .add(egui::Button::new("+").min_size((18.0, 18.0).into()))
+                        .clicked()
+                    {
                         self.local_state.editor.guides.push(EditorGuide::default());
                         self.modified = true;
                     };

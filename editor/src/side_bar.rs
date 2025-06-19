@@ -37,7 +37,7 @@ impl SideBar {
         egui::SidePanel::right("char_selector")
             .resizable(true)
             .width_range(150.0..=400.0)
-            .default_width(200.0)
+            .default_width(150.0)
             .show(ctx, |ui| {
                 ui.label("Character Definitions");
                 ui.separator();

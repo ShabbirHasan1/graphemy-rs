@@ -118,7 +118,10 @@ impl ChartEditor {
         egui::TopBottomPanel::top(format!("chart_top_panel_{}", self.id)).show_inside(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui
-                    .text_edit_singleline(&mut *self.chart_name.value.borrow_mut())
+                    .add(
+                        egui::TextEdit::singleline(&mut *self.chart_name.value.borrow_mut())
+                            .desired_width(ui.available_width().min(300.0) - 125.0),
+                    )
                     .changed()
                 {
                     self.modified = true;

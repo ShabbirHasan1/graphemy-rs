@@ -205,9 +205,9 @@ impl ParserEditor {
         let mut schedule_delete = None;
         egui::SidePanel::right("parser_editor_side")
             .resizable(true)
-            .min_width(100.0)
-            .max_width(200.0)
-            .default_width(100.0)
+            .min_width(150.0)
+            .max_width(150.0)
+            .default_width(150.0)
             .show_inside(ui, |ui| {
                 schedule_delete = self.show_side_panel(ui);
             });
@@ -218,7 +218,12 @@ impl ParserEditor {
                 ui.label("Test parser");
                 let mut needs_reparse = false;
                 ui.horizontal(|ui| {
-                    needs_reparse = ui.text_edit_singleline(&mut self.test_str).changed();
+                    needs_reparse = ui
+                        .add(
+                            egui::TextEdit::singleline(&mut self.test_str)
+                                .desired_width(ui.available_width() - 30.0),
+                        )
+                        .changed();
                     if ui.selectable_label(self.visualize, "👁️").clicked() {
                         self.visualize = !self.visualize;
                     }
@@ -274,9 +279,12 @@ impl ParserEditor {
         if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
             let save_button = ui
                 .horizontal(|ui| {
-                    if ui.text_edit_singleline(name).changed() {
-                        self.modified = true;
-                    };
+                    self.modified |= ui
+                        .add(
+                            egui::TextEdit::singleline(name)
+                                .desired_width(ui.available_width().min(300.0) - 75.0),
+                        )
+                        .changed();
                     ui.button("Save")
                 })
                 .inner;

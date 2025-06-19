@@ -114,6 +114,16 @@ impl GmyEditorTab {
             _ => None,
         }
     }
+
+    pub fn min_size(&self) -> (f32, f32) {
+        match self {
+            GmyEditorTab::CharEditor(_) => (250.0, 250.0),
+            GmyEditorTab::ParserEditor(_) => (300.0, 250.0),
+            GmyEditorTab::Settings(_) => (350.0, 300.0),
+            GmyEditorTab::ChartEditor(_) => (250.0, 250.0),
+            _ => (100.0, 100.0),
+        }
+    }
 }
 
 impl PartialEq for GmyEditorTab {
@@ -157,15 +167,21 @@ impl TabViewer for GmyTabViewer {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
-        match tab {
-            GmyEditorTab::CharEditor(ce) => ce.show(ui),
-            GmyEditorTab::ParserEditor(pe) => pe.show(ui),
-            GmyEditorTab::Settings(settings) => settings.show(ui),
-            GmyEditorTab::TypesetInput(ti) => ti.show(ui),
-            GmyEditorTab::TypesetPreview(tp) => tp.show(ui),
-            GmyEditorTab::ChartEditor(ce) => ce.show(ui),
-            GmyEditorTab::SearchDummy(_, _) => unreachable!(),
-        };
+        let min_size = tab.min_size();
+        let actual_size = ui.available_size();
+        if min_size.0 <= actual_size.x && min_size.1 <= actual_size.y {
+            match tab {
+                GmyEditorTab::CharEditor(ce) => ce.show(ui),
+                GmyEditorTab::ParserEditor(pe) => pe.show(ui),
+                GmyEditorTab::Settings(settings) => settings.show(ui),
+                GmyEditorTab::TypesetInput(ti) => ti.show(ui),
+                GmyEditorTab::TypesetPreview(tp) => tp.show(ui),
+                GmyEditorTab::ChartEditor(ce) => ce.show(ui),
+                GmyEditorTab::SearchDummy(_, _) => unreachable!(),
+            };
+        } else {
+            ui.add_sized(ui.available_size(), egui::Label::new("panel too small"));
+        }
     }
 
     fn id(&mut self, tab: &mut Self::Tab) -> egui::Id {

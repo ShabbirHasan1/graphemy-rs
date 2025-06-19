@@ -89,44 +89,36 @@ impl TypesetInput {
             self.settings_open = false;
         }
         ui.horizontal(|ui| {
-            if ui
-                .text_edit_multiline(&mut *self.text.value.borrow_mut())
-                .changed()
-            {
+            if ui.button("↻").on_hover_text("Redraw").clicked() {
                 self.needs_redraw = true;
             }
-            ui.vertical(|ui| {
-                if ui.button("↻").on_hover_text("Redraw").clicked() {
-                    self.needs_redraw = true;
-                }
-                let settings_button = ui.button("⚙").on_hover_text("Typeset Settings");
-                if settings_button.clicked() {
-                    self.settings_open = !self.settings_open;
-                }
-                if self.settings_open {
-                    util::popup_panel("typeset_settings_panel", &settings_button, ui, |ui| {
-                        self.needs_redraw |= util::show_typeset_settings(
-                            "typeset_typeset_settings",
-                            &mut self.typeset_settings,
-                            ui,
-                        );
-                        ui.separator();
-                        self.needs_redraw |= util::show_render_settings(
-                            &mut self.render_settings,
-                            "typeset_render_settings",
-                            Some(&self.text.value.borrow()),
-                            ui,
-                        );
-                        ui.separator();
-                        if ui.button("close").clicked() {
-                            self.settings_open = false;
-                        }
-                    });
-                }
-                if ui.button("🗑").on_hover_text("Clear Text").clicked() {
-                    *self.text.value.borrow_mut() = "".to_string();
-                }
-            });
+            let settings_button = ui.button("⚙").on_hover_text("Typeset Settings");
+            if settings_button.clicked() {
+                self.settings_open = !self.settings_open;
+            }
+            if self.settings_open {
+                util::popup_panel("typeset_settings_panel", &settings_button, ui, |ui| {
+                    self.needs_redraw |= util::show_typeset_settings(
+                        "typeset_typeset_settings",
+                        &mut self.typeset_settings,
+                        ui,
+                    );
+                    ui.separator();
+                    self.needs_redraw |= util::show_render_settings(
+                        &mut self.render_settings,
+                        "typeset_render_settings",
+                        Some(&self.text.value.borrow()),
+                        ui,
+                    );
+                    ui.separator();
+                    if ui.button("close").clicked() {
+                        self.settings_open = false;
+                    }
+                });
+            }
+            if ui.button("🗑").on_hover_text("Clear Text").clicked() {
+                *self.text.value.borrow_mut() = "".to_string();
+            }
             let output_ref = TypesetResultRef::Normal(self.id);
             let res_available = if let Ok(mut cache) = self.cache.try_lock() {
                 matches!(cache.get(&output_ref), Some(Ok(_)))
@@ -134,10 +126,7 @@ impl TypesetInput {
                 false
             };
             if ui
-                .add_enabled(
-                    res_available,
-                    egui::Button::new("Export").min_size((70.0, 60.0).into()),
-                )
+                .add_enabled(res_available, egui::Button::new("Export"))
                 .clicked()
             {
                 self.exporter = Some(ExportModal::open(
@@ -154,6 +143,17 @@ impl TypesetInput {
                 ));
             }
         });
+        egui::ScrollArea::vertical()
+            .min_scrolled_height(ui.available_height())
+            .min_scrolled_width(ui.available_width())
+            .show(ui, |ui| {
+                self.needs_redraw |= ui
+                    .add(
+                        egui::TextEdit::multiline(&mut *self.text.value.borrow_mut())
+                            .min_size(ui.available_size()),
+                    )
+                    .changed();
+            });
 
         if self.needs_redraw {
             let (w, h) = *self.size.borrow();
@@ -224,12 +224,12 @@ impl TypesetPreview {
             let text = self.reference.value.borrow();
             if text.len() > 0 {
                 let truncated = if text.len() > 10 {
-                    let mut trunc = text.clone();
+                    let mut trunc = text.clone().replace("\n", "");
                     trunc.truncate(10);
                     trunc += "...";
                     trunc
                 } else {
-                    text.to_string()
+                    text.to_string().replace("\n", "")
                 };
                 format!("Typeset Output {} ({})", self.id, truncated)
             } else {
