@@ -20,11 +20,16 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+/// The dock state converted to a storable form
 pub struct StoredDockState {
     surfaces: Vec<DockSurface>,
     focused: (usize, usize),
 }
 
+/// State used when restoring tabs:
+/// - shared data used by tabs
+/// - paired tabs that have not yet been inserted
+/// - editor id counter
 struct RestoreState {
     handle: FileHandle,
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
@@ -61,6 +66,7 @@ impl From<&DockState<GmyEditorTab>> for StoredDockState {
 }
 
 impl StoredDockState {
+    /// Creates a new dock state based on the stored data
     pub fn restore(
         &self,
         handle: FileHandle,
@@ -119,6 +125,7 @@ impl StoredDockState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+/// A stored window position and size
 struct WindowPos {
     x: f32,
     y: f32,
@@ -148,12 +155,14 @@ impl From<egui::Rect> for WindowPos {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+/// A stored dock surface
 enum DockSurface {
     Main(DockNode),
     Window(DockNode, WindowPos),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+/// A stored dock node
 enum DockNode {
     Empty,
     Leaf {
@@ -176,6 +185,7 @@ enum DockNode {
 }
 
 impl DockNode {
+    /// Converts the given node into a storable format
     pub fn store(tree: &egui_dock::Tree<GmyEditorTab>, idx: NodeIndex) -> Self {
         match &tree[idx] {
             egui_dock::Node::Empty => Self::Empty,
@@ -216,6 +226,7 @@ impl DockNode {
         }
     }
 
+    /// Restores the dock state for the given node
     pub fn restore(
         &self,
         tree: &mut egui_dock::Tree<GmyEditorTab>,
@@ -269,6 +280,7 @@ impl DockNode {
         }
     }
 
+    /// Gets the tabs of the first leaf node encountered by always descending the left side of the tree
     pub fn get_left_tabs(&self, state: &mut RestoreState) -> Vec<GmyEditorTab> {
         match self {
             Self::Empty => Vec::new(),
@@ -295,6 +307,8 @@ impl DockNode {
         }
     }
 
+    /// Restores a tab from the stored dummy data, returning `None` if a tab cannot be restored
+    /// (which should not happen with data stored from the actual file but i don't trust my code enough)
     pub fn restore_tab(tab: &TabDummy, state: &mut RestoreState) -> Option<GmyEditorTab> {
         match tab.tab_type {
             GmyEditorTabType::CharEditor => {
