@@ -230,19 +230,7 @@ impl DockNode {
                 collapsed,
             } => {
                 tree[idx].set_collapsed(*collapsed);
-                match &mut tree[idx] {
-                    egui_dock::Node::Leaf {
-                        rect: _,
-                        viewport: _,
-                        tabs: _,
-                        active,
-                        scroll: _,
-                        collapsed: _,
-                    } => {
-                        *active = TabIndex(*active_tab);
-                    }
-                    _ => {}
-                }
+                tree.set_active_tab(idx, TabIndex(*active_tab));
             }
             DockNode::Horizontal {
                 left,
@@ -251,9 +239,14 @@ impl DockNode {
                 collapsed,
             } => {
                 let tabs = right.get_left_tabs(state);
-                let [lidx, ridx] = tree.split_right(idx, *ratio, tabs);
-                left.restore(tree, lidx, state);
-                right.restore(tree, ridx, state);
+                if tabs.len() == 0 {
+                    // if there are no tabs to add, 
+                    right.restore(tree, idx, state)
+                } else {
+                    let [lidx, ridx] = tree.split_right(idx, *ratio, tabs);
+                    left.restore(tree, lidx, state);
+                    right.restore(tree, ridx, state);
+                }
                 tree[idx].set_collapsed(*collapsed);
             }
             DockNode::Vertical {
@@ -263,9 +256,14 @@ impl DockNode {
                 collapsed,
             } => {
                 let tabs = bottom.get_left_tabs(state);
-                let [tidx, bidx] = tree.split_below(idx, *ratio, tabs);
-                top.restore(tree, tidx, state);
-                bottom.restore(tree, bidx, state);
+                if tabs.len() == 0 {
+                    // if there are no tabs to add, 
+                    bottom.restore(tree, idx, state)
+                } else {
+                    let [tidx, bidx] = tree.split_below(idx, *ratio, tabs);
+                    top.restore(tree, tidx, state);
+                    bottom.restore(tree, bidx, state);
+                }
                 tree[idx].set_collapsed(*collapsed);
             }
         }
