@@ -41,6 +41,7 @@ impl From<SaveFileV1> for SaveFile {
             parser: value.parser,
             charts: Vec::new(),
             metadata: Default::default(),
+            editor_layout: Default::default(),
         }
     }
 }

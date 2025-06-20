@@ -25,6 +25,9 @@ pub struct SaveFile {
     pub charts: Vec<(String, CharacterChart)>,
     #[serde(default)]
     pub metadata: metadata::SaveMetadata,
+    #[serde(default)]
+    /// editor layout is stored as a serialized string to avoid including gui code in core
+    pub editor_layout: String,
 }
 
 #[derive(Debug, Error)]

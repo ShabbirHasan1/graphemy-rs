@@ -1853,6 +1853,7 @@ dependencies = [
  "png",
  "reqwest",
  "resvg",
+ "ron",
  "serde",
  "svg",
  "thiserror 2.0.11",

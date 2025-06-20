@@ -179,7 +179,7 @@ impl App for MainWindow {
                                 ))
                         }
                         side_bar::OpenCharCmd::Existing(name) => {
-                            if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                            if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
                                 GmyEditorTabType::CharEditor,
                                 name.clone(),
                             )) {
@@ -241,7 +241,7 @@ impl App for MainWindow {
                 }
                 match menu_cmd {
                     Some(MenuCommand::OpenParser) => {
-                        if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                        if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
                             GmyEditorTabType::ParserEditor,
                             "".to_string(),
                         )) {
@@ -254,7 +254,7 @@ impl App for MainWindow {
                         }
                     }
                     Some(MenuCommand::OpenSettings) => {
-                        if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                        if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
                             GmyEditorTabType::Settings,
                             "".to_string(),
                         )) {
@@ -287,13 +287,13 @@ impl App for MainWindow {
                             .push_to_focused_leaf(GmyEditorTab::TypesetInput(input));
                     }
                     Some(MenuCommand::FocusTypesetter(idx)) => {
-                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
                             GmyEditorTabType::TypesetPreview,
                             idx.to_string(),
                         )) {
                             self.dock_state.set_active_tab(tab_idx);
                         }
-                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
                             GmyEditorTabType::TypesetInput,
                             idx.to_string(),
                         )) {
@@ -302,14 +302,14 @@ impl App for MainWindow {
                     }
                     Some(MenuCommand::OpenChart(idx)) => {
                         let mut open = false;
-                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
                             GmyEditorTabType::ChartEditor,
                             idx.to_string(),
                         )) {
                             self.dock_state.set_active_tab(tab_idx);
                             open = true;
                         }
-                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::SearchDummy(
+                        if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
                             GmyEditorTabType::TypesetPreview,
                             idx.to_string(),
                         )) {
@@ -448,6 +448,7 @@ impl App for MainWindow {
             &mut self.cur_filename,
             &mut self.session,
             &self.typeset_tasks,
+            &self.typeset_cache,
             &mut self.dock_state,
             ctx,
         );

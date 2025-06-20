@@ -1,4 +1,7 @@
-use std::{path::PathBuf, sync::mpsc};
+use std::{
+    path::PathBuf,
+    sync::{mpsc, Arc, Mutex},
+};
 
 use egui_dock::DockState;
 use graphemy::save::{LoadError, SaveFile};
@@ -6,9 +9,9 @@ use graphemy::save::{LoadError, SaveFile};
 use crate::{
     file_handle::FileHandle,
     session::SessionState,
-    typeset_thread::TypesetTask,
+    typeset_thread::{TypesetCache, TypesetTask},
     util::{self, modal_body, modal_buttons, GmyWidgets},
-    windows::tab::GmyEditorTab,
+    windows::tab::{GmyEditorTab, StoredDockState},
 };
 
 #[derive(Default)]
@@ -33,6 +36,8 @@ pub enum SaveLoadState {
     LoadFrom(PathBuf),
     /// Displaying an error dialog notifying the user that the file could not be loaded
     LoadFailed(LoadError),
+    /// Restore the gui layout
+    Restore,
 }
 
 /// Used to encode what action triggered a save before closing a file
@@ -53,6 +58,7 @@ impl SaveLoadState {
         cur_filename: &mut Option<std::path::PathBuf>,
         session: &mut SessionState,
         typeset_thread: &mpsc::SyncSender<TypesetTask>,
+        typeset_cache: &Arc<Mutex<TypesetCache>>,
         dock_state: &mut DockState<GmyEditorTab>,
         ctx: &egui::Context,
     ) {
@@ -123,6 +129,10 @@ impl SaveLoadState {
                 });
             }
             Self::Save => {
+                cur_file.as_ref().unwrap().modify(|sf| {
+                    sf.editor_layout = ron::ser::to_string(&StoredDockState::from(&*dock_state))
+                        .unwrap_or_default()
+                });
                 if let Some(filename) = cur_filename {
                     let _ = cur_file
                         .as_ref()
@@ -168,7 +178,7 @@ impl SaveLoadState {
                                 *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
                                 session.access_file(&filename_buf);
                                 *cur_filename = Some(filename_buf);
-                                *self = Self::Idle;
+                                *self = Self::Restore;
                             }
                             Err(e) => *self = Self::LoadFailed(e),
                         }
@@ -185,7 +195,7 @@ impl SaveLoadState {
                         *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
                         session.access_file(&filename_buf);
                         *cur_filename = Some(filename_buf);
-                        *self = Self::Idle;
+                        *self = Self::Restore;
                     }
                     Err(e) => *self = Self::LoadFailed(e),
                 }
@@ -206,6 +216,20 @@ impl SaveLoadState {
                 if close {
                     *self = Self::Idle;
                 }
+            }
+            Self::Restore => {
+                if let Some(sf) = cur_file {
+                    if let Ok(layout) =
+                        ron::de::from_str::<StoredDockState>(&sf.borrow().editor_layout)
+                    {
+                        *dock_state = layout.restore(
+                            sf.clone(),
+                            typeset_thread.clone(),
+                            typeset_cache.clone(),
+                        );
+                    }
+                }
+                *self = Self::Idle;
             }
         }
     }

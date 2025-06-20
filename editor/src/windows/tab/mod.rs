@@ -8,16 +8,10 @@ use crate::windows::{
     typeset_editor::{TypesetInput, TypesetPreview},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-/// Describes the types of tab without any data attached
-pub enum GmyEditorTabType {
-    CharEditor,
-    ParserEditor,
-    Settings,
-    TypesetInput,
-    TypesetPreview,
-    ChartEditor,
-}
+pub mod dummy;
+pub use dummy::*;
+pub mod persist;
+pub use persist::*;
 
 /// Commands that tabs may send to the main window
 pub enum TabCommand {
@@ -33,7 +27,7 @@ pub enum GmyEditorTab {
     TypesetPreview(TypesetPreview),
     ChartEditor(ChartEditor),
     /// Dummy variant used to locate other tabs in order to focus tabs when re-opening them
-    SearchDummy(GmyEditorTabType, String),
+    SearchDummy(dummy::TabDummy),
 }
 
 impl std::fmt::Debug for GmyEditorTab {
@@ -43,6 +37,11 @@ impl std::fmt::Debug for GmyEditorTab {
 }
 
 impl GmyEditorTab {
+    /// Creates a dummy for searching for tabs
+    pub fn dummy(tab_type: GmyEditorTabType, reference: String) -> Self {
+        Self::SearchDummy(TabDummy::new(tab_type, reference))
+    }
+
     /// Returns the type of the tab
     fn get_type(&self) -> GmyEditorTabType {
         match self {
@@ -52,7 +51,7 @@ impl GmyEditorTab {
             Self::TypesetInput(_) => GmyEditorTabType::TypesetInput,
             Self::TypesetPreview(_) => GmyEditorTabType::TypesetPreview,
             Self::ChartEditor(_) => GmyEditorTabType::ChartEditor,
-            Self::SearchDummy(_, _) => unreachable!(),
+            Self::SearchDummy(_) => unreachable!(),
         }
     }
 
@@ -65,7 +64,7 @@ impl GmyEditorTab {
             Self::TypesetInput(ti) => ti.focused = true,
             Self::TypesetPreview(_) => {}
             Self::ChartEditor(ce) => ce.focused = true,
-            Self::SearchDummy(_, _) => {}
+            Self::SearchDummy(_) => {}
         }
     }
 
@@ -78,7 +77,7 @@ impl GmyEditorTab {
             Self::TypesetInput(ti) => ti.focused = false,
             Self::TypesetPreview(_) => {}
             Self::ChartEditor(ce) => ce.focused = false,
-            Self::SearchDummy(_, _) => {}
+            Self::SearchDummy(_) => {}
         }
     }
 
@@ -114,7 +113,7 @@ impl GmyEditorTab {
             GmyEditorTab::TypesetInput(ti) => format!("Typeset Input {}", ti.id).into(),
             GmyEditorTab::TypesetPreview(tp) => tp.title().into(),
             GmyEditorTab::ChartEditor(ce) => ce.title().into(),
-            GmyEditorTab::SearchDummy(_, _) => unreachable!(),
+            GmyEditorTab::SearchDummy(_) => unreachable!(),
         }
     }
 
@@ -141,26 +140,8 @@ impl GmyEditorTab {
 impl PartialEq for GmyEditorTab {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::CharEditor(ed), Self::SearchDummy(GmyEditorTabType::CharEditor, name))
-            | (Self::SearchDummy(GmyEditorTabType::CharEditor, name), Self::CharEditor(ed)) => {
-                ed.char_name == *name
-            }
-            (Self::ParserEditor(_), Self::SearchDummy(GmyEditorTabType::ParserEditor, _))
-            | (Self::SearchDummy(GmyEditorTabType::ParserEditor, _), Self::ParserEditor(_)) => true,
-            (Self::Settings(_), Self::SearchDummy(GmyEditorTabType::Settings, _))
-            | (Self::SearchDummy(GmyEditorTabType::Settings, _), Self::Settings(_)) => true,
-            (Self::TypesetInput(ti), Self::SearchDummy(GmyEditorTabType::TypesetInput, id))
-            | (Self::SearchDummy(GmyEditorTabType::TypesetInput, id), Self::TypesetInput(ti)) => {
-                ti.id.to_string() == *id
-            }
-            (Self::TypesetPreview(tp), Self::SearchDummy(GmyEditorTabType::TypesetPreview, id))
-            | (Self::SearchDummy(GmyEditorTabType::TypesetPreview, id), Self::TypesetPreview(tp)) => {
-                tp.id.to_string() == *id
-            }
-            (Self::ChartEditor(ti), Self::SearchDummy(GmyEditorTabType::ChartEditor, id))
-            | (Self::SearchDummy(GmyEditorTabType::ChartEditor, id), Self::ChartEditor(ti)) => {
-                ti.id.to_string() == *id
-            }
+            (GmyEditorTab::SearchDummy(dummy), normal)
+            | (normal, GmyEditorTab::SearchDummy(dummy)) => dummy.equal(normal),
             _ => false,
         }
     }
@@ -191,7 +172,7 @@ impl TabViewer for GmyTabViewer {
                 GmyEditorTab::TypesetInput(ti) => ti.show(ui),
                 GmyEditorTab::TypesetPreview(tp) => tp.show(ui),
                 GmyEditorTab::ChartEditor(ce) => ce.show(ui),
-                GmyEditorTab::SearchDummy(_, _) => unreachable!(),
+                GmyEditorTab::SearchDummy(_) => unreachable!(),
             };
         } else {
             ui.add_sized(ui.available_size(), egui::Label::new("panel too small"));
@@ -208,7 +189,7 @@ impl TabViewer for GmyTabViewer {
                 egui::Id::from(format!("typeset_preview_{}", tp.id))
             }
             GmyEditorTab::ChartEditor(ce) => egui::Id::from(format!("chart_editor_{}", ce.id)),
-            GmyEditorTab::SearchDummy(_, _) => unreachable!(),
+            GmyEditorTab::SearchDummy(_) => unreachable!(),
         }
     }
 
