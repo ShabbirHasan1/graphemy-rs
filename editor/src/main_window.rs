@@ -443,6 +443,20 @@ impl App for MainWindow {
             self.save_load.save()
         }
 
+        if ctx.input(|i| i.viewport().close_requested()) {
+            if !self.save_load.try_close(
+                self.cur_file
+                    .as_ref()
+                    .map(|sf| sf.modified())
+                    .unwrap_or_default(),
+                modified_windows,
+                &mut self.cur_filename,
+                true,
+            ) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            }
+        }
+
         self.save_load.show(
             &mut self.cur_file,
             &mut self.cur_filename,

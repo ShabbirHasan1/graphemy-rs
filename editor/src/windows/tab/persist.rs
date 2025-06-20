@@ -251,7 +251,7 @@ impl DockNode {
             } => {
                 let tabs = right.get_left_tabs(state);
                 if tabs.len() == 0 {
-                    // if there are no tabs to add, 
+                    // if there are no tabs to add,
                     right.restore(tree, idx, state)
                 } else {
                     let [lidx, ridx] = tree.split_right(idx, *ratio, tabs);
@@ -268,7 +268,7 @@ impl DockNode {
             } => {
                 let tabs = bottom.get_left_tabs(state);
                 if tabs.len() == 0 {
-                    // if there are no tabs to add, 
+                    // if there are no tabs to add,
                     bottom.restore(tree, idx, state)
                 } else {
                     let [tidx, bidx] = tree.split_below(idx, *ratio, tabs);

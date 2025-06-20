@@ -38,6 +38,8 @@ pub enum SaveLoadState {
     LoadFailed(LoadError),
     /// Restore the gui layout
     Restore,
+    /// The window should exit
+    Exit,
 }
 
 /// Used to encode what action triggered a save before closing a file
@@ -231,6 +233,7 @@ impl SaveLoadState {
                 }
                 *self = Self::Idle;
             }
+            Self::Exit => {}
         }
     }
 
@@ -256,7 +259,10 @@ impl SaveLoadState {
                 *cur_filename = None;
                 *self = Self::LoadFrom(filename)
             }
-            Some(NextAction::Exit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Some(NextAction::Exit) => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                *self = Self::Exit
+            }
             Some(NextAction::Close) => {
                 *cur_file = None;
                 *cur_filename = None;
@@ -278,6 +284,9 @@ impl SaveLoadState {
         cur_filename: &mut Option<std::path::PathBuf>,
         exit: bool,
     ) -> bool {
+        if let Self::Exit = self {
+            return true;
+        }
         let next = if exit {
             NextAction::Exit
         } else {
