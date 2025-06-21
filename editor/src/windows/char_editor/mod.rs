@@ -120,7 +120,6 @@ impl CharEditor {
     /// - [variant_panel::show_options]
     /// - [StructureEditor::show]
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        let mut force_close = false;
         if self.focused && self.modified {
             ui.ctx().input_mut(|i| {
                 if i.consume_shortcut(&egui::KeyboardShortcut::new(
@@ -189,8 +188,11 @@ impl CharEditor {
                     if ui.button("Save").clicked() {
                         self.try_save = !self.save(false);
                     }
-                    if ui.button("Cancel").clicked() {
-                        force_close = true;
+                    if ui
+                        .button(if self.modified { "Discard" } else { "Close" })
+                        .clicked()
+                    {
+                        self.try_close.force_close();
                     }
                 });
             });
