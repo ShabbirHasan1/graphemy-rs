@@ -165,13 +165,19 @@ impl App for MainWindow {
                 if let Some(cmd) = open_char_cmd {
                     match cmd {
                         side_bar::OpenCharCmd::New => {
-                            self.dock_state
-                                .push_to_focused_leaf(GmyEditorTab::CharEditor(
-                                    char_editor::CharEditor::new(
-                                        self.editor_counter,
-                                        savefile.clone(),
-                                    ),
-                                ))
+                            let ce = GmyEditorTab::CharEditor(char_editor::CharEditor::new(
+                                self.editor_counter,
+                                savefile.clone(),
+                            ));
+                            if PREFERENCES
+                                .lock()
+                                .map(|prefs| prefs.behavior.open_in_window.char_edit)
+                                .unwrap_or_default()
+                            {
+                                self.dock_state.add_window(vec![ce]);
+                            } else {
+                                self.dock_state.push_to_focused_leaf(ce);
+                            }
                         }
                         side_bar::OpenCharCmd::Existing(name) => {
                             if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
@@ -184,8 +190,17 @@ impl App for MainWindow {
                                 self.editor_counter,
                                 savefile.clone(),
                             ) {
-                                self.dock_state
-                                    .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
+                                if PREFERENCES
+                                    .lock()
+                                    .map(|prefs| prefs.behavior.open_in_window.char_edit)
+                                    .unwrap_or_default()
+                                {
+                                    self.dock_state
+                                        .add_window(vec![GmyEditorTab::CharEditor(ed)]);
+                                } else {
+                                    self.dock_state
+                                        .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
+                                }
                             }
                         }
                         side_bar::OpenCharCmd::Copy(name) => {
@@ -202,8 +217,17 @@ impl App for MainWindow {
                                     self.editor_counter,
                                     sf_clone,
                                 ) {
-                                    self.dock_state
-                                        .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
+                                    if PREFERENCES
+                                        .lock()
+                                        .map(|prefs| prefs.behavior.open_in_window.char_edit)
+                                        .unwrap_or_default()
+                                    {
+                                        self.dock_state
+                                            .add_window(vec![GmyEditorTab::CharEditor(ed)]);
+                                    } else {
+                                        self.dock_state
+                                            .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
+                                    }
                                 }
                             }
                         }
@@ -242,10 +266,20 @@ impl App for MainWindow {
                         )) {
                             self.dock_state.set_active_tab(idx);
                         } else {
-                            self.dock_state
-                                .push_to_focused_leaf(GmyEditorTab::ParserEditor(
+                            if PREFERENCES
+                                .lock()
+                                .map(|prefs| prefs.behavior.open_in_window.parser_edit)
+                                .unwrap_or_default()
+                            {
+                                self.dock_state.add_window(vec![GmyEditorTab::ParserEditor(
                                     ParserEditor::new(savefile.clone()),
-                                ));
+                                )]);
+                            } else {
+                                self.dock_state
+                                    .push_to_focused_leaf(GmyEditorTab::ParserEditor(
+                                        ParserEditor::new(savefile.clone()),
+                                    ));
+                            }
                         }
                     }
                     Some(MenuCommand::OpenSettings) => {
@@ -255,9 +289,19 @@ impl App for MainWindow {
                         )) {
                             self.dock_state.set_active_tab(idx);
                         } else {
-                            self.dock_state.push_to_focused_leaf(GmyEditorTab::Settings(
-                                SettingsWindow::new(savefile.clone()),
-                            ));
+                            if PREFERENCES
+                                .lock()
+                                .map(|prefs| prefs.behavior.open_in_window.settings)
+                                .unwrap_or_default()
+                            {
+                                self.dock_state.add_window(vec![GmyEditorTab::Settings(
+                                    SettingsWindow::new(savefile.clone()),
+                                )]);
+                            } else {
+                                self.dock_state.push_to_focused_leaf(GmyEditorTab::Settings(
+                                    SettingsWindow::new(savefile.clone()),
+                                ));
+                            }
                         }
                     }
                     Some(MenuCommand::OpenTypesetter) => {
@@ -276,10 +320,21 @@ impl App for MainWindow {
                             self.typeset_cache.clone(),
                             &savefile.borrow().settings,
                         );
-                        self.dock_state
-                            .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
-                        self.dock_state
-                            .push_to_focused_leaf(GmyEditorTab::TypesetInput(input));
+                        if PREFERENCES
+                            .lock()
+                            .map(|prefs| prefs.behavior.open_in_window.typeset)
+                            .unwrap_or_default()
+                        {
+                            self.dock_state.add_window(vec![
+                                GmyEditorTab::TypesetPreview(preview),
+                                GmyEditorTab::TypesetInput(input),
+                            ]);
+                        } else {
+                            self.dock_state
+                                .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
+                            self.dock_state
+                                .push_to_focused_leaf(GmyEditorTab::TypesetInput(input));
+                        }
                     }
                     Some(MenuCommand::FocusTypesetter(idx)) => {
                         if let Some(tab_idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
@@ -323,10 +378,22 @@ impl App for MainWindow {
                                     self.typeset_cache.clone(),
                                     savefile.clone(),
                                 );
-                                self.dock_state
-                                    .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
-                                self.dock_state
-                                    .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
+                                if PREFERENCES
+                                    .lock()
+                                    .map(|prefs| prefs.behavior.open_in_window.chart)
+                                    .unwrap_or_default()
+                                {
+                                    self.dock_state.add_window(vec![
+                                        GmyEditorTab::TypesetPreview(preview),
+                                        GmyEditorTab::ChartEditor(edit),
+                                    ]);
+                                } else {
+                                    self.dock_state.push_to_focused_leaf(
+                                        GmyEditorTab::TypesetPreview(preview),
+                                    );
+                                    self.dock_state
+                                        .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
+                                }
                             }
                         }
                     }
@@ -345,10 +412,21 @@ impl App for MainWindow {
                             self.typeset_cache.clone(),
                             savefile.clone(),
                         );
-                        self.dock_state
-                            .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
-                        self.dock_state
-                            .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
+                        if PREFERENCES
+                            .lock()
+                            .map(|prefs| prefs.behavior.open_in_window.chart)
+                            .unwrap_or_default()
+                        {
+                            self.dock_state.add_window(vec![
+                                GmyEditorTab::TypesetPreview(preview),
+                                GmyEditorTab::ChartEditor(edit),
+                            ]);
+                        } else {
+                            self.dock_state
+                                .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
+                            self.dock_state
+                                .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
+                        }
                     }
                     None => {}
                 }
