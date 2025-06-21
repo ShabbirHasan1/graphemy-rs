@@ -72,7 +72,7 @@ impl StoredDockState {
         handle: FileHandle,
         typeset_tasks: mpsc::SyncSender<TypesetTask>,
         typeset_cache: Arc<Mutex<TypesetCache>>,
-    ) -> DockState<GmyEditorTab> {
+    ) -> (DockState<GmyEditorTab>, i32) {
         let mut dock_state = DockState::new(Vec::new());
         let mut state = RestoreState {
             handle,
@@ -120,7 +120,7 @@ impl StoredDockState {
             dock_state.push_to_focused_leaf(GmyEditorTab::ChartEditor(ce));
         }
 
-        dock_state
+        (dock_state, state.editor_id)
     }
 }
 

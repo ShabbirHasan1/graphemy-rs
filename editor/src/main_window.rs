@@ -537,6 +537,7 @@ impl App for MainWindow {
             &self.typeset_tasks,
             &self.typeset_cache,
             &mut self.dock_state,
+            &mut self.editor_counter,
             ctx,
         );
         self.help.show(ctx);

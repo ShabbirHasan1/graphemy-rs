@@ -63,6 +63,7 @@ impl SaveLoadState {
         typeset_thread: &mpsc::SyncSender<TypesetTask>,
         typeset_cache: &Arc<Mutex<TypesetCache>>,
         dock_state: &mut DockState<GmyEditorTab>,
+        editor_counter: &mut i32,
         ctx: &egui::Context,
     ) {
         match self {
@@ -239,7 +240,7 @@ impl SaveLoadState {
                     if let Ok(layout) =
                         ron::de::from_str::<StoredDockState>(&sf.borrow().editor_layout)
                     {
-                        *dock_state = layout.restore(
+                        (*dock_state, *editor_counter) = layout.restore(
                             sf.clone(),
                             typeset_thread.clone(),
                             typeset_cache.clone(),
