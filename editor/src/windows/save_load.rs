@@ -8,6 +8,7 @@ use graphemy::save::{LoadError, SaveFile};
 
 use crate::{
     file_handle::FileHandle,
+    preferences::PREFERENCES,
     session::SessionState,
     typeset_thread::{TypesetCache, TypesetTask},
     util::{self, modal_body, modal_buttons, GmyWidgets},
@@ -65,7 +66,21 @@ impl SaveLoadState {
         ctx: &egui::Context,
     ) {
         match self {
-            Self::Idle => {}
+            Self::Idle => {
+                if PREFERENCES
+                    .lock()
+                    .ok()
+                    .map(|prefs| prefs.behavior.always_save_to_file)
+                    .unwrap_or_default()
+                    && cur_file
+                        .as_ref()
+                        .map(|sf| sf.modified())
+                        .unwrap_or_default()
+                    && cur_filename.is_some()
+                {
+                    *self = Self::Save
+                }
+            }
             Self::New => {
                 *cur_file = Some(FileHandle::new(SaveFile::default(), typeset_thread.clone()));
                 *cur_filename = None;

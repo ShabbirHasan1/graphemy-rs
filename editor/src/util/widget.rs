@@ -6,6 +6,10 @@ pub trait GmyWidgets {
     fn alert_button(&mut self, text: impl Into<WidgetText>) -> Response;
     /// a highlighted button
     fn highlight_button(&mut self, text: impl Into<WidgetText>) -> Response;
+    /// a info symbol with a tooltip
+    fn info_tooltip(&mut self, text: impl Into<WidgetText>);
+    /// a label with an info symbol
+    fn label_with_info(&mut self, text: impl Into<WidgetText>, tooltip: impl Into<WidgetText>);
 }
 
 impl GmyWidgets for egui::Ui {
@@ -20,5 +24,15 @@ impl GmyWidgets for egui::Ui {
             egui::Button::new(text)
                 .fill(self.style().visuals.hyperlink_color * egui::Color32::DARK_GRAY),
         )
+    }
+    fn info_tooltip(&mut self, text: impl Into<WidgetText>) {
+        self.label(egui::RichText::new("ℹ️").color(self.style().visuals.hyperlink_color))
+            .on_hover_text(text);
+    }
+    fn label_with_info(&mut self, text: impl Into<WidgetText>, tooltip: impl Into<WidgetText>) {
+        self.horizontal(|ui| {
+            ui.label(text);
+            ui.info_tooltip(tooltip);
+        });
     }
 }

@@ -3,6 +3,7 @@
 mod file_handle;
 mod main_window;
 mod menu_bar;
+mod preferences;
 mod session;
 mod side_bar;
 mod syntax;

@@ -19,6 +19,7 @@ use crate::{
         chart_editor::{self, ChartEditor},
         help_window,
         parser_editor::ParserEditor,
+        preferences_window::PreferencesWindow,
         save_load,
         settings_window::SettingsWindow,
         tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer, TabCommand},
@@ -46,6 +47,8 @@ pub struct MainWindow {
     typeset_cache: Arc<Mutex<TypesetCache>>,
     /// The help window state
     help: help_window::HelpWindow,
+    /// The preferences window state
+    preferences: PreferencesWindow,
     /// The number of editors created, used to give each a unique egui ID
     editor_counter: i32,
     /// Whether this is the first frame
@@ -71,6 +74,7 @@ impl Default for MainWindow {
             typeset_recv: Some(tasks_recv),
             typeset_cache,
             help: help_window::HelpWindow::new(),
+            preferences: PreferencesWindow::new(),
             editor_counter: 0,
             startup: true,
             session: session::SessionState::default(),
@@ -160,6 +164,7 @@ impl App for MainWindow {
             &typeset_inputs,
             charts,
             &mut self.help,
+            &mut self.preferences,
             &self.session,
             modified_windows,
             ctx,
@@ -467,5 +472,6 @@ impl App for MainWindow {
             ctx,
         );
         self.help.show(ctx);
+        self.preferences.show(ctx);
     }
 }

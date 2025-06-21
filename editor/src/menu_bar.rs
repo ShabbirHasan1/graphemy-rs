@@ -3,7 +3,7 @@ use std::path::{self, PathBuf};
 use crate::{
     file_handle::FileHandle,
     session,
-    windows::{chart_editor, help_window, save_load},
+    windows::{chart_editor, help_window, preferences_window, save_load},
 };
 
 /// Commands from the menu to the main window to open new windows
@@ -24,6 +24,7 @@ pub fn show(
     open_typesetters: &Vec<(usize, String)>,
     charts: Vec<String>,
     help_window: &mut help_window::HelpWindow,
+    prefs_window: &mut preferences_window::PreferencesWindow,
     session: &session::SessionState,
     modified_windows: bool,
     ctx: &egui::Context,
@@ -72,6 +73,9 @@ pub fn show(
                         ui.close_menu();
                     }
                 });
+                if ui.small_button("Preferences").clicked() {
+                    prefs_window.open();
+                }
                 if ui.small_button("Exit").clicked()
                     && save_load.try_close(modified, modified_windows, cur_filename, true)
                 {

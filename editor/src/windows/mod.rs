@@ -3,6 +3,7 @@ pub mod chart_editor;
 pub mod export;
 pub mod help_window;
 pub mod parser_editor;
+pub mod preferences_window;
 pub mod save_load;
 pub mod settings_window;
 pub mod tab;
