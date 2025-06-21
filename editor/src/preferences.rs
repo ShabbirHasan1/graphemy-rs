@@ -79,6 +79,27 @@ pub enum ColorTheme {
     Light,
 }
 
+impl ColorTheme {
+    pub fn make_egui(&self) -> egui::Visuals {
+        let base = match self {
+            Self::Dark => egui::Visuals::dark(),
+            Self::Light => egui::Visuals::light(),
+        };
+        egui::Visuals {
+            window_shadow: egui::epaint::Shadow {
+                offset: [8, 8],
+                color: egui::Color32::from_black_alpha(80),
+                ..Default::default()
+            },
+            window_corner_radius: egui::CornerRadius::same(2),
+            menu_corner_radius: egui::CornerRadius::ZERO,
+            popup_shadow: egui::epaint::Shadow::NONE,
+            collapsing_header_frame: true,
+            ..base
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub enum SyntaxTheme {
     #[default]

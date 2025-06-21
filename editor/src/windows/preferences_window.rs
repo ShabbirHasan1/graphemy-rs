@@ -86,6 +86,8 @@ impl PreferencesWindow {
                         *prefs = self.local_state.clone();
                         prefs.save();
                     }
+                    // update egui colors
+                    ctx.set_visuals(self.local_state.style.color_theme.make_egui());
                 }
                 egui::CentralPanel::default().show_inside(ui, |ui| {
                     egui::Grid::new("id_salt")

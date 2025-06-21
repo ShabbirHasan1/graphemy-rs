@@ -12,6 +12,7 @@ use std::{
 use crate::{
     file_handle::FileHandle,
     menu_bar::{self, MenuCommand},
+    preferences::PREFERENCES,
     session, side_bar,
     typeset_thread::{typeset_thread, TypesetCache, TypesetTask},
     windows::{
@@ -113,18 +114,7 @@ impl App for MainWindow {
 
             ctx.set_fonts(fonts);
 
-            ctx.set_visuals(egui::Visuals {
-                window_shadow: egui::epaint::Shadow {
-                    offset: [8, 8],
-                    color: egui::Color32::from_black_alpha(80),
-                    ..Default::default()
-                },
-                window_corner_radius: egui::CornerRadius::same(2),
-                menu_corner_radius: egui::CornerRadius::ZERO,
-                popup_shadow: egui::epaint::Shadow::NONE,
-                collapsing_header_frame: true,
-                ..Default::default()
-            });
+            ctx.set_visuals(PREFERENCES.lock().unwrap().style.color_theme.make_egui());
 
             self.session = session::SessionState::load();
 
