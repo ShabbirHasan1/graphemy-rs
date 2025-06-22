@@ -6,6 +6,11 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::{
+    syntax::{Highlighter, HighlightingStyle},
+    util::ColorSpec,
+};
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Preferences {
     pub behavior: BehaviorPrefs,
@@ -14,7 +19,7 @@ pub struct Preferences {
 
 impl Preferences {
     pub fn load() -> Self {
-        dirs::config_dir()
+        let mut prefs: Preferences = dirs::config_dir()
             .map(|mut path| {
                 path.push("graphemy");
                 path.push("preferences.toml");
@@ -26,10 +31,19 @@ impl Preferences {
                 toml::de::from_str(&stringbuf).ok()
             })
             .flatten()
-            .unwrap_or_default()
+            .unwrap_or_default();
+        prefs.style.highlighter = Some(Highlighter::build(
+            prefs.style.syntax_theme.clone().into(),
+            prefs.style.code_font_size,
+        ));
+        prefs
     }
 
-    pub fn save(&self) {
+    pub fn save(&mut self) {
+        self.style.highlighter = Some(Highlighter::build(
+            self.style.syntax_theme.clone().into(),
+            self.style.code_font_size,
+        ));
         dirs::config_dir().map(|mut path| {
             let out_string = toml::ser::to_string_pretty(self).ok()?;
             path.push("graphemy");
@@ -42,6 +56,10 @@ impl Preferences {
                 .write_all(out_string.as_bytes())
                 .ok()
         });
+    }
+
+    pub fn get_highlighter(&self) -> &Highlighter {
+        self.style.highlighter.as_ref().unwrap()
     }
 }
 
@@ -105,11 +123,50 @@ pub enum SyntaxTheme {
     #[default]
     Default,
     File(PathBuf),
-    Custom(),
+    Custom(HighlightingStyle),
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+impl SyntaxTheme {
+    pub fn is_default(&self) -> bool {
+        matches!(self, Self::Default)
+    }
+}
+
+impl From<SyntaxTheme> for HighlightingStyle {
+    fn from(value: SyntaxTheme) -> Self {
+        match value {
+            SyntaxTheme::Default => HighlightingStyle::default(),
+            SyntaxTheme::File(_) => HighlightingStyle::default(),
+            SyntaxTheme::Custom(theme) => theme,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StylePrefs {
     pub color_theme: ColorTheme,
+    #[serde(default = "default_code_font_size")]
+    pub code_font_size: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editor_bg: Option<ColorSpec>,
+    #[serde(default, skip_serializing_if = "SyntaxTheme::is_default")]
     pub syntax_theme: SyntaxTheme,
+    #[serde(default, skip_serializing, skip_deserializing)]
+    pub highlighter: Option<Highlighter>,
+}
+
+fn default_code_font_size() -> f32 {
+    12.0
+}
+
+impl Default for StylePrefs {
+    fn default() -> Self {
+        Self {
+            color_theme: ColorTheme::Dark,
+            code_font_size: 12.0,
+            editor_bg: None,
+            syntax_theme: SyntaxTheme::Default,
+            highlighter: None,
+        }
+    }
 }

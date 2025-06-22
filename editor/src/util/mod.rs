@@ -1,5 +1,7 @@
 mod common;
 pub use common::*;
+mod color;
+pub use color::*;
 mod widget;
 pub use widget::*;
 

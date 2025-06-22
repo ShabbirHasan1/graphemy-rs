@@ -1,5 +1,7 @@
 use graphemy::{character::*, expression::condition::ExpressionCondition};
 
+use crate::preferences::PREFERENCES;
+
 /// Shows the condition editing panel
 pub(super) fn show(
     ui: &mut egui::Ui,
@@ -84,7 +86,7 @@ pub(super) fn show(
                         let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {
                             let mut layout_job = crate::syntax::cond_expr::highlight(
                                 ui.ctx(),
-                                &crate::syntax::HighlightingStyle::default(),
+                                PREFERENCES.lock().unwrap().get_highlighter(),
                                 string,
                             );
                             layout_job.wrap.max_width = wrap_width;

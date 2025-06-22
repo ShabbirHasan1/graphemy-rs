@@ -2,7 +2,7 @@ use egui::text::LayoutJob;
 
 use graphemy_syntax::{ebnf::parse_ebnf, Token, TokenType};
 
-use super::HighlightingStyle;
+use crate::syntax::Highlighter;
 
 /// Dummy struct to allow easy implementation of egui traits for layout job caching
 #[derive(Debug, Default)]
@@ -10,7 +10,7 @@ struct EbnfHighlighter {}
 
 impl EbnfHighlighter {
     /// Generates a layout job for the given specification and style
-    pub fn highlight(&self, theme: &HighlightingStyle, spec: &str) -> LayoutJob {
+    pub fn highlight(&self, theme: &Highlighter, spec: &str) -> LayoutJob {
         let (rest, mut tokens) =
             parse_ebnf(spec).unwrap_or_else(|_| ("", vec![Token::new(spec, TokenType::Default)]));
         tokens.push(Token::new(rest, TokenType::Comment));
@@ -33,14 +33,14 @@ impl EbnfHighlighter {
     }
 }
 
-impl egui::util::cache::ComputerMut<(&HighlightingStyle, &str), LayoutJob> for EbnfHighlighter {
-    fn compute(&mut self, (theme, code): (&HighlightingStyle, &str)) -> LayoutJob {
+impl egui::util::cache::ComputerMut<(&Highlighter, &str), LayoutJob> for EbnfHighlighter {
+    fn compute(&mut self, (theme, code): (&Highlighter, &str)) -> LayoutJob {
         self.highlight(theme, code)
     }
 }
 
 /// Wrapper around [EbnfHighlighter::highlight] for accessing the egui cache
-pub fn highlight(ctx: &egui::Context, theme: &HighlightingStyle, code: &str) -> LayoutJob {
+pub fn highlight(ctx: &egui::Context, theme: &Highlighter, code: &str) -> LayoutJob {
     type HighlightCache<'a> = egui::util::cache::FrameCache<LayoutJob, EbnfHighlighter>;
 
     ctx.memory_mut(|memory| {
