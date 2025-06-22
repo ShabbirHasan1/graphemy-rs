@@ -1,4 +1,4 @@
-use std::{collections::HashMap, hash::Hasher, str::FromStr, sync::Arc};
+use std::{collections::HashMap, hash::Hasher, io::{Read, Write}, path::Path, str::FromStr, sync::Arc};
 
 use egui::{text::LayoutJob, Galley, Ui};
 use graphemy::parsing::ParseRuleType;
@@ -56,6 +56,36 @@ pub struct HighlightingStyle {
     pub name: String,
     pub styles: Vec<(TokenType, TokenStyle)>,
     pub default_style: TokenStyle,
+}
+
+impl HighlightingStyle {
+    pub fn save(&self) {
+        dirs::config_dir()
+            .map(|mut path| {
+                let out_string = toml::ser::to_string_pretty(self).ok()?;
+                path.push("graphemy");
+                path.push("themes");
+                path.push("syntax");
+                if !path.exists() {
+                    std::fs::create_dir_all(&path).ok()?;
+                }
+                path.push(format!("{}.toml", self.name));
+                std::fs::File::create(path)
+                    .ok()?
+                    .write_all(out_string.as_bytes())
+                    .ok()
+            })
+            .flatten();
+    }
+
+    pub fn load(path: &Path) -> Option<Self> {
+        let mut stringbuf = String::new();
+        std::fs::File::open(path)
+            .ok()?
+            .read_to_string(&mut stringbuf)
+            .ok()?;
+        toml::de::from_str(&stringbuf).ok()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,4 +1,4 @@
-use std::{io::Read, path::PathBuf};
+use std::path::PathBuf;
 
 use graphemy_syntax::TokenType;
 
@@ -14,6 +14,7 @@ pub struct PreferencesWindow {
     tab: PreferencesTab,
     modified: bool,
     syntax_theme: Option<Vec<(TokenType, TokenStyle)>>,
+    syntax_theme_files: Vec<(String, PathBuf)>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -24,12 +25,30 @@ enum PreferencesTab {
 
 impl PreferencesWindow {
     pub fn new() -> Self {
+        let syntax_theme_files = dirs::config_dir()
+            .map(|mut path| {
+                path.push("graphemy");
+                path.push("themes");
+                path.push("syntax");
+                let themes = std::fs::read_dir(path)
+                    .ok()?
+                    .filter_map(|entry| {
+                        let theme_path = entry.ok()?.path();
+                        let theme = HighlightingStyle::load(&theme_path)?;
+                        Some((theme.name.clone(), theme_path))
+                    })
+                    .collect();
+                Some(themes)
+            })
+            .flatten()
+            .unwrap_or_default();
         Self {
             open: false,
             local_state: Preferences::default(),
             tab: PreferencesTab::Behavior,
             modified: false,
             syntax_theme: None,
+            syntax_theme_files,
         }
     }
 
@@ -229,7 +248,7 @@ impl PreferencesWindow {
         {
             self.modified = true;
             self.local_state.style.syntax_theme = match sel {
-                1 => SyntaxTheme::File(PathBuf::new()),
+                1 => SyntaxTheme::File(self.syntax_theme_files.first().map(|(_, p)| p.clone()).unwrap_or_default()),
                 2 => SyntaxTheme::Custom(HighlightingStyle::default(
                     self.local_state.style.color_theme,
                 )),
@@ -255,45 +274,45 @@ impl PreferencesWindow {
             SyntaxTheme::File(path) => {
                 ui.label("Theme File");
                 ui.horizontal(|ui| {
-                    if !path.exists() {
-                        ui.label(
-                            egui::RichText::new(format!("⚠️ {}", path.to_string_lossy()))
-                                .color(egui::Color32::RED),
-                        );
-                    } else {
-                        ui.label(
-                            egui::RichText::new(
-                                path.file_name()
-                                    .map(|f| f.to_string_lossy())
-                                    .unwrap_or_default(),
+                    if self.syntax_theme_files.len() == 0 {
+                        ui.add_enabled_ui(false, |ui| {
+                            egui::ComboBox::from_id_salt("prefs_syntax_theme_file").show_index(
+                                ui,
+                                &mut 0,
+                                1,
+                                |_| "no themes found",
                             )
-                            .color(ui.style().visuals.weak_text_color()),
-                        );
-                        let mut stringbuf = String::new();
-                        if let Ok(Ok(_)) =
-                            std::fs::File::open(path).map(|mut f| f.read_to_string(&mut stringbuf))
-                        {
-                            match toml::de::from_str::<HighlightingStyle>(&stringbuf) {
-                                Ok(style) => {
-                                    ui.label(style.name);
-                                }
-                                Err(e) => {
-                                    ui.label(
-                                        egui::RichText::new(format!("⚠️ {e}"))
-                                            .color(egui::Color32::RED),
-                                    );
-                                }
-                            }
-                        }
+                        });
+                    } else {
+                        let mut sel_id = self
+                            .syntax_theme_files
+                            .iter()
+                            .position(|(_, p)| path == p)
+                            .unwrap_or(0);
+                        if egui::ComboBox::from_id_salt("prefs_syntax_theme_file").show_index(
+                            ui,
+                            &mut sel_id,
+                            self.syntax_theme_files.len(),
+                            |idx| &self.syntax_theme_files[idx].0,
+                        ).changed() {
+                            *path = self.syntax_theme_files[sel_id].1.clone()
+                        };
                     }
-                    ui.button("🔎")
-                    // todo: file selection
+                    if !path.exists() {
+                        ui.label(egui::RichText::new("⚠️ invalid file").color(egui::Color32::RED));
+                    }
                 });
                 ui.end_row();
             }
             SyntaxTheme::Custom(theme) => {
-                ui.label_with_info("Theme Name", "Will be included when exporting");
-                self.modified |= ui.text_edit_singleline(&mut theme.name).changed();
+                ui.label("Theme Name");
+                ui.horizontal(|ui| {
+                    self.modified |= ui.text_edit_singleline(&mut theme.name).changed();
+                    if ui.button("Save").clicked() {
+                        theme.save();
+                    };
+                    ui.info_tooltip("Theme files are stored in the graphemy preferences folder");
+                });
                 ui.end_row();
                 ui.label_with_info(
                     "Default Style",

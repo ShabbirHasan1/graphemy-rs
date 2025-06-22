@@ -161,7 +161,7 @@ impl SyntaxTheme {
     pub fn build(&self, base: ColorTheme) -> HighlightingStyle {
         match self {
             SyntaxTheme::Default => HighlightingStyle::default(base),
-            SyntaxTheme::File(_) => HighlightingStyle::default(base),
+            SyntaxTheme::File(path) => HighlightingStyle::load(path).unwrap_or_else(|| HighlightingStyle::default(base)),
             SyntaxTheme::Custom(theme) => theme.clone(),
         }
     }
