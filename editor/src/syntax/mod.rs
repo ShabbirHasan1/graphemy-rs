@@ -6,7 +6,10 @@ use graphemy::parsing::ParseRuleType;
 use graphemy_syntax::{Token, TokenType};
 use serde::{Deserialize, Serialize};
 
-use crate::{preferences::PREFERENCES, util::ColorSpec};
+use crate::{
+    preferences::{ColorTheme, PREFERENCES},
+    util::ColorSpec,
+};
 
 pub mod cond_expr;
 pub mod ebnf;
@@ -51,23 +54,26 @@ pub fn get_layouter(rtype: &ParseRuleType) -> impl Fn(&Ui, &str, f32) -> Arc<Gal
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HighlightingStyle {
     pub name: String,
-    pub styles: HashMap<TokenType, TokenStyle>,
+    pub styles: Vec<(TokenType, TokenStyle)>,
     pub default_style: TokenStyle,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TokenStyle {
-    color: ColorSpec,
-    bgcolor: Option<ColorSpec>,
-    bold: bool,
-    italic: bool,
-    underlined: bool,
+    pub color: ColorSpec,
+    pub bgcolor: Option<ColorSpec>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bold: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub italic: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub underlined: bool,
 }
 
 impl TokenStyle {
     pub fn build(&self, size: f32) -> egui::TextFormat {
         let font_id = if self.bold {
-            egui::FontId::new(size, egui::FontFamily::Name("DejaVuSansMono-Bold".into()))
+            egui::FontId::new(size, egui::FontFamily::Name("dejavumono_bold".into()))
         } else {
             egui::FontId::monospace(size)
         };
@@ -101,47 +107,87 @@ impl std::hash::Hash for HighlightingStyle {
     }
 }
 
-impl Default for HighlightingStyle {
+impl HighlightingStyle {
     // Generates a basic default style currently using egui builtin colors for dev convenience
-    fn default() -> Self {
-        let mut styles = HashMap::new();
-        styles.insert(
-            TokenType::Default,
-            ColorSpec::from_str("DCDCDC").unwrap().into(),
-        );
-        styles.insert(
-            TokenType::Comment,
-            ColorSpec::from_str("006400").unwrap().into(),
-        );
-        styles.insert(TokenType::Keyword, {
-            let mut style: TokenStyle = ColorSpec::from_str("ADD8E6").unwrap().into();
-            style.italic = true;
-            style
-        });
-        styles.insert(
-            TokenType::Function,
-            ColorSpec::from_str("ADD8E6").unwrap().into(),
-        );
-        styles.insert(
-            TokenType::Variable,
-            ColorSpec::from_str("90EE90").unwrap().into(),
-        );
-        styles.insert(
-            TokenType::Immediate,
-            ColorSpec::from_str("FFFFE0").unwrap().into(),
-        );
-        styles.insert(
-            TokenType::String,
-            ColorSpec::from_str("FF8080").unwrap().into(),
-        );
-        styles.insert(
-            TokenType::Error,
-            ColorSpec::from_str("FF0000").unwrap().into(),
-        );
+    pub fn default(base: ColorTheme) -> Self {
+        let mut styles = Vec::new();
+        match base {
+            ColorTheme::Dark => {
+                styles.push((
+                    TokenType::Default,
+                    ColorSpec::from_str("DCDCDC").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::Comment,
+                    ColorSpec::from_str("006400").unwrap().into(),
+                ));
+                styles.push((TokenType::Keyword, {
+                    let mut style: TokenStyle = ColorSpec::from_str("ADD8E6").unwrap().into();
+                    style.bold = true;
+                    style
+                }));
+                styles.push((
+                    TokenType::Function,
+                    ColorSpec::from_str("ADD8E6").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::Variable,
+                    ColorSpec::from_str("90EE90").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::Immediate,
+                    ColorSpec::from_str("FFFFE0").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::String,
+                    ColorSpec::from_str("FF8080").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::Error,
+                    ColorSpec::from_str("FF0000").unwrap().into(),
+                ));
+            }
+            ColorTheme::Light => {
+                styles.push((
+                    TokenType::Default,
+                    ColorSpec::from_str("101010").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::Comment,
+                    ColorSpec::from_str("CDCDCD").unwrap().into(),
+                ));
+                styles.push((TokenType::Keyword, {
+                    let mut style: TokenStyle = ColorSpec::from_str("0080FF").unwrap().into();
+                    style.bold = true;
+                    style
+                }));
+                styles.push((
+                    TokenType::Function,
+                    ColorSpec::from_str("0080FF").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::Variable,
+                    ColorSpec::from_str("008000").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::Immediate,
+                    ColorSpec::from_str("2121ff").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::String,
+                    ColorSpec::from_str("bb2214").unwrap().into(),
+                ));
+                styles.push((
+                    TokenType::Error,
+                    ColorSpec::from_str("FF0000").unwrap().into(),
+                ));
+            }
+        }
+        let default_style = styles[0].1.clone();
         Self {
             name: "default".to_string(),
             styles,
-            default_style: ColorSpec::from_str("DCDCDC").unwrap().into(),
+            default_style,
         }
     }
 }

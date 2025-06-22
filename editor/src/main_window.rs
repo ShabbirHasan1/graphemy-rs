@@ -101,6 +101,12 @@ impl App for MainWindow {
                     "../fonts/DejaVuSansMono.ttf"
                 ))),
             );
+            fonts.font_data.insert(
+                "dejavumono_bold".to_string(),
+                std::sync::Arc::new(FontData::from_static(include_bytes!(
+                    "../fonts/DejaVuSansMono-Bold.ttf"
+                ))),
+            );
             fonts
                 .families
                 .get_mut(&egui::FontFamily::Proportional)
@@ -111,6 +117,10 @@ impl App for MainWindow {
                 .get_mut(&egui::FontFamily::Monospace)
                 .unwrap()
                 .insert(0, "dejavumono".to_string());
+            fonts.families.insert(
+                egui::FontFamily::Name("dejavumono_bold".into()),
+                vec!["dejavumono_bold".to_string()],
+            );
 
             ctx.set_fonts(fonts);
 

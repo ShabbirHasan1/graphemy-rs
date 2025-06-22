@@ -4,9 +4,47 @@ use serde::{de::Visitor, Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy)]
 pub struct ColorSpec {
-    r: u8,
-    g: u8,
-    b: u8,
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+impl ColorSpec {
+    pub fn white() -> Self {
+        Self {
+            r: 255,
+            g: 255,
+            b: 255,
+        }
+    }
+
+    pub fn black() -> Self {
+        Self { r: 0, g: 0, b: 0 }
+    }
+
+    pub fn to_f32_array(&self) -> [f32; 3] {
+        [
+            self.r as f32 / 256.0,
+            self.g as f32 / 256.0,
+            self.b as f32 / 256.0,
+        ]
+    }
+}
+
+impl From<[f32; 3]> for ColorSpec {
+    fn from(value: [f32; 3]) -> Self {
+        Self {
+            r: (value[0] * 256.0) as u8,
+            g: (value[1] * 256.0) as u8,
+            b: (value[2] * 256.0) as u8,
+        }
+    }
+}
+
+impl From<ColorSpec> for egui::Color32 {
+    fn from(value: ColorSpec) -> Self {
+        Self::from_rgb(value.r, value.g, value.b)
+    }
 }
 
 impl ToString for ColorSpec {

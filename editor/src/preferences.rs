@@ -11,10 +11,28 @@ use crate::{
     util::ColorSpec,
 };
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
     pub behavior: BehaviorPrefs,
     pub style: StylePrefs,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        let mut prefs = Self {
+            behavior: BehaviorPrefs::default(),
+            style: StylePrefs::default(),
+        };
+        prefs.style.highlighter = Some(Highlighter::build(
+            prefs
+                .style
+                .syntax_theme
+                .clone()
+                .build(prefs.style.color_theme),
+            prefs.style.code_font_size,
+        ));
+        prefs
+    }
 }
 
 impl Preferences {
@@ -33,7 +51,11 @@ impl Preferences {
             .flatten()
             .unwrap_or_default();
         prefs.style.highlighter = Some(Highlighter::build(
-            prefs.style.syntax_theme.clone().into(),
+            prefs
+                .style
+                .syntax_theme
+                .clone()
+                .build(prefs.style.color_theme),
             prefs.style.code_font_size,
         ));
         prefs
@@ -41,7 +63,10 @@ impl Preferences {
 
     pub fn save(&mut self) {
         self.style.highlighter = Some(Highlighter::build(
-            self.style.syntax_theme.clone().into(),
+            self.style
+                .syntax_theme
+                .clone()
+                .build(self.style.color_theme),
             self.style.code_font_size,
         ));
         dirs::config_dir().map(|mut path| {
@@ -90,7 +115,7 @@ pub struct TabTypes<T: Default> {
     pub settings: T,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub enum ColorTheme {
     #[default]
     Dark,
@@ -132,12 +157,12 @@ impl SyntaxTheme {
     }
 }
 
-impl From<SyntaxTheme> for HighlightingStyle {
-    fn from(value: SyntaxTheme) -> Self {
-        match value {
-            SyntaxTheme::Default => HighlightingStyle::default(),
-            SyntaxTheme::File(_) => HighlightingStyle::default(),
-            SyntaxTheme::Custom(theme) => theme,
+impl SyntaxTheme {
+    pub fn build(&self, base: ColorTheme) -> HighlightingStyle {
+        match self {
+            SyntaxTheme::Default => HighlightingStyle::default(base),
+            SyntaxTheme::File(_) => HighlightingStyle::default(base),
+            SyntaxTheme::Custom(theme) => theme.clone(),
         }
     }
 }

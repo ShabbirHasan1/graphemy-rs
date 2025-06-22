@@ -75,6 +75,7 @@ pub fn show(
                 });
                 if ui.small_button("Preferences").clicked() {
                     prefs_window.open();
+                    ui.close_menu();
                 }
                 if ui.small_button("Exit").clicked()
                     && save_load.try_close(modified, modified_windows, cur_filename, true)
