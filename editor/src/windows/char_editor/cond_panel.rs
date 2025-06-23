@@ -96,6 +96,12 @@ pub(super) fn show(
                         if ui
                             .add(
                                 egui::TextEdit::multiline(&mut expr.src)
+                                    .background_color(
+                                        PREFERENCES
+                                            .lock()
+                                            .map(|prefs| prefs.style.get_editor_bg())
+                                            .unwrap_or_default(),
+                                    )
                                     .font(egui::FontSelection::Style(egui::TextStyle::Monospace))
                                     .layouter(&mut layouter),
                             )

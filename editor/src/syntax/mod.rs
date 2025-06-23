@@ -1,4 +1,11 @@
-use std::{collections::HashMap, hash::Hasher, io::{Read, Write}, path::Path, str::FromStr, sync::Arc};
+use std::{
+    collections::HashMap,
+    hash::Hasher,
+    io::{Read, Write},
+    path::Path,
+    str::FromStr,
+    sync::Arc,
+};
 
 use egui::{text::LayoutJob, Galley, Ui};
 use graphemy::parsing::ParseRuleType;
@@ -56,6 +63,7 @@ pub struct HighlightingStyle {
     pub name: String,
     pub styles: Vec<(TokenType, TokenStyle)>,
     pub default_style: TokenStyle,
+    pub editor_bg: ColorSpec,
 }
 
 impl HighlightingStyle {
@@ -218,6 +226,14 @@ impl HighlightingStyle {
             name: "default".to_string(),
             styles,
             default_style,
+            editor_bg: match base {
+                ColorTheme::Dark => ColorSpec {
+                    r: 16,
+                    g: 16,
+                    b: 16,
+                },
+                ColorTheme::Light => ColorSpec::white(),
+            },
         }
     }
 }
@@ -227,6 +243,7 @@ pub struct Highlighter {
     name: String,
     styles: HashMap<TokenType, egui::TextFormat>,
     default_style: egui::TextFormat,
+    pub editor_bg: egui::Color32,
 }
 
 impl Highlighter {
@@ -239,6 +256,7 @@ impl Highlighter {
                 .map(|(k, v)| (k, v.build(size)))
                 .collect(),
             default_style: style.default_style.build(size),
+            editor_bg: style.editor_bg.into(),
         }
     }
 

@@ -1,5 +1,7 @@
 use egui::{Response, WidgetText};
 
+use crate::util::ColorSpec;
+
 /// simple custom widgets to call on [egui::Ui]
 pub trait GmyWidgets {
     /// a button highlighted in an alert color
@@ -10,6 +12,8 @@ pub trait GmyWidgets {
     fn info_tooltip(&mut self, text: impl Into<WidgetText>);
     /// a label with an info symbol
     fn label_with_info(&mut self, text: impl Into<WidgetText>, tooltip: impl Into<WidgetText>);
+    /// a color button tied into a [ColorSpec]
+    fn color_spec_edit(&mut self, color_spec: &mut ColorSpec) -> Response;
 }
 
 impl GmyWidgets for egui::Ui {
@@ -34,5 +38,13 @@ impl GmyWidgets for egui::Ui {
             ui.label(text);
             ui.info_tooltip(tooltip);
         });
+    }
+    fn color_spec_edit(&mut self, color_spec: &mut ColorSpec) -> Response {
+        let mut color = color_spec.to_f32_array();
+        let resp = self.color_edit_button_rgb(&mut color);
+        if resp.changed() {
+            *color_spec = color.into();
+        }
+        resp
     }
 }

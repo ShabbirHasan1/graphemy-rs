@@ -230,7 +230,14 @@ fn anchor_panel(
                 if ui
                     .add_sized(
                         [250.0, 20.0],
-                        TextEdit::singleline(&mut expr.x).layouter(&mut layouter),
+                        TextEdit::singleline(&mut expr.x)
+                            .background_color(
+                                PREFERENCES
+                                    .lock()
+                                    .map(|prefs| prefs.style.get_editor_bg())
+                                    .unwrap_or_default(),
+                            )
+                            .layouter(&mut layouter),
                     )
                     .changed()
                 {

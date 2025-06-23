@@ -5,6 +5,7 @@ use graphemy::parsing::{self, NormalizationMode, ParseRuleType, ParsedCharacter}
 
 use crate::{
     file_handle::FileHandle,
+    preferences::PREFERENCES,
     syntax,
     util::{self, modal_body, modal_buttons, CloseHandler, GmyWidgets},
 };
@@ -314,6 +315,12 @@ impl ParserEditor {
                         .add_sized(
                             ui.available_size(),
                             egui::TextEdit::multiline(display_str)
+                                .background_color(
+                                    PREFERENCES
+                                        .lock()
+                                        .map(|prefs| prefs.style.get_editor_bg())
+                                        .unwrap_or_default(),
+                                )
                                 .code_editor()
                                 .layouter(&mut layouter),
                         )

@@ -6,10 +6,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    syntax::{Highlighter, HighlightingStyle},
-    util::ColorSpec,
-};
+use crate::syntax::{Highlighter, HighlightingStyle};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
@@ -161,7 +158,9 @@ impl SyntaxTheme {
     pub fn build(&self, base: ColorTheme) -> HighlightingStyle {
         match self {
             SyntaxTheme::Default => HighlightingStyle::default(base),
-            SyntaxTheme::File(path) => HighlightingStyle::load(path).unwrap_or_else(|| HighlightingStyle::default(base)),
+            SyntaxTheme::File(path) => {
+                HighlightingStyle::load(path).unwrap_or_else(|| HighlightingStyle::default(base))
+            }
             SyntaxTheme::Custom(theme) => theme.clone(),
         }
     }
@@ -172,8 +171,6 @@ pub struct StylePrefs {
     pub color_theme: ColorTheme,
     #[serde(default = "default_code_font_size")]
     pub code_font_size: f32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub editor_bg: Option<ColorSpec>,
     #[serde(default, skip_serializing_if = "SyntaxTheme::is_default")]
     pub syntax_theme: SyntaxTheme,
     #[serde(default, skip_serializing, skip_deserializing)]
@@ -189,9 +186,20 @@ impl Default for StylePrefs {
         Self {
             color_theme: ColorTheme::Dark,
             code_font_size: 12.0,
-            editor_bg: None,
             syntax_theme: SyntaxTheme::Default,
             highlighter: None,
+        }
+    }
+}
+
+impl StylePrefs {
+    pub fn get_editor_bg(&self) -> egui::Color32 {
+        match &self.highlighter {
+            Some(hl) => hl.editor_bg,
+            None => match self.color_theme {
+                ColorTheme::Dark => egui::Color32::BLACK,
+                ColorTheme::Light => egui::Color32::WHITE,
+            },
         }
     }
 }

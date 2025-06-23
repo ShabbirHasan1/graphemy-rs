@@ -248,7 +248,12 @@ impl PreferencesWindow {
         {
             self.modified = true;
             self.local_state.style.syntax_theme = match sel {
-                1 => SyntaxTheme::File(self.syntax_theme_files.first().map(|(_, p)| p.clone()).unwrap_or_default()),
+                1 => SyntaxTheme::File(
+                    self.syntax_theme_files
+                        .first()
+                        .map(|(_, p)| p.clone())
+                        .unwrap_or_default(),
+                ),
                 2 => SyntaxTheme::Custom(HighlightingStyle::default(
                     self.local_state.style.color_theme,
                 )),
@@ -289,12 +294,12 @@ impl PreferencesWindow {
                             .iter()
                             .position(|(_, p)| path == p)
                             .unwrap_or(0);
-                        if egui::ComboBox::from_id_salt("prefs_syntax_theme_file").show_index(
-                            ui,
-                            &mut sel_id,
-                            self.syntax_theme_files.len(),
-                            |idx| &self.syntax_theme_files[idx].0,
-                        ).changed() {
+                        if egui::ComboBox::from_id_salt("prefs_syntax_theme_file")
+                            .show_index(ui, &mut sel_id, self.syntax_theme_files.len(), |idx| {
+                                &self.syntax_theme_files[idx].0
+                            })
+                            .changed()
+                        {
                             *path = self.syntax_theme_files[sel_id].1.clone()
                         };
                     }
@@ -313,6 +318,9 @@ impl PreferencesWindow {
                     };
                     ui.info_tooltip("Theme files are stored in the graphemy preferences folder");
                 });
+                ui.end_row();
+                ui.label("Background Color");
+                ui.color_spec_edit(&mut theme.editor_bg);
                 ui.end_row();
                 ui.label_with_info(
                     "Default Style",
@@ -348,18 +356,10 @@ impl PreferencesWindow {
 fn token_style_edit(style: &mut TokenStyle, ui: &mut egui::Ui) -> bool {
     let mut modified = false;
     ui.horizontal(|ui| {
-        let mut color = style.color.to_f32_array();
-        if ui.color_edit_button_rgb(&mut color).changed() {
-            modified = true;
-            style.color = color.into();
-        }
+        modified |= ui.color_spec_edit(&mut style.color).changed();
         let bg_change = if let Some(bg) = &mut style.bgcolor {
             let disable = ui.selectable_label(true, "background:").clicked();
-            let mut bgcol = bg.to_f32_array();
-            if ui.color_edit_button_rgb(&mut bgcol).changed() {
-                modified = true;
-                *bg = bgcol.into();
-            };
+            modified |= ui.color_spec_edit(bg).changed();
             if disable {
                 Some(false)
             } else {
