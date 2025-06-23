@@ -241,6 +241,7 @@ impl HighlightingStyle {
 #[derive(Debug, Clone)]
 pub struct Highlighter {
     name: String,
+    refreshed: std::time::Instant,
     styles: HashMap<TokenType, egui::TextFormat>,
     default_style: egui::TextFormat,
     pub editor_bg: egui::Color32,
@@ -250,6 +251,7 @@ impl Highlighter {
     pub fn build(style: HighlightingStyle, size: f32) -> Self {
         Self {
             name: style.name,
+            refreshed: std::time::Instant::now(),
             styles: style
                 .styles
                 .into_iter()
@@ -281,5 +283,6 @@ impl Highlighter {
 impl std::hash::Hash for Highlighter {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.name.hash(state);
+        self.refreshed.hash(state);
     }
 }
