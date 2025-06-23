@@ -6,7 +6,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::syntax::{Highlighter, HighlightingStyle};
+use crate::{
+    syntax::{Highlighter, HighlightingStyle},
+    windows::char_editor::theme::CharEditTheme,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
@@ -55,6 +58,8 @@ impl Preferences {
                 .build(prefs.style.color_theme),
             prefs.style.code_font_size,
         ));
+        prefs.style.char_edit_theme_built =
+            Some(prefs.style.char_edit_theme.build(prefs.style.color_theme));
         prefs
     }
 
@@ -66,6 +71,8 @@ impl Preferences {
                 .build(self.style.color_theme),
             self.style.code_font_size,
         ));
+        self.style.char_edit_theme_built =
+            Some(self.style.char_edit_theme.build(self.style.color_theme));
         dirs::config_dir().map(|mut path| {
             let out_string = toml::ser::to_string_pretty(self).ok()?;
             path.push("graphemy");
@@ -82,6 +89,10 @@ impl Preferences {
 
     pub fn get_highlighter(&self) -> &Highlighter {
         self.style.highlighter.as_ref().unwrap()
+    }
+
+    pub fn get_char_edit_theme(&self) -> &CharEditTheme {
+        self.style.char_edit_theme_built.as_ref().unwrap()
     }
 }
 
@@ -166,6 +177,30 @@ impl SyntaxTheme {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub enum StructureTheme {
+    #[default]
+    Default,
+    File(PathBuf),
+    Custom(CharEditTheme),
+}
+
+impl StructureTheme {
+    fn is_default(&self) -> bool {
+        matches!(self, Self::Default)
+    }
+
+    pub fn build(&self, base: ColorTheme) -> CharEditTheme {
+        match self {
+            Self::Default => CharEditTheme::new(base),
+            Self::File(path) => {
+                CharEditTheme::load(path).unwrap_or_else(|| CharEditTheme::new(base))
+            }
+            Self::Custom(theme) => theme.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StylePrefs {
     pub color_theme: ColorTheme,
@@ -173,8 +208,12 @@ pub struct StylePrefs {
     pub code_font_size: f32,
     #[serde(default, skip_serializing_if = "SyntaxTheme::is_default")]
     pub syntax_theme: SyntaxTheme,
+    #[serde(default, skip_serializing_if = "StructureTheme::is_default")]
+    pub char_edit_theme: StructureTheme,
     #[serde(default, skip_serializing, skip_deserializing)]
     pub highlighter: Option<Highlighter>,
+    #[serde(default, skip_serializing, skip_deserializing)]
+    pub char_edit_theme_built: Option<CharEditTheme>,
 }
 
 fn default_code_font_size() -> f32 {
@@ -187,7 +226,9 @@ impl Default for StylePrefs {
             color_theme: ColorTheme::Dark,
             code_font_size: 12.0,
             syntax_theme: SyntaxTheme::Default,
+            char_edit_theme: StructureTheme::Default,
             highlighter: None,
+            char_edit_theme_built: None,
         }
     }
 }

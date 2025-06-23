@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use crate::windows::char_editor::theme::CharEditTheme;
+
 use super::{
     BezierMoveMode, CharComponent, CharComponentSpec, CharPosition, CharStructure, GlamToEgui,
     PathSegment, SelectPos, SelectPosRef,
@@ -109,16 +111,23 @@ impl<'a> CharPreview<'a> {
     }
 
     /// Draws the preview
-    pub fn draw(&self, painter: &egui::Painter) {
+    pub fn draw(&self, painter: &egui::Painter, theme: &CharEditTheme) {
         for comp in &self.components {
-            comp.draw(painter);
+            comp.draw(painter, theme);
         }
     }
 
     /// Draws the anchor positions of any components which have non-origin anchors
-    pub fn draw_anchor(&self, painter: &egui::Painter, reference: &SelectPosRef) {
+    pub fn draw_anchor(
+        &self,
+        painter: &egui::Painter,
+        reference: &SelectPosRef,
+        theme: &CharEditTheme,
+    ) {
         match reference {
-            SelectPosRef::Component(idx) | SelectPosRef::Next(idx) => {
+            SelectPosRef::Reference(idx)
+            | SelectPosRef::Container(idx)
+            | SelectPosRef::Next(idx) => {
                 if let Some(c) = self.components.get(*idx) {
                     c.draw_anchor(painter);
                 }
@@ -126,14 +135,14 @@ impl<'a> CharPreview<'a> {
             SelectPosRef::Path { comp, seg } => {
                 if let Some(ComponentPreview::Path(segs)) = self.components.get(*comp) {
                     if let Some(s) = segs.get(*seg) {
-                        s.draw_anchor(painter, 0);
+                        s.draw_anchor(painter, 0, theme);
                     }
                 }
             }
             SelectPosRef::Bezier { comp, seg, point } => {
                 if let Some(ComponentPreview::Path(segs)) = self.components.get(*comp) {
                     if let Some(s) = segs.get(*seg) {
-                        s.draw_anchor(painter, *point);
+                        s.draw_anchor(painter, *point, theme);
                     }
                 }
             }
@@ -169,13 +178,15 @@ impl<'a> CharPreview<'a> {
     /// This is used when dragging selections.
     pub fn move_pos(&mut self, pos: &SelectPos, increment: Vec2, bezier_move: &BezierMoveMode) {
         match pos.reference {
-            SelectPosRef::Component(idx) => match self.components.get_mut(idx) {
-                Some(ComponentPreview::Container(ppos, _, _))
-                | Some(ComponentPreview::Reference(ppos, _, _)) => {
-                    ppos.source.offset += increment;
+            SelectPosRef::Reference(idx) | SelectPosRef::Container(idx) => {
+                match self.components.get_mut(idx) {
+                    Some(ComponentPreview::Container(ppos, _, _))
+                    | Some(ComponentPreview::Reference(ppos, _, _)) => {
+                        ppos.source.offset += increment;
+                    }
+                    _ => {}
                 }
-                _ => {}
-            },
+            }
             SelectPosRef::Next(idx) => {
                 if let Some(ComponentPreview::Next(ppos)) = self.components.get_mut(idx) {
                     ppos.source.offset += increment;
@@ -244,13 +255,15 @@ impl<'a> CharPreview<'a> {
     /// Used when placing components. Note that this won't work with positions with a non-origin anchor.
     pub fn move_pos_to(&mut self, pos: &SelectPos, new_pos: Vec2) {
         match pos.reference {
-            SelectPosRef::Component(idx) => match self.components.get_mut(idx) {
-                Some(ComponentPreview::Container(ppos, _, _))
-                | Some(ComponentPreview::Reference(ppos, _, _)) => {
-                    ppos.source.offset = new_pos;
+            SelectPosRef::Container(idx) | SelectPosRef::Reference(idx) => {
+                match self.components.get_mut(idx) {
+                    Some(ComponentPreview::Container(ppos, _, _))
+                    | Some(ComponentPreview::Reference(ppos, _, _)) => {
+                        ppos.source.offset = new_pos;
+                    }
+                    _ => {}
                 }
-                _ => {}
-            },
+            }
             SelectPosRef::Path { comp, seg } => {
                 if let Some(ComponentPreview::Path(segs)) = self.components.get_mut(comp) {
                     match segs.get_mut(seg) {
@@ -387,7 +400,7 @@ impl<'a> ComponentPreview<'a> {
     }
 
     /// Draws the component preview
-    fn draw(&self, painter: &egui::Painter) {
+    fn draw(&self, painter: &egui::Painter, theme: &CharEditTheme) {
         match self {
             Self::Reference(ppos, bb, name) => {
                 if let Some(bb) = bb {
@@ -397,7 +410,7 @@ impl<'a> ComponentPreview<'a> {
                             egui::Pos2::new(bb.right, bb.bottom),
                         ),
                         egui::CornerRadius::ZERO,
-                        egui::Stroke::new(1.0, egui::Color32::DARK_GREEN),
+                        theme.reference_outline,
                         egui::StrokeKind::Middle,
                     );
                     painter.text(
@@ -405,10 +418,12 @@ impl<'a> ComponentPreview<'a> {
                         egui::Align2::LEFT_TOP,
                         name,
                         egui::FontId::monospace(15.0),
-                        egui::Color32::DARK_GREEN,
+                        theme.reference_outline.color.into(),
                     );
                 }
-                painter.circle_filled(ppos.resolved_pos.to_egui(), 5.0, egui::Color32::GREEN);
+                theme
+                    .reference_pos
+                    .draw(painter, ppos.resolved_pos.to_egui());
             }
             Self::Container(ppos, bb, name) => {
                 if let Some(bb) = bb {
@@ -418,7 +433,7 @@ impl<'a> ComponentPreview<'a> {
                             egui::Pos2::new(bb.right, bb.bottom),
                         ),
                         egui::CornerRadius::ZERO,
-                        egui::Stroke::new(1.0, egui::Color32::DARK_RED),
+                        theme.container_outline,
                         egui::StrokeKind::Middle,
                     );
                     painter.text(
@@ -426,15 +441,17 @@ impl<'a> ComponentPreview<'a> {
                         egui::Align2::LEFT_TOP,
                         name,
                         egui::FontId::monospace(15.0),
-                        egui::Color32::DARK_RED,
+                        theme.container_outline.color.into(),
                     );
                 }
-                painter.circle_filled(ppos.resolved_pos.to_egui(), 5.0, egui::Color32::RED);
+                theme
+                    .container_pos
+                    .draw(painter, ppos.resolved_pos.to_egui());
             }
             Self::Path(segs) => {
                 let mut cur_pos = Vec2::ZERO;
                 for seg in segs {
-                    cur_pos = seg.draw(painter, cur_pos);
+                    cur_pos = seg.draw(painter, cur_pos, theme);
                 }
             }
             Self::Next(ppos) => {
@@ -530,47 +547,43 @@ impl<'a> PathSegPreview<'a> {
     }
 
     /// Draws the path segment preview
-    fn draw(&self, painter: &egui::Painter, prev_pos: Vec2) -> Vec2 {
+    fn draw(&self, painter: &egui::Painter, prev_pos: Vec2, theme: &CharEditTheme) -> Vec2 {
         match self {
             Self::Move(ppos) => {
-                painter.circle_stroke(
-                    ppos.resolved_pos.to_egui(),
-                    5.0,
-                    egui::Stroke::new(2.0, egui::Color32::WHITE),
-                );
+                theme
+                    .path_node_major
+                    .draw(painter, ppos.resolved_pos.to_egui());
                 ppos.resolved_pos
             }
             Self::Line(ppos) => {
-                painter.circle_stroke(
-                    ppos.resolved_pos.to_egui(),
-                    5.0,
-                    egui::Stroke::new(2.0, egui::Color32::WHITE),
-                );
+                theme
+                    .path_node_major
+                    .draw(painter, ppos.resolved_pos.to_egui());
                 painter.line_segment(
                     [prev_pos.to_egui(), ppos.resolved_pos.to_egui()],
-                    egui::Stroke::new(2.0, egui::Color32::WHITE),
+                    theme.path_major,
                 );
                 ppos.resolved_pos
             }
             Self::Bezier(ppos) => {
                 for pos in ppos[0..2].iter() {
-                    painter.circle_filled(pos.resolved_pos.to_egui(), 4.0, egui::Color32::GRAY);
+                    theme
+                        .path_node_handle
+                        .draw(painter, pos.resolved_pos.to_egui());
                 }
-                painter.circle_stroke(
-                    ppos[2].resolved_pos.to_egui(),
-                    5.0,
-                    egui::Stroke::new(2.0, egui::Color32::WHITE),
-                );
+                theme
+                    .path_node_major
+                    .draw(painter, ppos[2].resolved_pos.to_egui());
                 painter.line_segment(
                     [prev_pos.to_egui(), ppos[0].resolved_pos.to_egui()],
-                    egui::Stroke::new(1.0, egui::Color32::GRAY),
+                    theme.path_handle,
                 );
                 painter.line_segment(
                     [
                         ppos[1].resolved_pos.to_egui(),
                         ppos[2].resolved_pos.to_egui(),
                     ],
-                    egui::Stroke::new(1.0, egui::Color32::GRAY),
+                    theme.path_handle,
                 );
                 painter.add(egui::Shape::CubicBezier(egui::epaint::CubicBezierShape {
                     points: [
@@ -581,30 +594,27 @@ impl<'a> PathSegPreview<'a> {
                     ],
                     closed: false,
                     fill: egui::Color32::TRANSPARENT,
-                    stroke: egui::Stroke::new(2.0, egui::Color32::WHITE).into(),
+                    stroke: egui::Stroke::from(theme.path_major).into(),
                 }));
                 ppos[2].resolved_pos
             }
             Self::Close(pos) => {
-                painter.line_segment(
-                    [prev_pos.to_egui(), pos.to_egui()],
-                    egui::Stroke::new(2.0, egui::Color32::WHITE),
-                );
+                painter.line_segment([prev_pos.to_egui(), pos.to_egui()], theme.path_major);
                 *pos
             }
         }
     }
 
     /// Draws the anchors of all positions within the path segment where applicable
-    fn draw_anchor(&self, painter: &egui::Painter, bezier_idx: usize) {
+    fn draw_anchor(&self, painter: &egui::Painter, bezier_idx: usize, theme: &CharEditTheme) {
         match self {
             Self::Line(ppos) | Self::Move(ppos) => {
                 if let Some(anchor) = ppos.anchor {
                     painter.line_segment(
                         [anchor.to_egui(), ppos.resolved_pos.to_egui()],
-                        egui::Stroke::new(1.0, egui::Color32::GRAY),
+                        theme.anchor_line,
                     );
-                    painter.circle_filled(anchor.to_egui(), 3.0, egui::Color32::WHITE);
+                    theme.anchor_node.draw(painter, anchor.to_egui());
                 }
             }
             Self::Bezier(ppos) => {
@@ -614,9 +624,9 @@ impl<'a> PathSegPreview<'a> {
                 if let Some(anchor) = ppos[bezier_idx].anchor {
                     painter.line_segment(
                         [anchor.to_egui(), ppos[bezier_idx].resolved_pos.to_egui()],
-                        egui::Stroke::new(1.0, egui::Color32::GRAY),
+                        theme.anchor_line,
                     );
-                    painter.circle_filled(anchor.to_egui(), 3.0, egui::Color32::WHITE);
+                    theme.anchor_node.draw(painter, anchor.to_egui());
                 }
             }
             Self::Close(_) => {}

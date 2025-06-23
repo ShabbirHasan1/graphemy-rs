@@ -1,7 +1,11 @@
+use crate::util::ColorSpec;
+
 use super::SelComponent;
 use glam::f32::Vec2;
 
-use super::{BezierMoveMode, CharPreview, ComponentPreview, GlamToEgui, PathSegPreview};
+use super::{
+    theme::CharEditTheme, BezierMoveMode, CharPreview, ComponentPreview, GlamToEgui, PathSegPreview,
+};
 
 /// Representation of a selection
 ///
@@ -37,11 +41,12 @@ impl Selection {
     /// Creates a selection from a single character component preview
     pub fn from_comp(component: &ComponentPreview, idx: usize) -> Self {
         match component {
-            ComponentPreview::Reference(ppos, _, _) | ComponentPreview::Container(ppos, _, _) => {
-                Self {
-                    points: vec![SelectPos::comp(ppos.resolved_pos, idx)],
-                }
-            }
+            ComponentPreview::Reference(ppos, _, _) => Self {
+                points: vec![SelectPos::reference(ppos.resolved_pos, idx)],
+            },
+            ComponentPreview::Container(ppos, _, _) => Self {
+                points: vec![SelectPos::container(ppos.resolved_pos, idx)],
+            },
             ComponentPreview::Next(ppos) => Self {
                 points: vec![SelectPos::next(ppos.resolved_pos, idx)],
             },
@@ -162,16 +167,54 @@ impl Selection {
     }
 
     /// Draws the selection (circles at every point) in the given `color`
-    pub fn draw(&self, painter: &egui::Painter, color: egui::Color32) {
+    pub fn draw(&self, painter: &egui::Painter, color: ColorSpec, theme: &CharEditTheme) {
         for pos in &self.points {
-            painter.circle_stroke(pos.pos.to_egui(), 6.0, egui::Stroke::new(2.0, color));
+            match pos.reference {
+                SelectPosRef::Bezier {
+                    comp: _,
+                    seg: _,
+                    point: 2,
+                }
+                | SelectPosRef::Path { comp: _, seg: _ } => {
+                    theme
+                        .path_node_major
+                        .draw_selection(painter, pos.pos.to_egui(), color)
+                }
+                SelectPosRef::Bezier {
+                    comp: _,
+                    seg: _,
+                    point: _,
+                } => theme
+                    .path_node_handle
+                    .draw_selection(painter, pos.pos.to_egui(), color),
+                SelectPosRef::Reference(_) => {
+                    theme
+                        .reference_pos
+                        .draw_selection(painter, pos.pos.to_egui(), color)
+                }
+                SelectPosRef::Container(_) => {
+                    theme
+                        .container_pos
+                        .draw_selection(painter, pos.pos.to_egui(), color)
+                }
+                SelectPosRef::Next(_) => {
+                    theme
+                        .nextpos
+                        .draw_selection(painter, pos.pos.to_egui(), color)
+                }
+            }
         }
     }
 
     /// Draws anchor positions for every point in the selection where applicable
-    pub fn draw_anchors(&self, painter: &egui::Painter, preview: &CharPreview) {
+    pub fn draw_anchors(
+        &self,
+        painter: &egui::Painter,
+        preview: &CharPreview,
+        theme: &CharEditTheme,
+    ) {
         for pos in &self.points {
-            preview.draw_anchor(painter, &pos.reference);
+            preview.draw_anchor(painter, &pos.reference, theme);
         }
     }
 
@@ -179,7 +222,8 @@ impl Selection {
     pub fn comp_id(&self, num_components: usize) -> Option<SelComponent> {
         let comp = self.points.first()?;
         match comp.reference {
-            SelectPosRef::Component(idx)
+            SelectPosRef::Container(idx)
+            | SelectPosRef::Reference(idx)
             | SelectPosRef::Path { comp: idx, seg: _ }
             | SelectPosRef::Bezier {
                 comp: idx,
@@ -237,10 +281,17 @@ impl PartialEq for SelectPos {
 
 impl SelectPos {
     /// Creates a selection position referring to a component
-    pub fn comp(pos: Vec2, idx: usize) -> Self {
+    pub fn reference(pos: Vec2, idx: usize) -> Self {
         Self {
             pos,
-            reference: SelectPosRef::Component(idx),
+            reference: SelectPosRef::Reference(idx),
+        }
+    }
+    /// Creates a selection position referring to a component
+    pub fn container(pos: Vec2, idx: usize) -> Self {
+        Self {
+            pos,
+            reference: SelectPosRef::Container(idx),
         }
     }
 
@@ -282,7 +333,8 @@ impl SelectPos {
                 char_preview.get_path_pos(comp, seg, point)
             }
             SelectPosRef::Path { comp, seg } => char_preview.get_path_pos(comp, seg, 0),
-            SelectPosRef::Component(idx) => char_preview.get_comp_pos(idx),
+            SelectPosRef::Reference(idx) => char_preview.get_comp_pos(idx),
+            SelectPosRef::Container(idx) => char_preview.get_comp_pos(idx),
             SelectPosRef::Next(idx) => char_preview.get_next_pos(idx),
         } {
             self.pos = new_pos;
@@ -297,9 +349,13 @@ impl SelectPos {
 #[derive(Debug, Clone, PartialEq)]
 pub enum SelectPosRef {
     /// A selected component
-    Component(usize),
+    Reference(usize),
+    Container(usize),
     /// A selected path node
-    Path { comp: usize, seg: usize },
+    Path {
+        comp: usize,
+        seg: usize,
+    },
     /// A selected bezier node
     Bezier {
         comp: usize,

@@ -3,6 +3,7 @@ mod cond_panel;
 mod details_panel;
 mod structure_edit;
 mod variant_panel;
+pub use structure_edit::theme;
 
 use structure_edit::StructureEditor;
 

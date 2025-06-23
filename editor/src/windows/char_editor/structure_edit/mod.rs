@@ -3,6 +3,8 @@ use glam::f32::{Affine2, Vec2};
 use graphemy::character::*;
 use graphemy::settings::FileSettings;
 
+use crate::preferences::PREFERENCES;
+
 use super::{
     comp_panel::{CompPanelCommand, CreateCommand},
     details_panel::PathAppendCommand,
@@ -17,6 +19,8 @@ mod selection;
 use selection::*;
 mod path_draw;
 use path_draw::*;
+pub mod theme;
+use theme::*;
 
 /// The behavioral state of the character structure editor
 enum EditState {
@@ -72,6 +76,11 @@ impl StructureEditor {
         focused: bool,
         modified: &mut bool,
     ) {
+        let theme = PREFERENCES
+            .lock()
+            .map(|prefs| prefs.get_char_edit_theme().clone())
+            .unwrap_or(CharEditTheme::new(crate::preferences::ColorTheme::Dark));
+
         let (response, painter) = ui.allocate_painter(
             egui::Vec2::new(
                 ui.available_width() - 5.0,
@@ -82,7 +91,7 @@ impl StructureEditor {
         painter.rect_filled(
             painter.clip_rect(),
             egui::epaint::CornerRadius::ZERO,
-            egui::Color32::BLACK,
+            theme.bg,
         );
 
         let num_comp = structure.components.len();
@@ -123,7 +132,7 @@ impl StructureEditor {
             * Affine2::from_scale((scale, scale).into());
         let tf_inv = transform.inverse();
 
-        draw_grid(&painter, &transform, settings);
+        draw_grid(&painter, &transform, settings, &theme);
 
         let bbox_min = transform.transform_point2((bb.left, bb.top).into());
         let bbox_max = transform.transform_point2((bb.right, bb.bottom).into());
@@ -149,9 +158,9 @@ impl StructureEditor {
         let mut preview =
             preview::CharPreview::from_char(structure, &transform, &resolver.as_ref());
         self.selection.update(&preview);
-        self.selection.draw_anchors(&painter, &preview);
-        preview.draw(&painter);
-        self.selection.draw(&painter, egui::Color32::WHITE);
+        self.selection.draw_anchors(&painter, &preview, &theme);
+        preview.draw(&painter, &theme);
+        self.selection.draw(&painter, theme.selection, &theme);
         let mut selectable_positions = Selection::from(&preview);
 
         match &mut self.edit_state {
@@ -236,7 +245,7 @@ impl StructureEditor {
                     ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::COMMAND)),
                 );
                 selectable_positions.keep_nearest(screen_pos.to_glam());
-                selectable_positions.draw(&painter, egui::Color32::LIGHT_BLUE);
+                selectable_positions.draw(&painter, theme.hover, &theme);
 
                 if selectable_positions.size() == 0
                     && response.is_pointer_button_down_on()
@@ -295,7 +304,7 @@ impl StructureEditor {
                 ref mut selection,
             }) => {
                 selection.update(&preview);
-                selection.draw(&painter, egui::Color32::WHITE);
+                selection.draw(&painter, theme.selection, &theme);
                 if let Some(new_pos) = snapped_hover_pos {
                     let drag_amt = new_pos - *prev_pos;
                     let bezier_mode = if selection.size() > 1 {
@@ -317,7 +326,7 @@ impl StructureEditor {
             EditState::PlaceComponent(comp) => {
                 let mut preview =
                     CharPreview::from_comp(comp, &transform, &resolver.as_ref(), &IgnoreSubChars);
-                preview.draw(&painter);
+                preview.draw(&painter, &theme);
                 let mut comp_selection = Selection::from_char(&preview);
                 if let Some(new_pos) = snapped_hover_pos {
                     comp_selection.move_to(&mut preview, new_pos);
@@ -335,7 +344,7 @@ impl StructureEditor {
             EditState::PlaceNext(pos) => {
                 let mut preview =
                     CharPreview::from_next(pos, &transform, &resolver.as_ref(), &IgnoreSubChars);
-                preview.draw(&painter);
+                preview.draw(&painter, &theme);
                 let mut comp_selection = Selection::from_char(&preview);
                 if let Some(new_pos) = snapped_hover_pos {
                     comp_selection.move_to(&mut preview, new_pos);
@@ -357,6 +366,7 @@ impl StructureEditor {
                     &resolver.as_ref(),
                     &response,
                     snapped_hover_pos.unwrap_or_default(),
+                    &theme,
                 );
                 if path_draw.is_done() {
                     let new_path = CharComponentSpec::new_path(
@@ -379,6 +389,7 @@ impl StructureEditor {
                     &resolver.as_ref(),
                     &response,
                     snapped_hover_pos.unwrap_or_default(),
+                    &theme,
                 );
                 if path_draw.is_done() {
                     if let Some(comp) = structure.components.get_mut(*idx) {

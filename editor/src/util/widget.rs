@@ -14,6 +14,10 @@ pub trait GmyWidgets {
     fn label_with_info(&mut self, text: impl Into<WidgetText>, tooltip: impl Into<WidgetText>);
     /// a color button tied into a [ColorSpec]
     fn color_spec_edit(&mut self, color_spec: &mut ColorSpec) -> Response;
+    /// a color button tied into an optional [ColorSpec]
+    fn color_spec_edit_opt(&mut self, color_spec: Option<&mut ColorSpec>) -> Response;
+    /// a label with some added space after it to try to create consistent alignment
+    fn fixed_width_label(&mut self, text: impl Into<WidgetText>, width: f32);
 }
 
 impl GmyWidgets for egui::Ui {
@@ -46,5 +50,22 @@ impl GmyWidgets for egui::Ui {
             *color_spec = color.into();
         }
         resp
+    }
+    fn color_spec_edit_opt(&mut self, color_spec: Option<&mut ColorSpec>) -> Response {
+        if let Some(spec) = color_spec {
+            let mut color = spec.to_f32_array();
+            let resp = self.color_edit_button_rgb(&mut color);
+            if resp.changed() {
+                *spec = color.into();
+            }
+            resp
+        } else {
+            self.add_enabled_ui(false, |ui| ui.color_spec_edit(&mut ColorSpec::black()))
+                .inner
+        }
+    }
+    fn fixed_width_label(&mut self, text: impl Into<WidgetText>, width: f32) {
+        let resp = self.label(text);
+        self.allocate_space(((width - resp.rect.size().x).max(0.0), 0.0).into());
     }
 }

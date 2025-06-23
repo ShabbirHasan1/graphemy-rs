@@ -22,6 +22,14 @@ impl ColorSpec {
         Self { r: 0, g: 0, b: 0 }
     }
 
+    pub fn gray(value: u8) -> Self {
+        Self {
+            r: value,
+            g: value,
+            b: value,
+        }
+    }
+
     pub fn to_f32_array(&self) -> [f32; 3] {
         [
             self.r as f32 / 256.0,

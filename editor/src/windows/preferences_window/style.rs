@@ -1,205 +1,24 @@
-use std::path::PathBuf;
-
 use graphemy_syntax::TokenType;
 
 use crate::{
-    preferences::{ColorTheme, Preferences, SyntaxTheme, PREFERENCES},
+    preferences::{ColorTheme, StructureTheme, SyntaxTheme},
     syntax::{HighlightingStyle, TokenStyle},
     util::{ColorSpec, GmyWidgets},
+    windows::char_editor::theme::{
+        CharEditNodeShape, CharEditNodeTheme, CharEditStroke, CharEditTheme,
+    },
 };
 
-pub struct PreferencesWindow {
-    open: bool,
-    local_state: Preferences,
-    tab: PreferencesTab,
-    modified: bool,
-    syntax_theme: Option<Vec<(TokenType, TokenStyle)>>,
-    syntax_theme_files: Vec<(String, PathBuf)>,
-}
+use super::PreferencesWindow;
 
-#[derive(Debug, PartialEq, Eq)]
-enum PreferencesTab {
-    Behavior,
-    Style,
+pub(super) enum StyleSection {
+    General,
+    CharEdit,
+    Syntax,
 }
 
 impl PreferencesWindow {
-    pub fn new() -> Self {
-        let syntax_theme_files = dirs::config_dir()
-            .map(|mut path| {
-                path.push("graphemy");
-                path.push("themes");
-                path.push("syntax");
-                let themes = std::fs::read_dir(path)
-                    .ok()?
-                    .filter_map(|entry| {
-                        let theme_path = entry.ok()?.path();
-                        let theme = HighlightingStyle::load(&theme_path)?;
-                        Some((theme.name.clone(), theme_path))
-                    })
-                    .collect();
-                Some(themes)
-            })
-            .flatten()
-            .unwrap_or_default();
-        Self {
-            open: false,
-            local_state: Preferences::default(),
-            tab: PreferencesTab::Behavior,
-            modified: false,
-            syntax_theme: None,
-            syntax_theme_files,
-        }
-    }
-
-    pub fn open(&mut self) {
-        if !self.open {
-            if let Ok(prefs) = PREFERENCES.lock() {
-                self.open = true;
-                self.local_state = prefs.clone();
-                self.modified = false;
-                self.syntax_theme = Some(
-                    HighlightingStyle::from(
-                        prefs
-                            .style
-                            .syntax_theme
-                            .clone()
-                            .build(prefs.style.color_theme),
-                    )
-                    .styles
-                    .iter()
-                    .map(|(tt, ts)| (tt.clone(), ts.clone()))
-                    .collect(),
-                )
-            }
-        }
-    }
-
-    pub fn show(&mut self, ctx: &egui::Context) {
-        if !self.open {
-            return;
-        }
-        let mut open = self.open;
-        egui::Window::new("Preferences")
-            .min_width(700.0)
-            .min_height(400.0)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                egui::TopBottomPanel::top("preferences_top").show_inside(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        if ui
-                            .selectable_label(self.tab == PreferencesTab::Behavior, "Behavior")
-                            .clicked()
-                        {
-                            self.tab = PreferencesTab::Behavior
-                        }
-                        if ui
-                            .selectable_label(self.tab == PreferencesTab::Style, "Style")
-                            .clicked()
-                        {
-                            self.tab = PreferencesTab::Style
-                        }
-                    });
-                });
-                let mut save = false;
-                egui::TopBottomPanel::bottom("preferences_bottom").show_inside(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.add_enabled_ui(self.modified, |ui| {
-                            save |= ui.button("Apply").clicked();
-                            if ui.button("Save").clicked() {
-                                save = true;
-                                self.open = false;
-                            }
-                        });
-                        if ui
-                            .button(if self.modified { "Discard" } else { "Close" })
-                            .clicked()
-                        {
-                            self.open = false;
-                        }
-                    });
-                });
-                if save {
-                    self.modified = false;
-                    if let SyntaxTheme::Custom(style) = &mut self.local_state.style.syntax_theme {
-                        style.styles = self
-                            .syntax_theme
-                            .as_ref()
-                            .unwrap()
-                            .clone()
-                            .into_iter()
-                            .collect();
-                    }
-                    if let Ok(mut prefs) = PREFERENCES.lock() {
-                        *prefs = self.local_state.clone();
-                        prefs.save();
-                    }
-                    // update egui colors
-                    ctx.set_visuals(self.local_state.style.color_theme.make_egui());
-                }
-                egui::CentralPanel::default().show_inside(ui, |ui| {
-                    egui::ScrollArea::vertical().show(ui, |ui| {
-                        egui::Grid::new("id_salt")
-                            .num_columns(2)
-                            .show(ui, |ui| match self.tab {
-                                PreferencesTab::Behavior => self.show_behavior(ui),
-                                PreferencesTab::Style => self.show_style(ui),
-                            });
-                    });
-                });
-            });
-        self.open &= open;
-    }
-
-    fn show_behavior(&mut self, ui: &mut egui::Ui) {
-        ui.label_with_info("Always Save to File", "If this setting is disabled, saving components such as characters and parsing rules does not automatically save the file");
-        self.modified |= ui
-            .checkbox(&mut self.local_state.behavior.always_save_to_file, "")
-            .changed();
-        ui.end_row();
-        ui.label_with_info("Open in Window", "When enabled, the respective editor component opens a new window inside the editor instead of attaching a new tab to the tiling area");
-        self.modified |= ui
-            .checkbox(
-                &mut self.local_state.behavior.open_in_window.char_edit,
-                "Character Editor",
-            )
-            .changed();
-        ui.end_row();
-        ui.label("");
-        self.modified |= ui
-            .checkbox(
-                &mut self.local_state.behavior.open_in_window.parser_edit,
-                "Parser Editor",
-            )
-            .changed();
-        ui.end_row();
-        ui.label("");
-        self.modified |= ui
-            .checkbox(
-                &mut self.local_state.behavior.open_in_window.typeset,
-                "Typesetter",
-            )
-            .changed();
-        ui.end_row();
-        ui.label("");
-        self.modified |= ui
-            .checkbox(
-                &mut self.local_state.behavior.open_in_window.chart,
-                "Chart Editor",
-            )
-            .changed();
-        ui.end_row();
-        ui.label("");
-        self.modified |= ui
-            .checkbox(
-                &mut self.local_state.behavior.open_in_window.settings,
-                "Settings",
-            )
-            .changed();
-        ui.end_row();
-    }
-
-    fn show_style(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn show_style_general(&mut self, ui: &mut egui::Ui) {
         ui.label("UI Color Theme");
         let mut theme_sel = match self.local_state.style.color_theme {
             ColorTheme::Dark => 0,
@@ -221,9 +40,9 @@ impl PreferencesWindow {
             }
         };
         ui.end_row();
-        ui.separator();
-        ui.separator();
-        ui.end_row();
+    }
+
+    pub(super) fn show_syntax(&mut self, ui: &mut egui::Ui) {
         ui.label("Code Font Size");
         self.modified |= ui
             .add(egui::DragValue::new(
@@ -351,6 +170,163 @@ impl PreferencesWindow {
             }
         }
     }
+
+    pub(super) fn show_editor(&mut self, ui: &mut egui::Ui) {
+        ui.label("Editor Theme");
+        let mut sel = match self.local_state.style.char_edit_theme {
+            StructureTheme::Default => 0,
+            StructureTheme::File(_) => 1,
+            StructureTheme::Custom(_) => 2,
+        };
+        if egui::ComboBox::new("prefs_char_edit_theme", "")
+            .show_index(ui, &mut sel, 3, |idx| match idx {
+                0 => "Default",
+                1 => "From File",
+                2 => "Custom",
+                _ => unreachable!(),
+            })
+            .changed()
+        {
+            self.modified = true;
+            self.local_state.style.char_edit_theme = match sel {
+                1 => StructureTheme::File(
+                    self.char_edit_theme_files
+                        .first()
+                        .map(|(_, p)| p.clone())
+                        .unwrap_or_default(),
+                ),
+                2 => StructureTheme::Custom(CharEditTheme::new(self.local_state.style.color_theme)),
+                _ => StructureTheme::Default,
+            };
+        }
+        ui.end_row();
+        match &mut self.local_state.style.char_edit_theme {
+            StructureTheme::Default => {}
+            StructureTheme::File(path) => {
+                ui.label("Theme File");
+                ui.horizontal(|ui| {
+                    if self.char_edit_theme_files.len() == 0 {
+                        ui.add_enabled_ui(false, |ui| {
+                            egui::ComboBox::from_id_salt("prefs_char_edit_theme_file").show_index(
+                                ui,
+                                &mut 0,
+                                1,
+                                |_| "no themes found",
+                            )
+                        });
+                    } else {
+                        let mut sel_id = self
+                            .char_edit_theme_files
+                            .iter()
+                            .position(|(_, p)| path == p)
+                            .unwrap_or(0);
+                        if egui::ComboBox::from_id_salt("prefs_char_edit_theme_file")
+                            .show_index(ui, &mut sel_id, self.char_edit_theme_files.len(), |idx| {
+                                &self.char_edit_theme_files[idx].0
+                            })
+                            .changed()
+                        {
+                            *path = self.char_edit_theme_files[sel_id].1.clone()
+                        };
+                    }
+                    if !path.exists() {
+                        ui.label(egui::RichText::new("⚠️ invalid file").color(egui::Color32::RED));
+                    }
+                });
+                ui.end_row();
+            }
+            StructureTheme::Custom(theme) => {
+                ui.label("Theme Name");
+                ui.horizontal(|ui| {
+                    self.modified |= ui.text_edit_singleline(&mut theme.name).changed();
+                    if ui.button("Save").clicked() {
+                        theme.save();
+                    };
+                    ui.info_tooltip("Theme files are stored in the graphemy preferences folder");
+                });
+                ui.end_row();
+                ui.label("Background Color");
+                self.modified |= ui.color_spec_edit(&mut theme.bg).changed();
+                ui.end_row();
+                ui.label("Grid Lines");
+                ui.horizontal(|ui| {
+                    ui.fixed_width_label("Outline", 130.0);
+                    self.modified |= stroke_style_edit(&mut theme.grid_major, ui);
+                    ui.fixed_width_label("Grid", 130.0);
+                    self.modified |= stroke_style_edit(&mut theme.grid_minor, ui);
+                });
+                ui.end_row();
+                ui.label("");
+                ui.horizontal(|ui| {
+                    ui.fixed_width_label("Custom Guide", 130.0);
+                    self.modified |= stroke_style_edit(&mut theme.guide, ui);
+                });
+                ui.end_row();
+                ui.label("Bounding Boxes");
+                ui.horizontal(|ui| {
+                    ui.fixed_width_label("Reference", 130.0);
+                    self.modified |= stroke_style_edit(&mut theme.reference_outline, ui);
+                    ui.fixed_width_label("Container", 130.0);
+                    self.modified |= stroke_style_edit(&mut theme.container_outline, ui);
+                });
+                ui.end_row();
+                ui.label("");
+                ui.horizontal(|ui| {
+                    ui.fixed_width_label("Character", 130.0);
+                    self.modified |= stroke_style_edit(&mut theme.bounding_box, ui);
+                });
+                ui.end_row();
+                ui.label("Paths");
+                ui.horizontal(|ui| {
+                    ui.fixed_width_label("Main", 130.0);
+                    self.modified |= stroke_style_edit(&mut theme.path_major, ui);
+                    ui.fixed_width_label("Handle", 130.0);
+                    self.modified |= stroke_style_edit(&mut theme.path_handle, ui);
+                });
+                ui.end_row();
+                ui.label("Origin Marker");
+                self.modified |=
+                    node_style_edit(&mut theme.origin, ui, "prefs_charedit_origin_node");
+                ui.end_row();
+                ui.label("Reference");
+                self.modified |=
+                    node_style_edit(&mut theme.reference_pos, ui, "prefs_charedit_ref_node");
+                ui.end_row();
+                ui.label("Container");
+                self.modified |= node_style_edit(
+                    &mut theme.container_pos,
+                    ui,
+                    "prefs_charedit_container_node",
+                );
+                ui.end_row();
+                ui.label("Path Nodes");
+                self.modified |=
+                    node_style_edit(&mut theme.path_node_major, ui, "prefs_charedit_path_node");
+                ui.end_row();
+                ui.label("Path Handles");
+                self.modified |= node_style_edit(
+                    &mut theme.path_node_handle,
+                    ui,
+                    "prefs_charedit_path_handle_node",
+                );
+                ui.end_row();
+                ui.label("Anchor Positions");
+                self.modified |=
+                    node_style_edit(&mut theme.anchor_node, ui, "prefs_charedit_anchor_node");
+                ui.end_row();
+                ui.label("Anchor Reference");
+                self.modified |= stroke_style_edit(&mut theme.anchor_line, ui);
+                ui.end_row();
+                ui.label("Selections");
+                ui.horizontal(|ui| {
+                    ui.fixed_width_label("Selected", 181.0);
+                    ui.color_spec_edit(&mut theme.selection);
+                    ui.fixed_width_label("Hovered", 172.0);
+                    ui.color_spec_edit(&mut theme.hover);
+                });
+            }
+        }
+    }
 }
 
 fn token_style_edit(style: &mut TokenStyle, ui: &mut egui::Ui) -> bool {
@@ -453,4 +429,71 @@ fn token_type_sel(idx: usize, token_type: &mut TokenType, ui: &mut egui::Ui) -> 
         }
     });
     (modified, delete)
+}
+
+fn stroke_style_edit(stroke: &mut CharEditStroke, ui: &mut egui::Ui) -> bool {
+    let mut modified = false;
+    ui.horizontal(|ui| {
+        modified |= ui.color_spec_edit(&mut stroke.color).changed();
+        modified |= ui
+            .add(egui::DragValue::new(&mut stroke.width).speed(0.1))
+            .changed();
+    });
+    modified
+}
+
+fn node_style_edit(node: &mut CharEditNodeTheme, ui: &mut egui::Ui, id: &str) -> bool {
+    let mut modified = false;
+    ui.horizontal(|ui| {
+        let mut sel_shape = match node.shape {
+            CharEditNodeShape::Round => 0,
+            CharEditNodeShape::Square => 1,
+        };
+        if egui::ComboBox::new(id, "")
+            .show_index(ui, &mut sel_shape, 2, |idx| match idx {
+                0 => "Circle",
+                1 => "Square",
+                _ => unreachable!(),
+            })
+            .changed()
+        {
+            modified = true;
+            node.shape = match sel_shape {
+                0 => CharEditNodeShape::Round,
+                1 => CharEditNodeShape::Square,
+                _ => unreachable!(),
+            }
+        };
+        modified |= ui
+            .add(egui::DragValue::new(&mut node.size).speed(0.1))
+            .changed();
+        if ui.selectable_label(node.fill.is_some(), "fill:").clicked() {
+            modified = true;
+            if node.fill.is_some() {
+                node.fill = None;
+            } else {
+                node.fill = Some(ColorSpec::white())
+            }
+        }
+        modified |= ui.color_spec_edit_opt(node.fill.as_mut()).changed();
+        if ui
+            .selectable_label(node.outline.is_some(), "outline:")
+            .clicked()
+        {
+            modified = true;
+            if node.outline.is_some() {
+                node.outline = None;
+            } else {
+                node.outline = Some(ColorSpec::white().into())
+            }
+        }
+        if let Some(outline) = &mut node.outline {
+            modified |= stroke_style_edit(outline, ui);
+        } else {
+            ui.add_enabled_ui(false, |ui| {
+                stroke_style_edit(&mut ColorSpec::black().into(), ui)
+            });
+        }
+    });
+    modified
 }

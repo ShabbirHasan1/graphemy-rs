@@ -2,22 +2,23 @@ use glam::f32::{Affine2, Vec2};
 
 use graphemy::settings::FileSettings;
 
-use crate::windows::char_editor::structure_edit::GlamToEgui;
+use super::{theme::CharEditTheme, GlamToEgui};
 
 /// Draws a grid in `painter` using the given `settings`
-pub(super) fn draw_grid(painter: &egui::Painter, transform: &Affine2, settings: &FileSettings) {
+pub(super) fn draw_grid(
+    painter: &egui::Painter,
+    transform: &Affine2,
+    settings: &FileSettings,
+    theme: &CharEditTheme,
+) {
     let clip_rect = painter.clip_rect();
     let origin = transform.transform_point2(Vec2::ZERO);
     let signs = settings.main_direction.get_signs();
     let corner = transform.transform_point2(Vec2::from(signs) * settings.char_size);
 
-    painter.circle_stroke(
-        (origin.x, origin.y).into(),
-        7.0,
-        egui::Stroke::new(2.0, egui::Color32::GRAY),
-    );
+    theme.origin.draw(painter, origin.to_egui());
     // draw box around standard character size
-    let charbox_stroke = egui::Stroke::new(1.0, egui::Color32::DARK_GRAY);
+    let charbox_stroke = theme.grid_major;
     painter.line_segment(
         [
             (origin.x, clip_rect.min.y).into(),
@@ -47,7 +48,7 @@ pub(super) fn draw_grid(painter: &egui::Painter, transform: &Affine2, settings: 
         charbox_stroke,
     );
 
-    let grid_stroke = egui::Stroke::new(0.5, egui::Color32::DARK_GRAY);
+    let grid_stroke = theme.grid_minor;
     let tf_inv = transform.inverse();
     if settings.editor.default_grid {
         let min_mapped = tf_inv.transform_point2((clip_rect.min.x, clip_rect.min.y).into());
@@ -97,7 +98,7 @@ pub(super) fn draw_grid(painter: &egui::Painter, transform: &Affine2, settings: 
                 (origin + scales[1] * dir_vec).to_egui(),
                 (origin + scales[2] * dir_vec).to_egui(),
             ],
-            grid_stroke,
+            theme.guide,
         );
     }
 }
