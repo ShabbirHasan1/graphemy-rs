@@ -3,9 +3,10 @@ use std::path::PathBuf;
 use graphemy_syntax::TokenType;
 
 use crate::{
-    preferences::{Preferences, SyntaxTheme, PREFERENCES},
+    preferences::{Preferences, SaveToToml, SyntaxTheme, PREFERENCES},
     syntax::{HighlightingStyle, TokenStyle},
     util::GmyWidgets,
+    windows::char_editor::theme::CharEditTheme,
 };
 
 mod style;
@@ -30,23 +31,8 @@ enum PreferencesTab {
 
 impl PreferencesWindow {
     pub fn new() -> Self {
-        let syntax_theme_files = dirs::config_dir()
-            .map(|mut path| {
-                path.push("graphemy");
-                path.push("themes");
-                path.push("syntax");
-                let themes = std::fs::read_dir(path)
-                    .ok()?
-                    .filter_map(|entry| {
-                        let theme_path = entry.ok()?.path();
-                        let theme = HighlightingStyle::load(&theme_path)?;
-                        Some((theme.name.clone(), theme_path))
-                    })
-                    .collect();
-                Some(themes)
-            })
-            .flatten()
-            .unwrap_or_default();
+        let syntax_theme_files = HighlightingStyle::find_files();
+        let char_edit_theme_files = CharEditTheme::find_files();
         Self {
             open: false,
             local_state: Preferences::default(),
@@ -55,7 +41,7 @@ impl PreferencesWindow {
             style_section: StyleSection::General,
             syntax_theme: None,
             syntax_theme_files,
-            char_edit_theme_files: vec![],
+            char_edit_theme_files,
         }
     }
 

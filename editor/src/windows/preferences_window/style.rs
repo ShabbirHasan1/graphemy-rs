@@ -1,7 +1,7 @@
 use graphemy_syntax::TokenType;
 
 use crate::{
-    preferences::{ColorTheme, StructureTheme, SyntaxTheme},
+    preferences::{ColorTheme, SaveToToml, StructureTheme, SyntaxTheme},
     syntax::{HighlightingStyle, TokenStyle},
     util::{ColorSpec, GmyWidgets},
     windows::char_editor::theme::{

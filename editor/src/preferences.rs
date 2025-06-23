@@ -1,15 +1,68 @@
 use std::{
     io::{Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{LazyLock, Mutex},
 };
 
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::{
     syntax::{Highlighter, HighlightingStyle},
     windows::char_editor::theme::CharEditTheme,
 };
+
+pub trait SaveToToml: Serialize + DeserializeOwned {
+    fn dir_path(&self, path: &mut PathBuf);
+
+    fn name(&self) -> &str;
+
+    fn save(&self) {
+        dirs::config_dir()
+            .map(|mut path| {
+                let out_string = toml::ser::to_string_pretty(self).ok()?;
+                path.push("graphemy");
+                self.dir_path(&mut path);
+                if !path.exists() {
+                    std::fs::create_dir_all(&path).ok()?;
+                }
+                path.push(format!("{}.toml", self.name()));
+                std::fs::File::create(path)
+                    .ok()?
+                    .write_all(out_string.as_bytes())
+                    .ok()
+            })
+            .flatten();
+    }
+
+    fn load(path: &Path) -> Option<Self> {
+        let mut stringbuf = String::new();
+        std::fs::File::open(path)
+            .ok()?
+            .read_to_string(&mut stringbuf)
+            .ok()?;
+        toml::de::from_str(&stringbuf).ok()
+    }
+
+    fn find_files() -> Vec<(String, PathBuf)> {
+        dirs::config_dir()
+            .map(|mut path| {
+                path.push("graphemy");
+                path.push("themes");
+                path.push("syntax");
+                let themes = std::fs::read_dir(path)
+                    .ok()?
+                    .filter_map(|entry| {
+                        let theme_path = entry.ok()?.path();
+                        let theme = HighlightingStyle::load(&theme_path)?;
+                        Some((theme.name.clone(), theme_path))
+                    })
+                    .collect();
+                Some(themes)
+            })
+            .flatten()
+            .unwrap_or_default()
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {

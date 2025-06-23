@@ -1,12 +1,11 @@
-use std::{
-    io::{Read, Write},
-    path::Path,
-    str::FromStr,
-};
+use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{preferences::ColorTheme, util::ColorSpec};
+use crate::{
+    preferences::{ColorTheme, SaveToToml},
+    util::ColorSpec,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharEditTheme {
@@ -105,33 +104,16 @@ impl CharEditTheme {
             },
         }
     }
+}
 
-    pub fn save(&self) {
-        dirs::config_dir()
-            .map(|mut path| {
-                let out_string = toml::ser::to_string_pretty(self).ok()?;
-                path.push("graphemy");
-                path.push("themes");
-                path.push("char_edit");
-                if !path.exists() {
-                    std::fs::create_dir_all(&path).ok()?;
-                }
-                path.push(format!("{}.toml", self.name));
-                std::fs::File::create(path)
-                    .ok()?
-                    .write_all(out_string.as_bytes())
-                    .ok()
-            })
-            .flatten();
+impl SaveToToml for CharEditTheme {
+    fn dir_path(&self, path: &mut std::path::PathBuf) {
+        path.push("themes");
+        path.push("char_edit");
     }
 
-    pub fn load(path: &Path) -> Option<Self> {
-        let mut stringbuf = String::new();
-        std::fs::File::open(path)
-            .ok()?
-            .read_to_string(&mut stringbuf)
-            .ok()?;
-        toml::de::from_str(&stringbuf).ok()
+    fn name(&self) -> &str {
+        &self.name
     }
 }
 
