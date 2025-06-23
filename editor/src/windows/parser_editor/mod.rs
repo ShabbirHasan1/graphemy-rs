@@ -317,7 +317,7 @@ impl ParserEditor {
                             egui::TextEdit::multiline(display_str)
                                 .background_color(
                                     PREFERENCES
-                                        .lock()
+                                        .read()
                                         .map(|prefs| prefs.style.get_editor_bg())
                                         .unwrap_or_default(),
                                 )

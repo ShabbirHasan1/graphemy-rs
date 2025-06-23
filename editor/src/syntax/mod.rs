@@ -22,7 +22,7 @@ pub fn get_layouter(rtype: &ParseRuleType) -> impl Fn(&Ui, &str, f32) -> Arc<Gal
         ParseRuleType::Ebnf => |ui: &egui::Ui, string: &str, wrap_width: f32| {
             let mut layout_job = ebnf::highlight(
                 ui.ctx(),
-                PREFERENCES.lock().unwrap().get_highlighter(),
+                PREFERENCES.read().unwrap().get_highlighter(),
                 string,
             );
             layout_job.wrap.max_width = wrap_width;
@@ -31,7 +31,7 @@ pub fn get_layouter(rtype: &ParseRuleType) -> impl Fn(&Ui, &str, f32) -> Arc<Gal
         ParseRuleType::Script => |ui: &egui::Ui, string: &str, wrap_width: f32| {
             let mut layout_job = rhai::highlight(
                 ui.ctx(),
-                PREFERENCES.lock().unwrap().get_highlighter(),
+                PREFERENCES.read().unwrap().get_highlighter(),
                 string,
             );
             layout_job.wrap.max_width = wrap_width;

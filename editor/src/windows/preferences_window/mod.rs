@@ -47,7 +47,7 @@ impl PreferencesWindow {
 
     pub fn open(&mut self) {
         if !self.open {
-            if let Ok(prefs) = PREFERENCES.lock() {
+            if let Ok(prefs) = PREFERENCES.read() {
                 self.open = true;
                 self.local_state = prefs.clone();
                 self.modified = false;
@@ -124,7 +124,7 @@ impl PreferencesWindow {
                             .into_iter()
                             .collect();
                     }
-                    if let Ok(mut prefs) = PREFERENCES.lock() {
+                    if let Ok(mut prefs) = PREFERENCES.write() {
                         *prefs = self.local_state.clone();
                         prefs.save();
                     }

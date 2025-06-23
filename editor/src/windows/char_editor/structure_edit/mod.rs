@@ -77,7 +77,7 @@ impl StructureEditor {
         modified: &mut bool,
     ) {
         let theme = PREFERENCES
-            .lock()
+            .read()
             .map(|prefs| prefs.get_char_edit_theme().clone())
             .unwrap_or(CharEditTheme::new(crate::preferences::ColorTheme::Dark));
 

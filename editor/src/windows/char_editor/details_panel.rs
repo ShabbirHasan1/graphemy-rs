@@ -218,7 +218,7 @@ fn anchor_panel(
             let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {
                 let mut layout_job = crate::syntax::pos_expr::highlight(
                     ui.ctx(),
-                    PREFERENCES.lock().unwrap().get_highlighter(),
+                    PREFERENCES.read().unwrap().get_highlighter(),
                     string,
                 );
                 layout_job.wrap.max_width = wrap_width;
@@ -233,7 +233,7 @@ fn anchor_panel(
                         TextEdit::singleline(&mut expr.x)
                             .background_color(
                                 PREFERENCES
-                                    .lock()
+                                    .read()
                                     .map(|prefs| prefs.style.get_editor_bg())
                                     .unwrap_or_default(),
                             )

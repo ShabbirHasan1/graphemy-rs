@@ -1,7 +1,7 @@
 use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::{LazyLock, Mutex},
+    sync::{LazyLock, RwLock},
 };
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -149,8 +149,8 @@ impl Preferences {
     }
 }
 
-pub static PREFERENCES: LazyLock<Mutex<Preferences>> =
-    LazyLock::new(|| Mutex::new(Preferences::load()));
+pub static PREFERENCES: LazyLock<RwLock<Preferences>> =
+    LazyLock::new(|| RwLock::new(Preferences::load()));
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BehaviorPrefs {

@@ -124,7 +124,7 @@ impl App for MainWindow {
 
             ctx.set_fonts(fonts);
 
-            ctx.set_visuals(PREFERENCES.lock().unwrap().style.color_theme.make_egui());
+            ctx.set_visuals(PREFERENCES.read().unwrap().style.color_theme.make_egui());
 
             self.session = session::SessionState::load();
 
@@ -180,7 +180,7 @@ impl App for MainWindow {
                                 savefile.clone(),
                             ));
                             if PREFERENCES
-                                .lock()
+                                .read()
                                 .map(|prefs| prefs.behavior.open_in_window.char_edit)
                                 .unwrap_or_default()
                             {
@@ -201,7 +201,7 @@ impl App for MainWindow {
                                 savefile.clone(),
                             ) {
                                 if PREFERENCES
-                                    .lock()
+                                    .read()
                                     .map(|prefs| prefs.behavior.open_in_window.char_edit)
                                     .unwrap_or_default()
                                 {
@@ -228,7 +228,7 @@ impl App for MainWindow {
                                     sf_clone,
                                 ) {
                                     if PREFERENCES
-                                        .lock()
+                                        .read()
                                         .map(|prefs| prefs.behavior.open_in_window.char_edit)
                                         .unwrap_or_default()
                                     {
@@ -277,7 +277,7 @@ impl App for MainWindow {
                             self.dock_state.set_active_tab(idx);
                         } else {
                             if PREFERENCES
-                                .lock()
+                                .read()
                                 .map(|prefs| prefs.behavior.open_in_window.parser_edit)
                                 .unwrap_or_default()
                             {
@@ -300,7 +300,7 @@ impl App for MainWindow {
                             self.dock_state.set_active_tab(idx);
                         } else {
                             if PREFERENCES
-                                .lock()
+                                .read()
                                 .map(|prefs| prefs.behavior.open_in_window.settings)
                                 .unwrap_or_default()
                             {
@@ -331,7 +331,7 @@ impl App for MainWindow {
                             &savefile.borrow().settings,
                         );
                         if PREFERENCES
-                            .lock()
+                            .read()
                             .map(|prefs| prefs.behavior.open_in_window.typeset)
                             .unwrap_or_default()
                         {
@@ -389,7 +389,7 @@ impl App for MainWindow {
                                     savefile.clone(),
                                 );
                                 if PREFERENCES
-                                    .lock()
+                                    .read()
                                     .map(|prefs| prefs.behavior.open_in_window.chart)
                                     .unwrap_or_default()
                                 {
@@ -423,7 +423,7 @@ impl App for MainWindow {
                             savefile.clone(),
                         );
                         if PREFERENCES
-                            .lock()
+                            .read()
                             .map(|prefs| prefs.behavior.open_in_window.chart)
                             .unwrap_or_default()
                         {

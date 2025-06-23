@@ -69,7 +69,7 @@ impl SaveLoadState {
         match self {
             Self::Idle => {
                 if PREFERENCES
-                    .lock()
+                    .read()
                     .ok()
                     .map(|prefs| prefs.behavior.always_save_to_file)
                     .unwrap_or_default()
