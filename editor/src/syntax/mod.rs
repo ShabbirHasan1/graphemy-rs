@@ -60,13 +60,17 @@ pub struct HighlightingStyle {
 }
 
 impl SaveToToml for HighlightingStyle {
-    fn dir_path(&self, path: &mut std::path::PathBuf) {
+    fn dir_path(path: &mut std::path::PathBuf) {
         path.push("themes");
         path.push("syntax");
     }
 
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn name_mut(&mut self) -> &mut String {
+        &mut self.name
     }
 }
 

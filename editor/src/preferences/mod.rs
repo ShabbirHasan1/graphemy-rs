@@ -6,16 +6,15 @@ use std::{
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{
-    syntax::{Highlighter, HighlightingStyle},
-    windows::char_editor::theme::CharEditTheme,
-};
+use crate::{syntax::Highlighter, windows::char_editor::theme::CharEditTheme};
 
 mod style;
 pub use style::*;
 
 pub trait SaveToToml: Serialize + DeserializeOwned {
-    fn dir_path(&self, path: &mut PathBuf);
+    fn dir_path(path: &mut PathBuf);
+
+    fn name_mut(&mut self) -> &mut String;
 
     fn name(&self) -> &str;
 
@@ -24,7 +23,7 @@ pub trait SaveToToml: Serialize + DeserializeOwned {
             .map(|mut path| {
                 let out_string = toml::ser::to_string_pretty(self).ok()?;
                 path.push("graphemy");
-                self.dir_path(&mut path);
+                Self::dir_path(&mut path);
                 if !path.exists() {
                     std::fs::create_dir_all(&path).ok()?;
                 }
@@ -50,14 +49,13 @@ pub trait SaveToToml: Serialize + DeserializeOwned {
         dirs::config_dir()
             .map(|mut path| {
                 path.push("graphemy");
-                path.push("themes");
-                path.push("syntax");
+                Self::dir_path(&mut path);
                 let themes = std::fs::read_dir(path)
                     .ok()?
                     .filter_map(|entry| {
                         let theme_path = entry.ok()?.path();
-                        let theme = HighlightingStyle::load(&theme_path)?;
-                        Some((theme.name.clone(), theme_path))
+                        let theme = Self::load(&theme_path)?;
+                        Some((theme.name().to_string(), theme_path))
                     })
                     .collect();
                 Some(themes)
@@ -84,7 +82,7 @@ impl Default for Preferences {
                 .style
                 .syntax_theme
                 .clone()
-                .build(prefs.style.color_theme),
+                .build(prefs.style.theme_base()),
             prefs.style.code_font_size,
         ));
         prefs
@@ -111,11 +109,12 @@ impl Preferences {
                 .style
                 .syntax_theme
                 .clone()
-                .build(prefs.style.color_theme),
+                .build(prefs.style.theme_base()),
             prefs.style.code_font_size,
         ));
         prefs.style.char_edit_theme_built =
-            Some(prefs.style.char_edit_theme.build(prefs.style.color_theme));
+            Some(prefs.style.char_edit_theme.build(prefs.style.theme_base()));
+        prefs.style.overrides = Some(prefs.style.theme.build());
         prefs
     }
 
@@ -124,11 +123,12 @@ impl Preferences {
             self.style
                 .syntax_theme
                 .clone()
-                .build(self.style.color_theme),
+                .build(self.style.theme_base()),
             self.style.code_font_size,
         ));
         self.style.char_edit_theme_built =
-            Some(self.style.char_edit_theme.build(self.style.color_theme));
+            Some(self.style.char_edit_theme.build(self.style.theme_base()));
+        self.style.overrides = Some(self.style.theme.build());
         dirs::config_dir().map(|mut path| {
             let out_string = toml::ser::to_string_pretty(self).ok()?;
             path.push("graphemy");

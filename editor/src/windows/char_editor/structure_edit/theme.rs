@@ -107,13 +107,17 @@ impl CharEditTheme {
 }
 
 impl SaveToToml for CharEditTheme {
-    fn dir_path(&self, path: &mut std::path::PathBuf) {
+    fn dir_path(path: &mut std::path::PathBuf) {
         path.push("themes");
         path.push("char_edit");
     }
 
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn name_mut(&mut self) -> &mut String {
+        &mut self.name
     }
 }
 

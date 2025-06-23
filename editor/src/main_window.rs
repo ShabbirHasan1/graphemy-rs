@@ -124,8 +124,6 @@ impl App for MainWindow {
 
             ctx.set_fonts(fonts);
 
-            ctx.set_visuals(PREFERENCES.read().unwrap().style.color_theme.make_egui());
-
             self.session = session::SessionState::load();
 
             let recv = self.typeset_recv.take().unwrap();
@@ -133,6 +131,7 @@ impl App for MainWindow {
             let typeset_ctx = ctx.clone();
             thread::spawn(move || typeset_thread(recv, cache, typeset_ctx));
         }
+        ctx.set_visuals(PREFERENCES.read().unwrap().style.make_egui());
         let mut typeset_inputs = Vec::new();
         let mut typeset_previews = Vec::new();
         self.dock_state

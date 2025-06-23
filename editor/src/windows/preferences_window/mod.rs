@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use graphemy_syntax::TokenType;
 
 use crate::{
-    preferences::{Preferences, SaveToToml, SyntaxTheme, PREFERENCES},
+    preferences::{Preferences, SaveToToml, SyntaxTheme, UiOverrides, PREFERENCES},
     syntax::{HighlightingStyle, TokenStyle},
     util::GmyWidgets,
     windows::char_editor::theme::CharEditTheme,
@@ -19,6 +19,7 @@ pub struct PreferencesWindow {
     modified: bool,
     style_section: StyleSection,
     syntax_theme: Option<Vec<(TokenType, TokenStyle)>>,
+    theme_files: Vec<(String, PathBuf)>,
     syntax_theme_files: Vec<(String, PathBuf)>,
     char_edit_theme_files: Vec<(String, PathBuf)>,
 }
@@ -31,6 +32,7 @@ enum PreferencesTab {
 
 impl PreferencesWindow {
     pub fn new() -> Self {
+        let theme_files = UiOverrides::find_files();
         let syntax_theme_files = HighlightingStyle::find_files();
         let char_edit_theme_files = CharEditTheme::find_files();
         Self {
@@ -40,6 +42,7 @@ impl PreferencesWindow {
             modified: false,
             style_section: StyleSection::General,
             syntax_theme: None,
+            theme_files,
             syntax_theme_files,
             char_edit_theme_files,
         }
@@ -58,13 +61,16 @@ impl PreferencesWindow {
                             .style
                             .syntax_theme
                             .clone()
-                            .build(prefs.style.color_theme),
+                            .build(prefs.style.theme_base()),
                     )
                     .styles
                     .iter()
                     .map(|(tt, ts)| (tt.clone(), ts.clone()))
                     .collect(),
                 );
+                self.theme_files = UiOverrides::find_files();
+                self.syntax_theme_files = HighlightingStyle::find_files();
+                self.char_edit_theme_files = CharEditTheme::find_files();
             }
         }
     }
@@ -129,7 +135,7 @@ impl PreferencesWindow {
                         prefs.save();
                     }
                     // update egui colors
-                    ctx.set_visuals(self.local_state.style.color_theme.make_egui());
+                    ctx.set_visuals(self.local_state.style.make_egui());
                 }
                 if let PreferencesTab::Style = self.tab {
                     egui::TopBottomPanel::top("prefs_style_sel").show_inside(ui, |ui| {

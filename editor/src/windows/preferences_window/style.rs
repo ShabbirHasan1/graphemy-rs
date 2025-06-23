@@ -1,7 +1,11 @@
+use std::path::PathBuf;
+
 use graphemy_syntax::TokenType;
 
 use crate::{
-    preferences::{ColorTheme, SaveToToml, StructureTheme, SyntaxTheme},
+    preferences::{
+        ColorTheme, SaveToToml, StructureTheme, SyntaxTheme, UiOverrides, UiTheme, WidgetTheme,
+    },
     syntax::{HighlightingStyle, TokenStyle},
     util::{ColorSpec, GmyWidgets},
     windows::char_editor::theme::{
@@ -20,26 +24,113 @@ pub(super) enum StyleSection {
 impl PreferencesWindow {
     pub(super) fn show_style_general(&mut self, ui: &mut egui::Ui) {
         ui.label("UI Color Theme");
-        let mut theme_sel = match self.local_state.style.color_theme {
-            ColorTheme::Dark => 0,
-            ColorTheme::Light => 1,
+        let mut theme_sel = match self.local_state.style.theme {
+            UiTheme::Base(ColorTheme::Dark) => 0,
+            UiTheme::Base(ColorTheme::Light) => 1,
+            UiTheme::File(_) => 2,
+            UiTheme::Custom(_) => 3,
         };
         if egui::ComboBox::from_id_salt("prefs_color_theme")
-            .show_index(ui, &mut theme_sel, 2, |idx| match idx {
+            .show_index(ui, &mut theme_sel, 4, |idx| match idx {
                 0 => "Dark",
                 1 => "Light",
-                _ => "???",
+                2 => "From File",
+                3 => "Custom",
+                _ => unreachable!(),
             })
             .changed()
         {
             self.modified = true;
-            self.local_state.style.color_theme = match theme_sel {
-                0 => ColorTheme::Dark,
-                1 => ColorTheme::Light,
-                _ => ColorTheme::Dark,
+            self.local_state.style.theme = match theme_sel {
+                0 => UiTheme::Base(ColorTheme::Dark),
+                1 => UiTheme::Base(ColorTheme::Light),
+                2 => UiTheme::File(
+                    self.theme_files
+                        .first()
+                        .map(|(_, p)| p.clone())
+                        .unwrap_or_default(),
+                ),
+                3 => UiTheme::Custom(UiOverrides::default()),
+                _ => todo!(),
             }
         };
         ui.end_row();
+        match &mut self.local_state.style.theme {
+            UiTheme::Base(_) => {}
+            UiTheme::File(path) => {
+                self.modified |= theme_load(&self.theme_files, path, ui, "main_theme_sel");
+            }
+            UiTheme::Custom(theme) => {
+                self.modified |= theme_save(theme, ui);
+                ui.label("Base Theme");
+                let mut base_sel = match theme.base {
+                    ColorTheme::Dark => 0,
+                    ColorTheme::Light => 1,
+                };
+                if egui::ComboBox::from_id_salt("main_theme_base_sel")
+                    .show_index(ui, &mut base_sel, 2, |idx| match idx {
+                        0 => "Dark",
+                        1 => "Light",
+                        _ => unreachable!(),
+                    })
+                    .changed()
+                {
+                    self.modified = true;
+                    theme.base = match base_sel {
+                        0 => ColorTheme::Dark,
+                        1 => ColorTheme::Light,
+                        _ => unreachable!(),
+                    }
+                };
+                ui.end_row();
+                ui.label("Background");
+                ui.horizontal(|ui| {
+                    self.modified |= toggle_color(&mut theme.extreme_bg, "extreme", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.faint_bg, "faint", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.code_bg, "code", 70.0, ui);
+                });
+                ui.end_row();
+                ui.label("Foreground");
+                ui.horizontal(|ui| {
+                    self.modified |= toggle_color(&mut theme.warn_fg, "warn", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.error_fg, "error", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.link, "link", 70.0, ui);
+                });
+                ui.end_row();
+                ui.label("Windows");
+                ui.horizontal(|ui| {
+                    self.modified |= toggle_color(&mut theme.window_fill, "fill", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.window_stroke, "stroke", 70.0, ui);
+                });
+                ui.end_row();
+                ui.label("Panels");
+                self.modified |= toggle_color(&mut theme.panel_fill, "fill", 70.0, ui);
+                ui.end_row();
+                ui.label("Selections");
+                ui.horizontal(|ui| {
+                    self.modified |= toggle_color(&mut theme.sel_bg, "background", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.sel_fg, "foreground", 70.0, ui);
+                });
+                ui.end_row();
+                ui.label("Widgets");
+                ui.end_row();
+                ui.label("Noninteractive");
+                self.modified |= widget_theme(&mut theme.widget_noninteractive, ui);
+                ui.end_row();
+                ui.label("Inactive");
+                self.modified |= widget_theme(&mut theme.widget_inactive, ui);
+                ui.end_row();
+                ui.label("Active");
+                self.modified |= widget_theme(&mut theme.widget_active, ui);
+                ui.end_row();
+                ui.label("Hovered");
+                self.modified |= widget_theme(&mut theme.widget_hovered, ui);
+                ui.end_row();
+                ui.label("Open");
+                self.modified |= widget_theme(&mut theme.widget_open, ui);
+                ui.end_row();
+            }
+        }
     }
 
     pub(super) fn show_syntax(&mut self, ui: &mut egui::Ui) {
@@ -74,7 +165,7 @@ impl PreferencesWindow {
                         .unwrap_or_default(),
                 ),
                 2 => SyntaxTheme::Custom(HighlightingStyle::default(
-                    self.local_state.style.color_theme,
+                    self.local_state.style.theme_base(),
                 )),
                 _ => SyntaxTheme::Default,
             };
@@ -84,7 +175,7 @@ impl PreferencesWindow {
                         .style
                         .syntax_theme
                         .clone()
-                        .build(self.local_state.style.color_theme),
+                        .build(self.local_state.style.theme_base()),
                 )
                 .styles
                 .iter()
@@ -96,48 +187,10 @@ impl PreferencesWindow {
         match &mut self.local_state.style.syntax_theme {
             SyntaxTheme::Default => {}
             SyntaxTheme::File(path) => {
-                ui.label("Theme File");
-                ui.horizontal(|ui| {
-                    if self.syntax_theme_files.len() == 0 {
-                        ui.add_enabled_ui(false, |ui| {
-                            egui::ComboBox::from_id_salt("prefs_syntax_theme_file").show_index(
-                                ui,
-                                &mut 0,
-                                1,
-                                |_| "no themes found",
-                            )
-                        });
-                    } else {
-                        let mut sel_id = self
-                            .syntax_theme_files
-                            .iter()
-                            .position(|(_, p)| path == p)
-                            .unwrap_or(0);
-                        if egui::ComboBox::from_id_salt("prefs_syntax_theme_file")
-                            .show_index(ui, &mut sel_id, self.syntax_theme_files.len(), |idx| {
-                                &self.syntax_theme_files[idx].0
-                            })
-                            .changed()
-                        {
-                            *path = self.syntax_theme_files[sel_id].1.clone()
-                        };
-                    }
-                    if !path.exists() {
-                        ui.label(egui::RichText::new("⚠️ invalid file").color(egui::Color32::RED));
-                    }
-                });
-                ui.end_row();
+                self.modified |= theme_load(&self.syntax_theme_files, path, ui, "syntax_theme_sel");
             }
             SyntaxTheme::Custom(theme) => {
-                ui.label("Theme Name");
-                ui.horizontal(|ui| {
-                    self.modified |= ui.text_edit_singleline(&mut theme.name).changed();
-                    if ui.button("Save").clicked() {
-                        theme.save();
-                    };
-                    ui.info_tooltip("Theme files are stored in the graphemy preferences folder");
-                });
-                ui.end_row();
+                self.modified |= theme_save(theme, ui);
                 ui.label("Background Color");
                 ui.color_spec_edit(&mut theme.editor_bg);
                 ui.end_row();
@@ -195,7 +248,9 @@ impl PreferencesWindow {
                         .map(|(_, p)| p.clone())
                         .unwrap_or_default(),
                 ),
-                2 => StructureTheme::Custom(CharEditTheme::new(self.local_state.style.color_theme)),
+                2 => {
+                    StructureTheme::Custom(CharEditTheme::new(self.local_state.style.theme_base()))
+                }
                 _ => StructureTheme::Default,
             };
         }
@@ -203,48 +258,11 @@ impl PreferencesWindow {
         match &mut self.local_state.style.char_edit_theme {
             StructureTheme::Default => {}
             StructureTheme::File(path) => {
-                ui.label("Theme File");
-                ui.horizontal(|ui| {
-                    if self.char_edit_theme_files.len() == 0 {
-                        ui.add_enabled_ui(false, |ui| {
-                            egui::ComboBox::from_id_salt("prefs_char_edit_theme_file").show_index(
-                                ui,
-                                &mut 0,
-                                1,
-                                |_| "no themes found",
-                            )
-                        });
-                    } else {
-                        let mut sel_id = self
-                            .char_edit_theme_files
-                            .iter()
-                            .position(|(_, p)| path == p)
-                            .unwrap_or(0);
-                        if egui::ComboBox::from_id_salt("prefs_char_edit_theme_file")
-                            .show_index(ui, &mut sel_id, self.char_edit_theme_files.len(), |idx| {
-                                &self.char_edit_theme_files[idx].0
-                            })
-                            .changed()
-                        {
-                            *path = self.char_edit_theme_files[sel_id].1.clone()
-                        };
-                    }
-                    if !path.exists() {
-                        ui.label(egui::RichText::new("⚠️ invalid file").color(egui::Color32::RED));
-                    }
-                });
-                ui.end_row();
+                self.modified |=
+                    theme_load(&self.char_edit_theme_files, path, ui, "char_edit_theme_sel");
             }
             StructureTheme::Custom(theme) => {
-                ui.label("Theme Name");
-                ui.horizontal(|ui| {
-                    self.modified |= ui.text_edit_singleline(&mut theme.name).changed();
-                    if ui.button("Save").clicked() {
-                        theme.save();
-                    };
-                    ui.info_tooltip("Theme files are stored in the graphemy preferences folder");
-                });
-                ui.end_row();
+                self.modified |= theme_save(theme, ui);
                 ui.label("Background Color");
                 self.modified |= ui.color_spec_edit(&mut theme.bg).changed();
                 ui.end_row();
@@ -327,6 +345,84 @@ impl PreferencesWindow {
             }
         }
     }
+}
+
+fn theme_load(
+    files: &Vec<(String, PathBuf)>,
+    path: &mut PathBuf,
+    ui: &mut egui::Ui,
+    id: &str,
+) -> bool {
+    let mut modified = false;
+    ui.label("Theme File");
+    ui.horizontal(|ui| {
+        if files.len() == 0 {
+            ui.add_enabled_ui(false, |ui| {
+                egui::ComboBox::from_id_salt(id).show_index(ui, &mut 0, 1, |_| "no themes found")
+            });
+        } else {
+            let mut sel_id = files.iter().position(|(_, p)| path == p).unwrap_or(0);
+            if egui::ComboBox::from_id_salt(id)
+                .show_index(ui, &mut sel_id, files.len(), |idx| &files[idx].0)
+                .changed()
+            {
+                *path = files[sel_id].1.clone();
+                modified = true;
+            };
+        }
+        if !path.exists() {
+            ui.label(egui::RichText::new("⚠️ invalid file").color(egui::Color32::RED));
+        }
+    });
+    ui.end_row();
+    modified
+}
+
+fn theme_save(theme: &mut impl SaveToToml, ui: &mut egui::Ui) -> bool {
+    let mut modified = false;
+    ui.label("Theme Name");
+    ui.horizontal(|ui| {
+        modified |= ui.text_edit_singleline(theme.name_mut()).changed();
+        if ui.button("Save").clicked() {
+            theme.save();
+        };
+        ui.info_tooltip("Theme files are stored in the graphemy preferences folder");
+    });
+    ui.end_row();
+    modified
+}
+
+fn toggle_color(
+    color: &mut Option<ColorSpec>,
+    name: &str,
+    label_size: f32,
+    ui: &mut egui::Ui,
+) -> bool {
+    let mut modified = false;
+    ui.horizontal(|ui| {
+        let resp = ui.selectable_label(color.is_some(), name);
+        ui.allocate_space(((label_size - resp.rect.size().x).max(0.0), 0.0).into());
+        if resp.clicked() {
+            modified = true;
+            *color = match color {
+                Some(_) => None,
+                None => Some(ColorSpec::white()),
+            }
+        }
+        modified |= ui.color_spec_edit_opt(color.as_mut()).changed();
+    });
+    modified
+}
+
+fn widget_theme(style: &mut WidgetTheme, ui: &mut egui::Ui) -> bool {
+    let mut modified = false;
+    ui.horizontal(|ui| {
+        modified |= toggle_color(&mut style.bg_fill, "background", 70.0, ui);
+        modified |= toggle_color(&mut style.weak_bg_fill, "weak bg", 70.0, ui);
+        modified |= toggle_color(&mut style.bg_stroke, "bg stroke", 70.0, ui);
+        modified |= toggle_color(&mut style.fg_stroke, "foreground", 70.0, ui);
+    });
+    modified
 }
 
 fn token_style_edit(style: &mut TokenStyle, ui: &mut egui::Ui) -> bool {
