@@ -70,7 +70,7 @@ impl CharEditTheme {
                 hover: ColorSpec::from_str("ADD8E6").unwrap(),
             },
             ColorTheme::Light => Self {
-                name: "default dark".to_string(),
+                name: "default light".to_string(),
                 bg: ColorSpec::white(),
                 grid_major: ColorSpec::gray(0xA0).into(),
                 grid_minor: ColorSpec::gray(0xA0).into(),
