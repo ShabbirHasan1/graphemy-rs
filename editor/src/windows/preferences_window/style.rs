@@ -15,6 +15,7 @@ use crate::{
 
 use super::PreferencesWindow;
 
+/// Sub-sections within the style tab
 pub(super) enum StyleSection {
     General,
     CharEdit,
@@ -22,6 +23,7 @@ pub(super) enum StyleSection {
 }
 
 impl PreferencesWindow {
+    /// Renders the general UI theme settings
     pub(super) fn show_style_general(&mut self, ui: &mut egui::Ui) {
         ui.label("UI Color Theme");
         let mut theme_sel = match self.local_state.style.theme {
@@ -83,33 +85,36 @@ impl PreferencesWindow {
                     }
                 };
                 ui.end_row();
+                let label_width = 85.0;
                 ui.label("Background");
                 ui.horizontal(|ui| {
-                    self.modified |= toggle_color(&mut theme.extreme_bg, "extreme", 70.0, ui);
-                    self.modified |= toggle_color(&mut theme.faint_bg, "faint", 70.0, ui);
-                    self.modified |= toggle_color(&mut theme.code_bg, "code", 70.0, ui);
+                    self.modified |=
+                        toggle_color(&mut theme.extreme_bg, "extreme", label_width, ui);
+                    self.modified |= toggle_color(&mut theme.faint_bg, "faint", label_width, ui);
+                    self.modified |= toggle_color(&mut theme.code_bg, "code", label_width, ui);
                 });
                 ui.end_row();
                 ui.label("Foreground");
                 ui.horizontal(|ui| {
-                    self.modified |= toggle_color(&mut theme.warn_fg, "warn", 70.0, ui);
-                    self.modified |= toggle_color(&mut theme.error_fg, "error", 70.0, ui);
-                    self.modified |= toggle_color(&mut theme.link, "link", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.warn_fg, "warn", label_width, ui);
+                    self.modified |= toggle_color(&mut theme.error_fg, "error", label_width, ui);
+                    self.modified |= toggle_color(&mut theme.link, "link", label_width, ui);
                 });
                 ui.end_row();
                 ui.label("Windows");
                 ui.horizontal(|ui| {
-                    self.modified |= toggle_color(&mut theme.window_fill, "fill", 70.0, ui);
-                    self.modified |= toggle_color(&mut theme.window_stroke, "stroke", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.window_fill, "fill", label_width, ui);
+                    self.modified |=
+                        toggle_color(&mut theme.window_stroke, "stroke", label_width, ui);
                 });
                 ui.end_row();
                 ui.label("Panels");
-                self.modified |= toggle_color(&mut theme.panel_fill, "fill", 70.0, ui);
+                self.modified |= toggle_color(&mut theme.panel_fill, "fill", label_width, ui);
                 ui.end_row();
                 ui.label("Selections");
                 ui.horizontal(|ui| {
-                    self.modified |= toggle_color(&mut theme.sel_bg, "background", 70.0, ui);
-                    self.modified |= toggle_color(&mut theme.sel_fg, "foreground", 70.0, ui);
+                    self.modified |= toggle_color(&mut theme.sel_bg, "background", label_width, ui);
+                    self.modified |= toggle_color(&mut theme.sel_fg, "foreground", label_width, ui);
                 });
                 ui.end_row();
                 ui.label("Widgets");
@@ -133,6 +138,7 @@ impl PreferencesWindow {
         }
     }
 
+    /// Renders syntax highlighting theme settings
     pub(super) fn show_syntax(&mut self, ui: &mut egui::Ui) {
         ui.label("Code Font Size");
         self.modified |= ui
@@ -224,6 +230,7 @@ impl PreferencesWindow {
         }
     }
 
+    /// Renders character editor theme settings
     pub(super) fn show_editor(&mut self, ui: &mut egui::Ui) {
         ui.label("Editor Theme");
         let mut sel = match self.local_state.style.char_edit_theme {
@@ -268,37 +275,37 @@ impl PreferencesWindow {
                 ui.end_row();
                 ui.label("Grid Lines");
                 ui.horizontal(|ui| {
-                    ui.fixed_width_label("Outline", 130.0);
+                    ui.fixed_width_label("Outline", 133.0);
                     self.modified |= stroke_style_edit(&mut theme.grid_major, ui);
-                    ui.fixed_width_label("Grid", 130.0);
+                    ui.fixed_width_label("Grid", 133.0);
                     self.modified |= stroke_style_edit(&mut theme.grid_minor, ui);
                 });
                 ui.end_row();
                 ui.label("");
                 ui.horizontal(|ui| {
-                    ui.fixed_width_label("Custom Guide", 130.0);
+                    ui.fixed_width_label("Custom Guide", 133.0);
                     self.modified |= stroke_style_edit(&mut theme.guide, ui);
                 });
                 ui.end_row();
                 ui.label("Bounding Boxes");
                 ui.horizontal(|ui| {
-                    ui.fixed_width_label("Reference", 130.0);
+                    ui.fixed_width_label("Reference", 133.0);
                     self.modified |= stroke_style_edit(&mut theme.reference_outline, ui);
-                    ui.fixed_width_label("Container", 130.0);
+                    ui.fixed_width_label("Container", 133.0);
                     self.modified |= stroke_style_edit(&mut theme.container_outline, ui);
                 });
                 ui.end_row();
                 ui.label("");
                 ui.horizontal(|ui| {
-                    ui.fixed_width_label("Character", 130.0);
+                    ui.fixed_width_label("Character", 133.0);
                     self.modified |= stroke_style_edit(&mut theme.bounding_box, ui);
                 });
                 ui.end_row();
                 ui.label("Paths");
                 ui.horizontal(|ui| {
-                    ui.fixed_width_label("Main", 130.0);
+                    ui.fixed_width_label("Main", 133.0);
                     self.modified |= stroke_style_edit(&mut theme.path_major, ui);
-                    ui.fixed_width_label("Handle", 130.0);
+                    ui.fixed_width_label("Handle", 133.0);
                     self.modified |= stroke_style_edit(&mut theme.path_handle, ui);
                 });
                 ui.end_row();
@@ -339,7 +346,7 @@ impl PreferencesWindow {
                 ui.horizontal(|ui| {
                     ui.fixed_width_label("Selected", 181.0);
                     ui.color_spec_edit(&mut theme.selection);
-                    ui.fixed_width_label("Hovered", 172.0);
+                    ui.fixed_width_label("Hovered", 181.0);
                     ui.color_spec_edit(&mut theme.hover);
                 });
             }
@@ -347,6 +354,7 @@ impl PreferencesWindow {
     }
 }
 
+/// Renders a theme file select dropdown
 fn theme_load(
     files: &Vec<(String, PathBuf)>,
     path: &mut PathBuf,
@@ -378,6 +386,7 @@ fn theme_load(
     modified
 }
 
+/// Renders a theme save textbox
 fn theme_save(theme: &mut impl SaveToToml, ui: &mut egui::Ui) -> bool {
     let mut modified = false;
     ui.label("Theme Name");
@@ -392,6 +401,7 @@ fn theme_save(theme: &mut impl SaveToToml, ui: &mut egui::Ui) -> bool {
     modified
 }
 
+/// Renders a togglable color selector
 fn toggle_color(
     color: &mut Option<ColorSpec>,
     name: &str,
@@ -414,17 +424,19 @@ fn toggle_color(
     modified
 }
 
+/// Renders a set of togglable color selectors for a [WidgetTheme]
 fn widget_theme(style: &mut WidgetTheme, ui: &mut egui::Ui) -> bool {
     let mut modified = false;
     ui.horizontal(|ui| {
-        modified |= toggle_color(&mut style.bg_fill, "background", 70.0, ui);
-        modified |= toggle_color(&mut style.weak_bg_fill, "weak bg", 70.0, ui);
-        modified |= toggle_color(&mut style.bg_stroke, "bg stroke", 70.0, ui);
-        modified |= toggle_color(&mut style.fg_stroke, "foreground", 70.0, ui);
+        modified |= toggle_color(&mut style.bg_fill, "background", 85.0, ui);
+        modified |= toggle_color(&mut style.weak_bg_fill, "weak bg", 85.0, ui);
+        modified |= toggle_color(&mut style.bg_stroke, "bg stroke", 85.0, ui);
+        modified |= toggle_color(&mut style.fg_stroke, "foreground", 85.0, ui);
     });
     modified
 }
 
+/// Renders customization settings for a [TokenStyle]
 fn token_style_edit(style: &mut TokenStyle, ui: &mut egui::Ui) -> bool {
     let mut modified = false;
     ui.horizontal(|ui| {
@@ -472,6 +484,7 @@ fn token_style_edit(style: &mut TokenStyle, ui: &mut egui::Ui) -> bool {
     modified
 }
 
+/// Renders a [TokenType] selector dropdown
 fn token_type_sel(idx: usize, token_type: &mut TokenType, ui: &mut egui::Ui) -> (bool, bool) {
     let mut delete = false;
     let mut modified = false;
@@ -527,17 +540,19 @@ fn token_type_sel(idx: usize, token_type: &mut TokenType, ui: &mut egui::Ui) -> 
     (modified, delete)
 }
 
+/// Renders [CharEditStroke] customization settings
 fn stroke_style_edit(stroke: &mut CharEditStroke, ui: &mut egui::Ui) -> bool {
     let mut modified = false;
     ui.horizontal(|ui| {
-        modified |= ui.color_spec_edit(&mut stroke.color).changed();
         modified |= ui
             .add(egui::DragValue::new(&mut stroke.width).speed(0.1))
             .changed();
+        modified |= ui.color_spec_edit(&mut stroke.color).changed();
     });
     modified
 }
 
+/// Renders [CharEditNodeTheme] customization settings
 fn node_style_edit(node: &mut CharEditNodeTheme, ui: &mut egui::Ui, id: &str) -> bool {
     let mut modified = false;
     ui.horizontal(|ui| {

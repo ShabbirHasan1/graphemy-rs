@@ -2,6 +2,9 @@ use std::str::FromStr;
 
 use serde::{de::Visitor, Deserialize, Serialize};
 
+/// A color definition without transparency.
+///
+/// Uses custom [serde] implementations to serialize as a hexadecimal string to make theme files more human-readable
 #[derive(Debug, Clone, Copy)]
 pub struct ColorSpec {
     pub r: u8,

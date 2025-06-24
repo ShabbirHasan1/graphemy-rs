@@ -74,6 +74,7 @@ impl SaveToToml for HighlightingStyle {
     }
 }
 
+/// Token style options to store in themes
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TokenStyle {
     pub color: ColorSpec,
@@ -87,6 +88,7 @@ pub struct TokenStyle {
 }
 
 impl TokenStyle {
+    /// Generates an [egui::TextFormat] with the appropriate settings
     pub fn build(&self, size: f32) -> egui::TextFormat {
         let font_id = if self.bold {
             egui::FontId::new(size, egui::FontFamily::Name("dejavumono_bold".into()))
@@ -216,6 +218,7 @@ impl HighlightingStyle {
     }
 }
 
+/// A [HighlightingStyle] converted to types usable by egui
 #[derive(Debug, Clone)]
 pub struct Highlighter {
     name: String,
@@ -226,6 +229,7 @@ pub struct Highlighter {
 }
 
 impl Highlighter {
+    /// Builds the highlighter style
     pub fn build(style: HighlightingStyle, size: f32) -> Self {
         Self {
             name: style.name,

@@ -12,6 +12,7 @@ use crate::{
 mod style;
 use style::*;
 
+/// The preferences window state
 pub struct PreferencesWindow {
     open: bool,
     local_state: Preferences,
@@ -24,6 +25,7 @@ pub struct PreferencesWindow {
     char_edit_theme_files: Vec<(String, PathBuf)>,
 }
 
+/// Tabs in the preferences window
 #[derive(Debug, PartialEq, Eq)]
 enum PreferencesTab {
     Behavior,
@@ -31,6 +33,7 @@ enum PreferencesTab {
 }
 
 impl PreferencesWindow {
+    /// initializes the window
     pub fn new() -> Self {
         let theme_files = UiOverrides::find_files();
         let syntax_theme_files = HighlightingStyle::find_files();
@@ -48,6 +51,7 @@ impl PreferencesWindow {
         }
     }
 
+    /// Opens the window
     pub fn open(&mut self) {
         if !self.open {
             if let Ok(prefs) = PREFERENCES.read() {
@@ -75,6 +79,7 @@ impl PreferencesWindow {
         }
     }
 
+    /// Renders the window
     pub fn show(&mut self, ctx: &egui::Context) {
         if !self.open {
             return;
@@ -188,6 +193,7 @@ impl PreferencesWindow {
         self.open &= open;
     }
 
+    /// Renders the behavior settings tab
     fn show_behavior(&mut self, ui: &mut egui::Ui) {
         ui.label_with_info("Always Save to File", "If this setting is disabled, saving components such as characters and parsing rules does not automatically save the file");
         self.modified |= ui

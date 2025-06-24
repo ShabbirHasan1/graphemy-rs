@@ -10,6 +10,7 @@ use crate::{
 
 use super::SaveToToml;
 
+/// A base color theme
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub enum ColorTheme {
     #[default]
@@ -18,6 +19,7 @@ pub enum ColorTheme {
 }
 
 impl ColorTheme {
+    /// Creates an [egui::Visuals] customized to the base color theme
     pub fn make_egui(&self) -> egui::Visuals {
         let mut base = match self {
             Self::Dark => egui::Visuals::dark(),
@@ -41,6 +43,7 @@ impl ColorTheme {
     }
 }
 
+/// Syntax highlighting theme sources
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub enum SyntaxTheme {
     #[default]
@@ -53,9 +56,8 @@ impl SyntaxTheme {
     pub fn is_default(&self) -> bool {
         matches!(self, Self::Default)
     }
-}
 
-impl SyntaxTheme {
+    /// Gets the appropriate source data and generates a theme
     pub fn build(&self, base: ColorTheme) -> HighlightingStyle {
         match self {
             SyntaxTheme::Default => HighlightingStyle::default(base),
@@ -67,6 +69,7 @@ impl SyntaxTheme {
     }
 }
 
+/// Character structure editor theme sources
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub enum StructureTheme {
     #[default]
@@ -80,6 +83,7 @@ impl StructureTheme {
         matches!(self, Self::Default)
     }
 
+    /// Gets the appropriate source data and generates a theme
     pub fn build(&self, base: ColorTheme) -> CharEditTheme {
         match self {
             Self::Default => CharEditTheme::new(base),
@@ -91,6 +95,7 @@ impl StructureTheme {
     }
 }
 
+/// Colors to customize [egui::style::WidgetVisuals]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WidgetTheme {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -104,6 +109,7 @@ pub struct WidgetTheme {
 }
 
 impl WidgetTheme {
+    /// Applies the defined colors to the given instance
     fn apply(&self, to: &mut egui::style::WidgetVisuals) {
         if let Some(bg_fill) = self.bg_fill {
             to.bg_fill = bg_fill.into();
@@ -119,6 +125,7 @@ impl WidgetTheme {
         }
     }
 
+    /// Returns `true` if no colors are defined
     fn is_empty(&self) -> bool {
         self.bg_fill.is_none()
             && self.weak_bg_fill.is_none()
@@ -127,6 +134,7 @@ impl WidgetTheme {
     }
 }
 
+/// Colors to customize [egui::Visuals]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UiOverrides {
     pub name: String,
@@ -166,6 +174,7 @@ pub struct UiOverrides {
 }
 
 impl UiOverrides {
+    /// Applies the defined colors to the given instance
     fn apply(&self, to: &mut egui::Visuals) {
         if let Some(faint_bg) = self.faint_bg {
             to.faint_bg_color = faint_bg.into();
@@ -208,6 +217,7 @@ impl UiOverrides {
         self.widget_open.apply(&mut to.widgets.open);
     }
 
+    /// Generates an empty theme with the given base
     fn new(base: ColorTheme) -> Self {
         Self {
             name: "default".to_string(),
@@ -232,6 +242,7 @@ impl SaveToToml for UiOverrides {
     }
 }
 
+/// UI theme sources
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum UiTheme {
     Base(ColorTheme),
@@ -246,6 +257,7 @@ impl Default for UiTheme {
 }
 
 impl UiTheme {
+    /// builds the theme from the source
     pub fn build(&self) -> UiOverrides {
         match self {
             Self::Base(base) => UiOverrides::new(*base),
@@ -257,6 +269,7 @@ impl UiTheme {
     }
 }
 
+/// Style preferences for UI, character editor, and syntax highlighting
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StylePrefs {
     pub theme: UiTheme,
@@ -274,6 +287,7 @@ pub struct StylePrefs {
     pub overrides: Option<UiOverrides>,
 }
 
+/// Helper for serde default behavior
 fn default_code_font_size() -> f32 {
     12.0
 }
@@ -293,6 +307,7 @@ impl Default for StylePrefs {
 }
 
 impl StylePrefs {
+    /// Gets the base UI theme
     pub fn theme_base(&self) -> ColorTheme {
         match &self.theme {
             UiTheme::Base(base) => *base,
@@ -306,6 +321,7 @@ impl StylePrefs {
         }
     }
 
+    /// Generates [egui::Visuals] for the configured UI theme
     pub fn make_egui(&self) -> egui::Visuals {
         match self.theme {
             UiTheme::Base(base) => base.make_egui(),
@@ -317,6 +333,7 @@ impl StylePrefs {
         }
     }
 
+    /// Gets the character structure editor background color
     pub fn get_editor_bg(&self) -> egui::Color32 {
         match &self.highlighter {
             Some(hl) => hl.editor_bg,

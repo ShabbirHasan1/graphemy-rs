@@ -11,13 +11,18 @@ use crate::{syntax::Highlighter, windows::char_editor::theme::CharEditTheme};
 mod style;
 pub use style::*;
 
+/// A trait to unify config files which can be saved to toml and allow multiple profiles to be saved.
 pub trait SaveToToml: Serialize + DeserializeOwned {
+    /// Adds the type-specific directory to the path to which the file should be saved
     fn dir_path(path: &mut PathBuf);
 
+    /// Returns a mutable reference to the name for editing
     fn name_mut(&mut self) -> &mut String;
 
+    /// Returns a reference to the name for saving
     fn name(&self) -> &str;
 
+    /// Saves the file to the path determined by `dir_path()` and `name()`.
     fn save(&self) {
         dirs::config_dir()
             .map(|mut path| {
@@ -36,6 +41,7 @@ pub trait SaveToToml: Serialize + DeserializeOwned {
             .flatten();
     }
 
+    /// Loads the data from a toml file
     fn load(path: &Path) -> Option<Self> {
         let mut stringbuf = String::new();
         std::fs::File::open(path)
@@ -45,6 +51,7 @@ pub trait SaveToToml: Serialize + DeserializeOwned {
         toml::de::from_str(&stringbuf).ok()
     }
 
+    /// Finds all valid files in the directory defined by `dir_path()`
     fn find_files() -> Vec<(String, PathBuf)> {
         dirs::config_dir()
             .map(|mut path| {
@@ -65,6 +72,7 @@ pub trait SaveToToml: Serialize + DeserializeOwned {
     }
 }
 
+/// Wrapper struct for all preferences
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
     pub behavior: BehaviorPrefs,
@@ -90,6 +98,7 @@ impl Default for Preferences {
 }
 
 impl Preferences {
+    /// Loads preferences from toml using [dirs::config_dir]`/graphemy/preferences.toml`
     pub fn load() -> Self {
         let mut prefs: Preferences = dirs::config_dir()
             .map(|mut path| {
@@ -118,6 +127,7 @@ impl Preferences {
         prefs
     }
 
+    /// Saves the preferences
     pub fn save(&mut self) {
         self.style.highlighter = Some(Highlighter::build(
             self.style
@@ -143,18 +153,22 @@ impl Preferences {
         });
     }
 
+    /// Returns the pregenerated syntax highlighting style
     pub fn get_highlighter(&self) -> &Highlighter {
         self.style.highlighter.as_ref().unwrap()
     }
 
+    /// Returns the pregenerated character editor theme
     pub fn get_char_edit_theme(&self) -> &CharEditTheme {
         self.style.char_edit_theme_built.as_ref().unwrap()
     }
 }
 
+/// A global reference to the current preferences
 pub static PREFERENCES: LazyLock<RwLock<Preferences>> =
     LazyLock::new(|| RwLock::new(Preferences::load()));
 
+/// Behavior preferences
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BehaviorPrefs {
     pub open_in_window: TabTypes<bool>,
@@ -170,6 +184,8 @@ impl Default for BehaviorPrefs {
     }
 }
 
+/// A parametrized type to define per tab type preferences.
+/// Currently only used for open in window settings
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct TabTypes<T: Default> {
     pub char_edit: T,
