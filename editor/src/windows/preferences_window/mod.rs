@@ -122,6 +122,14 @@ impl PreferencesWindow {
                         {
                             self.open = false;
                         }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                            if ui.button("Open Config Folder").clicked() {
+                                dirs::config_dir().map(|mut dir| {
+                                    dir.push("graphemy");
+                                    let _ = open::that_detached(dir);
+                                });
+                            }
+                        });
                     });
                 });
                 if save {
