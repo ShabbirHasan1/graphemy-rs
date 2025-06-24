@@ -14,7 +14,7 @@ pub(super) struct ExportModal {
     height: u32,
     format: OutputFormat,
     filename: PathBuf,
-    file_dialog: Option<egui_file::FileDialog>,
+    file_dialog: Option<egui_file_dialog::FileDialog>,
 }
 
 /// Description of the output format to use
@@ -22,6 +22,22 @@ pub(super) struct ExportModal {
 enum OutputFormat {
     Svg,
     Png,
+}
+
+impl OutputFormat {
+    pub fn description(&self) -> &'static str {
+        match self {
+            OutputFormat::Svg => "SVG files",
+            OutputFormat::Png => "PNG files",
+        }
+    }
+
+    pub fn extension(&self) -> &'static str {
+        match self {
+            OutputFormat::Svg => "svg",
+            OutputFormat::Png => "png",
+        }
+    }
 }
 
 impl ExportModal {
@@ -56,15 +72,12 @@ impl ExportModal {
         let mut update_fn = false;
         let mut open = true;
         if let Some(dialog) = &mut self.file_dialog {
-            util::blackout(ctx);
-            dialog.show(ctx);
-            if dialog.selected() {
-                if let Some(new_fn) = dialog.path() {
-                    self.filename = new_fn.to_path_buf();
-                    update_fn = true;
-                }
+            dialog.update(ctx);
+            if matches!(dialog.state(), egui_file_dialog::DialogState::Cancelled) {
                 self.file_dialog = None;
-            } else if !dialog.visible() {
+            } else if let Some(new_fn) = dialog.take_picked() {
+                self.filename = new_fn.to_path_buf();
+                update_fn = true;
                 self.file_dialog = None;
             }
         } else {
@@ -89,16 +102,21 @@ impl ExportModal {
                             .parent()
                             .unwrap_or(std::env::current_dir().unwrap_or_default().as_path())
                             .to_path_buf();
-                        let mut dialog = egui_file::FileDialog::save_file(Some(dir))
+                        let mut dialog = egui_file_dialog::FileDialog::new()
                             .id("export_select_file")
-                            .default_filename(filename)
-                            .keep_on_top(true)
-                            .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0))
-                            .show_files_filter(Box::new(|p| {
-                                p.extension().is_some_and(|e| e == "svg")
-                                    || p.extension().is_some_and(|e| e == "png")
-                            }));
-                        dialog.open();
+                            .initial_directory(dir)
+                            .default_file_name(filename)
+                            .as_modal(true)
+                            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+                            .fixed_pos(ctx.screen_rect().center())
+                            .add_file_filter_extensions(
+                                self.format.description(),
+                                vec![self.format.extension()],
+                            )
+                            .default_file_filter(self.format.description())
+                            .add_save_extension(self.format.description(), self.format.extension())
+                            .default_save_extension(self.format.description());
+                        dialog.save_file();
                         self.file_dialog = Some(dialog);
                     }
                 });

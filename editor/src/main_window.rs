@@ -507,6 +507,7 @@ impl App for MainWindow {
                                 Some(self.session.recent_path().into()),
                                 false,
                                 modified_windows,
+                                ctx,
                             );
                         }
                         if ui.button("Exit").clicked() {

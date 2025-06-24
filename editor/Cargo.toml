@@ -10,7 +10,6 @@ graphemy = { path = "../core", features = ["render"]}
 graphemy_syntax = { path = "../syntax" }
 egui = "0.31.1"
 eframe = "0.31.1"
-egui_file = "0.22.1"
 egui_extras = "0.31.1"
 glam = { version = "0.30.0", features = ["serde"] }
 thiserror = "2.0.11"
@@ -29,3 +28,4 @@ egui_dock = "0.16.0"
 lru = "0.14.0"
 ron = "0.8"
 open = "5.3.2"
+egui-file-dialog = "0.10.0"

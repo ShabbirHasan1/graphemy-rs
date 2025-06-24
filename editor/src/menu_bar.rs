@@ -45,6 +45,7 @@ pub fn show(
                         Some(session.recent_path().into()),
                         modified,
                         modified_windows,
+                        ctx,
                     );
                     ui.close_menu();
                 }
@@ -63,7 +64,7 @@ pub fn show(
                         ui.close_menu();
                     }
                     if ui.small_button("Save As").clicked() {
-                        save_load.save_as(cur_filename);
+                        save_load.save_as(cur_filename, ctx);
                         ui.close_menu();
                     }
                     if ui.small_button("Close").clicked() {

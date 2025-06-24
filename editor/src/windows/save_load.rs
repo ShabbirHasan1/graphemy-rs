@@ -30,9 +30,9 @@ pub enum SaveLoadState {
     /// Saving the currently open file
     Save,
     /// Saving the currently open file under a new name
-    SaveAs(egui_file::FileDialog, Option<NextAction>),
+    SaveAs(FileDialogCustom, Option<NextAction>),
     /// Loading a new file
-    Load(egui_file::FileDialog),
+    Load(FileDialogCustom),
     /// Loading a file from a preset path, used for recent files links
     LoadFrom(PathBuf),
     /// Displaying an error dialog notifying the user that the file could not be loaded
@@ -125,11 +125,10 @@ impl SaveLoadState {
                                     self.go_next(Some(next.clone()), ctx, cur_file, cur_filename);
                                 }
                                 (Some(_), None) => {
-                                    let mut dialog = egui_file::FileDialog::save_file(Some(
-                                        session.recent_path().into(),
-                                    ))
-                                    .apply_settings();
-                                    dialog.open();
+                                    let dialog = FileDialogCustom::save_file(
+                                        Some(session.recent_path().into()),
+                                        ctx,
+                                    );
                                     *self = Self::SaveAs(dialog, Some(next.clone()));
                                 }
                                 _ => {
@@ -161,48 +160,41 @@ impl SaveLoadState {
                     cur_file.as_mut().map(|sf| sf.clear_modified());
                     *self = Self::Idle;
                 } else {
-                    let mut dialog = egui_file::FileDialog::save_file(None).apply_settings();
-                    dialog.open();
+                    let dialog = FileDialogCustom::save_file(None, ctx);
                     *self = Self::SaveAs(dialog, None);
                 }
             }
             Self::SaveAs(dialog, next) => {
-                util::blackout(ctx);
-                if dialog.show(ctx).selected() {
-                    if let Some(filename) = dialog.path() {
-                        let mut filename = filename.to_path_buf();
-                        filename.set_extension("gmy");
-                        *cur_filename = Some(filename.clone());
-                        let _ = cur_file.as_ref().unwrap().borrow().save(&filename);
-                        session.access_file(&filename);
-                        cur_file.as_mut().map(|sf| sf.clear_modified());
-                        let next = next.clone();
-                        self.go_next(next, ctx, cur_file, cur_filename);
-                    } else {
-                        *self = Self::Idle;
-                    }
-                } else if !dialog.visible() {
+                dialog.show(ctx);
+                if dialog.cancelled() {
                     *self = Self::Idle;
+                } else if let Some(filename) = dialog.take_picked() {
+                    let mut filename = filename.to_path_buf();
+                    filename.set_extension("gmy");
+                    *cur_filename = Some(filename.clone());
+                    let _ = cur_file.as_ref().unwrap().borrow().save(&filename);
+                    session.access_file(&filename);
+                    cur_file.as_mut().map(|sf| sf.clear_modified());
+                    let next = next.clone();
+                    self.go_next(next, ctx, cur_file, cur_filename);
                 }
             }
             Self::Load(dialog) => {
-                util::blackout(ctx);
-                if dialog.show(ctx).selected() {
-                    if let Some(filename) = dialog.path() {
-                        let filename_buf = filename.to_path_buf();
-                        match SaveFile::load(&filename_buf) {
-                            Ok(mut savefile) => {
-                                savefile.characters.repair();
-                                *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
-                                session.access_file(&filename_buf);
-                                *cur_filename = Some(filename_buf);
-                                *self = Self::Restore;
-                            }
-                            Err(e) => *self = Self::LoadFailed(e),
-                        }
-                    }
-                } else if !dialog.visible() {
+                dialog.show(ctx);
+                if dialog.cancelled() {
                     *self = Self::Idle;
+                } else if let Some(filename) = dialog.take_picked() {
+                    let filename_buf = filename.to_path_buf();
+                    match SaveFile::load(&filename_buf) {
+                        Ok(mut savefile) => {
+                            savefile.characters.repair();
+                            *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
+                            session.access_file(&filename_buf);
+                            *cur_filename = Some(filename_buf);
+                            *self = Self::Restore;
+                        }
+                        Err(e) => *self = Self::LoadFailed(e),
+                    }
                 }
             }
             Self::LoadFrom(filename) => {
@@ -266,8 +258,7 @@ impl SaveLoadState {
             Some(NextAction::Load) => {
                 *cur_file = None;
                 *cur_filename = None;
-                let mut dialog = egui_file::FileDialog::open_file(None).apply_settings();
-                dialog.open();
+                let dialog = FileDialogCustom::open_file(None, ctx);
                 *self = Self::Load(dialog)
             }
             Some(NextAction::LoadFrom(filename)) => {
@@ -321,9 +312,8 @@ impl SaveLoadState {
     }
 
     /// Opens a dialog to save the current file under a new name
-    pub fn save_as(&mut self, cur_name: &Option<std::path::PathBuf>) {
-        let mut dialog = egui_file::FileDialog::save_file(cur_name.clone()).apply_settings();
-        dialog.open();
+    pub fn save_as(&mut self, cur_name: &Option<std::path::PathBuf>, ctx: &egui::Context) {
+        let dialog = FileDialogCustom::save_file(cur_name.clone(), ctx);
         *self = Self::SaveAs(dialog, None);
     }
 
@@ -333,14 +323,19 @@ impl SaveLoadState {
     }
 
     /// Opens a dialog to select a file to load
-    pub fn load(&mut self, initial_path: Option<PathBuf>, modified: bool, modified_windows: bool) {
+    pub fn load(
+        &mut self,
+        initial_path: Option<PathBuf>,
+        modified: bool,
+        modified_windows: bool,
+        ctx: &egui::Context,
+    ) {
         if modified_windows {
             *self = Self::ModifiedWindows(NextAction::Load)
         } else if modified {
             *self = Self::SaveOnClose(NextAction::Load)
         } else {
-            let mut dialog = egui_file::FileDialog::open_file(initial_path).apply_settings();
-            dialog.open();
+            let dialog = FileDialogCustom::open_file(initial_path, ctx);
             *self = Self::Load(dialog)
         }
     }
@@ -368,20 +363,49 @@ impl SaveLoadState {
     }
 }
 
-/// A helper trait to allow conveniently applying custom settings to all file dialogs
-trait FileDialogCustom {
-    /// Applies keep on top, force center, and extension filter settings
-    fn apply_settings(self) -> egui_file::FileDialog;
-}
+pub(crate) struct FileDialogCustom(egui_file_dialog::FileDialog);
 
-impl FileDialogCustom for egui_file::FileDialog {
-    fn apply_settings(self) -> egui_file::FileDialog {
-        self.keep_on_top(true)
-            .anchor(egui::Align2::CENTER_CENTER, (0.0, 0.0))
-            .show_files_filter(Box::new(|p| {
-                p.extension().is_some_and(|e| e == "gmy")
-                    || p.extension().is_some_and(|e| e == "ron")
-                    || p.extension().is_none()
-            }))
+impl FileDialogCustom {
+    fn new(dir: Option<PathBuf>, ctx: &egui::Context) -> Self {
+        let initial_dir = if let Some(path) = dir {
+            path
+        } else {
+            std::env::current_dir().unwrap_or_default()
+        };
+        let dialog = egui_file_dialog::FileDialog::new()
+            .as_modal(true)
+            .initial_directory(initial_dir)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .fixed_pos(ctx.screen_rect().center())
+            .add_file_filter_extensions("Graphemy Projects", vec!["gmy"])
+            .add_file_filter_extensions("Legacy Projects", vec!["ron"])
+            .default_file_filter("Graphemy Projects")
+            .add_save_extension("Graphemy Project", "gmy")
+            .default_save_extension("Graphemy Project");
+        Self(dialog)
+    }
+
+    pub fn open_file(dir: Option<PathBuf>, ctx: &egui::Context) -> Self {
+        let mut dialog = Self::new(dir, ctx);
+        dialog.0.pick_file();
+        dialog
+    }
+
+    pub fn save_file(dir: Option<PathBuf>, ctx: &egui::Context) -> Self {
+        let mut dialog = Self::new(dir, ctx);
+        dialog.0.save_file();
+        dialog
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) {
+        self.0.update(ctx);
+    }
+
+    pub fn cancelled(&self) -> bool {
+        matches!(self.0.state(), egui_file_dialog::DialogState::Cancelled)
+    }
+
+    pub fn take_picked(&mut self) -> Option<PathBuf> {
+        self.0.take_picked()
     }
 }
