@@ -1,3 +1,5 @@
+use crate::util::GmyWidgets;
+
 use super::SelComponent;
 use graphemy::character::*;
 
@@ -27,8 +29,8 @@ pub(super) fn show(
     compact: bool,
 ) -> Option<CompPanelCommand> {
     let mut ret = None;
-    let min_width = if compact { 25.0 } else { 100.0 };
-    let max_width = if compact { 25.0 } else { 200.0 };
+    let min_width = if compact { 35.0 } else { 115.0 };
+    let max_width = if compact { 35.0 } else { 200.0 };
     egui::SidePanel::right(format!("editor_side_panel_{}", id))
         .resizable(true)
         .min_width(min_width)
@@ -154,17 +156,29 @@ pub(super) fn show(
                 egui::Layout::left_to_right(egui::Align::Center)
             };
             ui.with_layout(layout, |ui| {
-                if ui.button("p").on_hover_text("add new path").clicked() {
+                if ui
+                    .square_button(egui::RichText::new("☡").size(11.0))
+                    .on_hover_text("add new path")
+                    .clicked()
+                {
                     ret = Some(CompPanelCommand::Create(CreateCommand::Path));
                 };
-                if ui.button("c").on_hover_text("add new container").clicked() {
+                if ui
+                    .square_button(egui::RichText::new("◫").size(11.0))
+                    .on_hover_text("add new container")
+                    .clicked()
+                {
                     ret = Some(CompPanelCommand::Create(CreateCommand::Container));
                 };
-                if ui.button("r").on_hover_text("add new reference").clicked() {
+                if ui
+                    .square_button("◻")
+                    .on_hover_text("add new reference")
+                    .clicked()
+                {
                     ret = Some(CompPanelCommand::Create(CreateCommand::Reference));
                 };
                 if ui
-                    .button("n")
+                    .square_button("→")
                     .on_hover_text("add new next position")
                     .clicked()
                 {

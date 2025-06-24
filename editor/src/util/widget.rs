@@ -18,6 +18,8 @@ pub trait GmyWidgets {
     fn color_spec_edit_opt(&mut self, color_spec: Option<&mut ColorSpec>) -> Response;
     /// a label with some added space after it to try to create consistent alignment
     fn fixed_width_label(&mut self, text: impl Into<WidgetText>, width: f32);
+    /// a fixed size (18x18) square button for easy layout consistency
+    fn square_button(&mut self, text: impl Into<WidgetText>) -> Response;
 }
 
 impl GmyWidgets for egui::Ui {
@@ -67,5 +69,8 @@ impl GmyWidgets for egui::Ui {
     fn fixed_width_label(&mut self, text: impl Into<WidgetText>, width: f32) {
         let resp = self.label(text);
         self.allocate_space(((width - resp.rect.size().x).max(0.0), 0.0).into());
+    }
+    fn square_button(&mut self, text: impl Into<WidgetText>) -> Response {
+        self.add(egui::Button::new(text).min_size((18.0, 18.0).into()))
     }
 }

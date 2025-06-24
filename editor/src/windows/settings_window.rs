@@ -7,7 +7,7 @@ use graphemy::{
 
 use crate::{
     file_handle::FileHandle,
-    util::{self, CloseHandler},
+    util::{self, CloseHandler, GmyWidgets},
 };
 
 /// The settings window state
@@ -257,10 +257,7 @@ impl SettingsWindow {
                     ui.end_row();
                     let mut queue_delete = None;
                     for (idx, (name, stroke)) in &mut self.strokes_local.iter_mut().enumerate() {
-                        if ui
-                            .add(egui::Button::new("-").min_size((18.0, 18.0).into()))
-                            .clicked()
-                        {
+                        if ui.square_button("-").clicked() {
                             queue_delete = Some(idx);
                         };
                         self.modified |= ui
@@ -316,10 +313,7 @@ impl SettingsWindow {
                         self.strokes_local.remove(idx);
                         self.modified = true;
                     }
-                    if ui
-                        .add(egui::Button::new("+").min_size((15.0, 15.0).into()))
-                        .clicked()
-                    {
+                    if ui.square_button("+").clicked() {
                         let mut name = "new".to_string();
                         let mut count = 1;
                         while self
@@ -344,7 +338,7 @@ impl SettingsWindow {
                 .show(ui, |ui| {
                     let mut queue_delete = None;
                     for (idx, (name, pen)) in &mut self.pens_local.iter_mut().enumerate() {
-                        if ui.button("-").clicked() {
+                        if ui.square_button("-").clicked() {
                             queue_delete = Some(idx);
                         };
                         self.modified |= ui
@@ -371,7 +365,7 @@ impl SettingsWindow {
                         self.pens_local.remove(idx);
                         self.modified = true;
                     }
-                    if ui.button("+").clicked() {
+                    if ui.square_button("+").clicked() {
                         let mut name = "new".to_string();
                         let mut count = 1;
                         while self

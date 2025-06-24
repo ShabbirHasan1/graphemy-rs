@@ -221,7 +221,7 @@ impl PreferencesWindow {
                         tokens.remove(idx);
                         self.modified = true;
                     }
-                    if ui.add_sized((18.0, 18.0), egui::Button::new("+")).clicked() {
+                    if ui.square_button("+").clicked() {
                         tokens.push((TokenType::Default, TokenStyle::from(ColorSpec::white())));
                         self.modified = true;
                     }
@@ -489,7 +489,7 @@ fn token_type_sel(idx: usize, token_type: &mut TokenType, ui: &mut egui::Ui) -> 
     let mut delete = false;
     let mut modified = false;
     ui.horizontal(|ui| {
-        delete = ui.add_sized((18.0, 18.0), egui::Button::new("-")).clicked();
+        delete = ui.square_button("-").clicked();
         let mut type_sel = match token_type {
             TokenType::Default => 0,
             TokenType::Variable => 1,

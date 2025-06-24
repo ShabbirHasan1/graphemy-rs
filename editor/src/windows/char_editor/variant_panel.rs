@@ -40,10 +40,10 @@ pub(super) fn show_selector(
                 for (idx, var) in variants.iter().enumerate() {
                     let first = idx == 0;
                     let last = idx == num_variants - 1;
-                    if ui.add_enabled(!first, egui::Button::new("^")).clicked() {
+                    if ui.add_enabled(!first, egui::Button::new("▲")).clicked() {
                         swap = Some((idx, idx - 1));
                     }
-                    if ui.add_enabled(!last, egui::Button::new("v")).clicked() {
+                    if ui.add_enabled(!last, egui::Button::new("▼")).clicked() {
                         swap = Some((idx, idx + 1));
                     }
                     if ui

@@ -162,24 +162,36 @@ impl ParserEditor {
             });
         let num_rules = self.savefile.borrow().parser.rules.len();
         ui.horizontal(|ui| {
-            if ui.button("b").on_hover_text("add new basic rule").clicked() {
+            if ui
+                .square_button("B")
+                .on_hover_text("add new basic rule")
+                .clicked()
+            {
                 self.new_rule(ParseRuleType::SubString, false);
             };
-            if ui.button("r").on_hover_text("add new regex rule").clicked() {
+            if ui
+                .square_button("R")
+                .on_hover_text("add new regex rule")
+                .clicked()
+            {
                 self.new_rule(ParseRuleType::RegEx, false);
             };
-            if ui.button("e").on_hover_text("add new EBNF rule").clicked() {
+            if ui
+                .square_button("G")
+                .on_hover_text("add new EBNF rule")
+                .clicked()
+            {
                 self.new_rule(ParseRuleType::Ebnf, false);
             };
             if ui
-                .button("s")
+                .square_button("S")
                 .on_hover_text("add new script rule")
                 .clicked()
             {
                 self.new_rule(ParseRuleType::Script, false);
             };
             if ui
-                .button("n")
+                .square_button("#")
                 .on_hover_text("add new number rule")
                 .clicked()
             {
@@ -187,14 +199,14 @@ impl ParserEditor {
             };
         });
         ui.horizontal(|ui| {
-            if ui.button("^").on_hover_text("move up").clicked() {
+            if ui.square_button("▲").on_hover_text("move up").clicked() {
                 if let Some(idx) = self.sel_rule {
                     if idx > 0 && idx < num_rules {
                         self.swap(idx, idx - 1, false);
                     }
                 }
             };
-            if ui.button("v").on_hover_text("move down").clicked() {
+            if ui.square_button("▼").on_hover_text("move down").clicked() {
                 if let Some(idx) = self.sel_rule {
                     if idx < (num_rules - 1) {
                         self.swap(idx, idx + 1, false)
