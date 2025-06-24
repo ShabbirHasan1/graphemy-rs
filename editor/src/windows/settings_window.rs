@@ -134,13 +134,13 @@ impl SettingsWindow {
                 }
             })
         });
-        match self.active_tab {
+        egui::CentralPanel::default().show_inside(ui, |ui| match self.active_tab {
             SettingsTab::Metadata => self.show_metadata(ui),
             SettingsTab::General => self.show_general(ui),
             SettingsTab::Stroke => self.show_stroke(ui),
             SettingsTab::Typeset => self.show_typeset(ui),
             SettingsTab::Editor => self.show_editor(ui),
-        }
+        });
         if self.try_close.update(ui, "Settings", true) {
             self.save();
         }

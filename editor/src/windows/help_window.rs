@@ -95,104 +95,107 @@ impl HelpWindow {
                             ui.selectable_value(&mut self.page, HelpPage::About, "About");
                         })
                     });
-                egui::scroll_area::ScrollArea::vertical().show(ui, |ui| {
-                    match self.page {
-                        HelpPage::Intro => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/intro.md"
-                            );
+                egui::CentralPanel::default().show_inside(ui, |ui| {
+                    egui::scroll_area::ScrollArea::vertical().show(ui, |ui| {
+                        match self.page {
+                            HelpPage::Intro => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/intro.md"
+                                );
+                            }
+                            HelpPage::Parsing(None) => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/parser.md"
+                                );
+                            }
+                            HelpPage::Parsing(Some(ParsingSubPage::Ebnf)) => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/ebnf.md"
+                                );
+                            }
+                            HelpPage::Parsing(Some(ParsingSubPage::Script)) => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/scripting.md"
+                                );
+                            }
+                            HelpPage::Parsing(Some(ParsingSubPage::Number)) => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/number_parser.md"
+                                );
+                            }
+                            HelpPage::CharDef => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/char_def.md"
+                                );
+                            }
+                            HelpPage::Expressions => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/expressions.md"
+                                );
+                            }
+                            HelpPage::CharEdit => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/char_editor.md"
+                                );
+                            }
+                            HelpPage::Typeset => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/typeset.md"
+                                );
+                            }
+                            HelpPage::Charts => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/charts.md"
+                                );
+                            }
+                            HelpPage::Settings => {
+                                egui_commonmark::commonmark_str!(
+                                    ui,
+                                    &mut self.cache,
+                                    "docs/settings.md"
+                                );
+                            }
+                            HelpPage::About => {
+                                let pkg_version = env!("CARGO_PKG_VERSION");
+                                egui_commonmark::CommonMarkViewer::new().show(
+                                    ui,
+                                    &mut self.cache,
+                                    format!(
+                                        "# Graphemy\n\
+                                        version {pkg_version}\n\n\
+                                        created by zhuriel\n\n\
+                                        This is an early beta release. In the likely case you encounter issues, \
+                                        contact me via the [Codeberg repository](https://codeberg.org/zhuriel/graphemy), \
+                                        [Bluesky](https://bsky.app/profile/zhuriel.bsky.social), or Discord."
+                                    )
+                                    .as_str(),
+                                );
+                            }
                         }
-                        HelpPage::Parsing(None) => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/parser.md"
-                            );
-                        }
-                        HelpPage::Parsing(Some(ParsingSubPage::Ebnf)) => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/ebnf.md"
-                            );
-                        }
-                        HelpPage::Parsing(Some(ParsingSubPage::Script)) => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/scripting.md"
-                            );
-                        }
-                        HelpPage::Parsing(Some(ParsingSubPage::Number)) => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/number_parser.md"
-                            );
-                        }
-                        HelpPage::CharDef => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/char_def.md"
-                            );
-                        }
-                        HelpPage::Expressions => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/expressions.md"
-                            );
-                        }
-                        HelpPage::CharEdit => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/char_editor.md"
-                            );
-                        }
-                        HelpPage::Typeset => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/typeset.md"
-                            );
-                        }
-                        HelpPage::Charts => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/charts.md"
-                            );
-                        }
-                        HelpPage::Settings => {
-                            egui_commonmark::commonmark_str!(
-                                ui,
-                                &mut self.cache,
-                                "docs/settings.md"
-                            );
-                        }
-                        HelpPage::About => {
-                            let pkg_version = env!("CARGO_PKG_VERSION");
-                            egui_commonmark::CommonMarkViewer::new().show(
-                                ui,
-                                &mut self.cache,
-                                format!(
-                                    "# Graphemy\n\
-                                    version {pkg_version}\n\n\
-                                    created by zhuriel\n\n\
-                                    This is an early beta release. In the likely case you encounter issues, \
-                                    contact me via the [Codeberg repository](https://codeberg.org/zhuriel/graphemy), \
-                                    [Bluesky](https://bsky.app/profile/zhuriel.bsky.social), or Discord."
-                                )
-                                .as_str(),
-                            );
-                        }
-                    }
-                    ui.allocate_space((ui.available_width() - 5.0, ui.available_height()).into());
+                        ui.allocate_space((ui.available_width(), ui.available_height()).into());
+                    });
                 });
+                ui.allocate_space(ui.available_size());
             });
     }
 

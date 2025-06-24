@@ -254,21 +254,23 @@ impl CharEditor {
             None
         };
 
-        self.structure_edit.show(
-            ui,
-            comp_panel_cmd,
-            path_command,
-            &mut self
-                .character
-                .variants
-                .get_mut(self.sel_variant)
-                .unwrap()
-                .structure,
-            &mut self.sel_component,
-            &self.savefile.borrow().settings,
-            self.focused,
-            &mut self.modified,
-        );
+        egui::CentralPanel::default().show_inside(ui, |ui| {
+            self.structure_edit.show(
+                ui,
+                comp_panel_cmd,
+                path_command,
+                &mut self
+                    .character
+                    .variants
+                    .get_mut(self.sel_variant)
+                    .unwrap()
+                    .structure,
+                &mut self.sel_component,
+                &self.savefile.borrow().settings,
+                self.focused,
+                &mut self.modified,
+            );
+        });
         if self
             .try_close
             .update(ui, &format!("Character \"{}\"", self.char_name), false)

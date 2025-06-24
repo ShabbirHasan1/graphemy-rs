@@ -81,13 +81,8 @@ impl StructureEditor {
             .map(|prefs| prefs.get_char_edit_theme().clone())
             .unwrap_or(CharEditTheme::new(crate::preferences::ColorTheme::Dark));
 
-        let (response, painter) = ui.allocate_painter(
-            egui::Vec2::new(
-                ui.available_width() - 5.0,
-                (ui.available_height() - 5.0).max(0.0),
-            ),
-            egui::Sense::click_and_drag(),
-        );
+        let (response, painter) =
+            ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
         painter.rect_filled(
             painter.clip_rect(),
             egui::epaint::CornerRadius::ZERO,

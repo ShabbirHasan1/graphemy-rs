@@ -281,58 +281,60 @@ impl ParserEditor {
                 };
             });
 
-        if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
-            let save_button = ui
-                .horizontal(|ui| {
-                    self.modified |= ui
-                        .add(
-                            egui::TextEdit::singleline(name)
-                                .desired_width(ui.available_width().min(300.0) - 75.0),
-                        )
-                        .changed();
-                    ui.button("Save")
-                })
-                .inner;
-            ui.horizontal(|ui| {
-                ui.label(match rule_type {
-                    parsing::ParseRuleType::SubString => "Substring Rule",
-                    parsing::ParseRuleType::RegEx => "RegEx Rule",
-                    parsing::ParseRuleType::Ebnf => "EBNF Rule",
-                    parsing::ParseRuleType::Script => "Script Rule",
-                    parsing::ParseRuleType::Number => "Number Rule",
-                });
-                if self.modified {
-                    ui.label("*");
-                }
-            });
-            egui::ScrollArea::vertical()
-                .max_height(ui.available_height() - 5.0)
-                .max_width(ui.available_width())
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    let mut layouter = syntax::get_layouter(rule_type);
-                    if ui
-                        .add_sized(
-                            ui.available_size(),
-                            egui::TextEdit::multiline(display_str)
-                                .background_color(
-                                    PREFERENCES
-                                        .read()
-                                        .map(|prefs| prefs.style.get_editor_bg())
-                                        .unwrap_or_default(),
-                                )
-                                .code_editor()
-                                .layouter(&mut layouter),
-                        )
-                        .changed()
-                    {
-                        self.modified = true
+        egui::CentralPanel::default().show_inside(ui, |ui| {
+            if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
+                let save_button = ui
+                    .horizontal(|ui| {
+                        self.modified |= ui
+                            .add(
+                                egui::TextEdit::singleline(name)
+                                    .desired_width(ui.available_width().min(300.0) - 75.0),
+                            )
+                            .changed();
+                        ui.button("Save")
+                    })
+                    .inner;
+                ui.horizontal(|ui| {
+                    ui.label(match rule_type {
+                        parsing::ParseRuleType::SubString => "Substring Rule",
+                        parsing::ParseRuleType::RegEx => "RegEx Rule",
+                        parsing::ParseRuleType::Ebnf => "EBNF Rule",
+                        parsing::ParseRuleType::Script => "Script Rule",
+                        parsing::ParseRuleType::Number => "Number Rule",
+                    });
+                    if self.modified {
+                        ui.label("*");
                     }
                 });
-            if save_button.clicked() {
-                self.save();
-            };
-        }
+                egui::ScrollArea::vertical()
+                    .max_height(ui.available_height() - 5.0)
+                    .max_width(ui.available_width())
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let mut layouter = syntax::get_layouter(rule_type);
+                        if ui
+                            .add_sized(
+                                ui.available_size(),
+                                egui::TextEdit::multiline(display_str)
+                                    .background_color(
+                                        PREFERENCES
+                                            .read()
+                                            .map(|prefs| prefs.style.get_editor_bg())
+                                            .unwrap_or_default(),
+                                    )
+                                    .code_editor()
+                                    .layouter(&mut layouter),
+                            )
+                            .changed()
+                        {
+                            self.modified = true
+                        }
+                    });
+                if save_button.clicked() {
+                    self.save();
+                };
+            }
+        });
         if let Some(del_idx) = schedule_delete {
             if let Some(sel_idx) = self.sel_rule {
                 match sel_idx.cmp(&del_idx) {
