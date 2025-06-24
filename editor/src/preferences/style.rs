@@ -272,6 +272,8 @@ impl UiTheme {
 /// Style preferences for UI, character editor, and syntax highlighting
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StylePrefs {
+    #[serde(default = "default_zoom")]
+    pub zoom: f32,
     pub theme: UiTheme,
     #[serde(default = "default_code_font_size")]
     pub code_font_size: f32,
@@ -292,9 +294,15 @@ fn default_code_font_size() -> f32 {
     12.0
 }
 
+/// Helper for serde default behavior
+fn default_zoom() -> f32 {
+    1.0
+}
+
 impl Default for StylePrefs {
     fn default() -> Self {
         Self {
+            zoom: 1.0,
             theme: UiTheme::Base(ColorTheme::Dark),
             code_font_size: 12.0,
             syntax_theme: SyntaxTheme::Default,

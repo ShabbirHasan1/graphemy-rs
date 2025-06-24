@@ -25,6 +25,18 @@ pub(super) enum StyleSection {
 impl PreferencesWindow {
     /// Renders the general UI theme settings
     pub(super) fn show_style_general(&mut self, ui: &mut egui::Ui) {
+        ui.label("UI Zoom");
+        let mut cur_zoom = ui.ctx().zoom_factor();
+        ui.add(
+            egui::DragValue::new(&mut cur_zoom)
+                .speed(0.1)
+                .range(0.5..=2.0),
+        );
+        if cur_zoom != self.local_state.style.zoom {
+            self.local_state.style.zoom = cur_zoom;
+            ui.ctx().set_zoom_factor(cur_zoom);
+            self.modified = true;
+        }
         ui.label("UI Color Theme");
         let mut theme_sel = match self.local_state.style.theme {
             UiTheme::Base(ColorTheme::Dark) => 0,

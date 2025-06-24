@@ -123,6 +123,7 @@ impl App for MainWindow {
             );
 
             ctx.set_fonts(fonts);
+            ctx.set_zoom_factor(PREFERENCES.read().unwrap().style.zoom);
 
             self.session = session::SessionState::load();
 
@@ -522,7 +523,9 @@ impl App for MainWindow {
                 egui::Key::S,
             ))
         }) {
-            self.save_load.save()
+            if self.cur_file.is_some() {
+                self.save_load.save()
+            }
         }
 
         if ctx.input(|i| i.viewport().close_requested()) {
