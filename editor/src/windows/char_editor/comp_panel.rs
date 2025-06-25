@@ -164,21 +164,21 @@ pub(super) fn show(
                     ret = Some(CompPanelCommand::Create(CreateCommand::Path));
                 };
                 if ui
-                    .square_button(egui::RichText::new("◫").size(11.0))
+                    .square_button(egui::RichText::new("◫").size(10.0))
                     .on_hover_text("add new container")
                     .clicked()
                 {
                     ret = Some(CompPanelCommand::Create(CreateCommand::Container));
                 };
                 if ui
-                    .square_button("◻")
+                    .square_button(egui::RichText::new("◻").size(11.0))
                     .on_hover_text("add new reference")
                     .clicked()
                 {
                     ret = Some(CompPanelCommand::Create(CreateCommand::Reference));
                 };
                 if ui
-                    .square_button("→")
+                    .square_button(egui::RichText::new("→").size(11.0))
                     .on_hover_text("add new next position")
                     .clicked()
                 {
