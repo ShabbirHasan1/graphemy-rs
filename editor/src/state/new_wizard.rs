@@ -134,7 +134,12 @@ impl TemplateWizard {
                             });
                         });
                         if next {
-                            *self = Self::Finalize { chars: chars.clone(), main_direction: WritingDirection::LeftRight, line_direction: WritingDirection::TopDown, metadata: SaveMetadata::default() };
+                            *self = Self::Finalize {
+                                chars: chars.clone(),
+                                main_direction: WritingDirection::LeftRight,
+                                line_direction: WritingDirection::TopDown,
+                                metadata: SaveMetadata::default()
+                            };
                         } else if back {
                             *self = Self::Start;
                         }
@@ -168,28 +173,7 @@ impl TemplateWizard {
                             });
                         });
                         if next {
-                            let mut created = SaveFile::default();
-                            created.metadata = metadata.clone();
-                            created.settings.main_direction = main_direction.clone();
-                            created.settings.line_wrap.skip = LineSkip::Auto(line_direction.clone(), 2.0);
-                            let mut rule = ParserRule::new(graphemy::parsing::ParseRuleType::Ebnf);
-                            rule.spec = match chars {
-                                TemplateChars::Alphabet(chars) => {
-                                    format!("char :: {chars} ;\n\nrule = [char] ;")
-                                }
-                                TemplateChars::Abugida { vowels, consonants } => {
-                                    let classes = format!("vowel :: {vowels} ;\ncons  :: {consonants} ;");
-                                    let rules = "rule = ( [cons] vowel -> vowel ) | [vowel] ;".to_string();
-                                    format!("{classes}\n\n{rules}")
-                                }
-                                TemplateChars::Syllables { vowels, initial, coda } => {
-                                    let classes = format!("vowel   :: {vowels} ;\ninitial :: {initial} ;\ncoda    :: {coda} ;\nend     :: \" \" . , ;");
-                                    let rules = format!("syllable = \n    initial? -> initial\n    vowel    -> vowel\n    ( coda   -> coda >>( initial | end | \\Z ) )? ;");
-                                    format!("{classes}\n\n{rules}")
-                                }
-                            };
-                            created.parser.rules.push(("main".to_string(), rule));
-                            ret = TemplateWizardResult::Finalized(created);
+                            ret = self.make();
                         } else if back {
                             *self = Self::InputLetters(chars.clone());
                         }
@@ -198,6 +182,45 @@ impl TemplateWizard {
             );
         });
         ret
+    }
+
+    fn make(&self) -> TemplateWizardResult {
+        match self {
+            Self::Finalize {
+                chars,
+                main_direction,
+                line_direction,
+                metadata,
+            } => {
+                let mut created = SaveFile::default();
+                created.metadata = metadata.clone();
+                created.settings.main_direction = main_direction.clone();
+                created.settings.line_wrap.skip = LineSkip::Auto(line_direction.clone(), 2.0);
+                let mut rule = ParserRule::new(graphemy::parsing::ParseRuleType::Ebnf);
+                rule.spec = match chars {
+                    TemplateChars::Alphabet(chars) => {
+                        format!("char :: {chars} ;\n\nrule = [char] ;")
+                    }
+                    TemplateChars::Abugida { vowels, consonants } => {
+                        let classes = format!("vowel :: {vowels} ;\ncons  :: {consonants} ;");
+                        let rules = "rule = ( [cons] vowel -> vowel ) | [vowel] ;".to_string();
+                        format!("{classes}\n\n{rules}")
+                    }
+                    TemplateChars::Syllables {
+                        vowels,
+                        initial,
+                        coda,
+                    } => {
+                        let classes = format!("vowel   :: {vowels} ;\ninitial :: {initial} ;\ncoda    :: {coda} ;\nend     :: \" \" . , ;");
+                        let rules = format!("syllable = \n    initial? -> initial\n    vowel    -> vowel\n    ( coda   -> coda >>( initial | end | \\Z ) )? ;");
+                        format!("{classes}\n\n{rules}")
+                    }
+                };
+                created.parser.rules.push(("main".to_string(), rule));
+                TemplateWizardResult::Finalized(created)
+            }
+            _ => TemplateWizardResult::Nothing,
+        }
     }
 }
 
