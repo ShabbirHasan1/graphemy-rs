@@ -6,6 +6,7 @@ mod menu_bar;
 mod preferences;
 mod session;
 mod side_bar;
+mod state;
 mod syntax;
 mod typeset_thread;
 mod util;

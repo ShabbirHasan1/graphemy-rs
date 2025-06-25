@@ -13,7 +13,7 @@ pub enum DetailsComponent<'a> {
 /// Shows the details panel for the given component
 pub(super) fn show(
     ui: &mut egui::Ui,
-    id: i32,
+    id: usize,
     comp: Option<DetailsComponent>,
     comp_id: &Option<SelComponent>,
     component_names: &Vec<String>,
@@ -322,7 +322,7 @@ pub(super) enum PathAppendCommand {
 /// Draws the path details editor
 fn path_edit(
     ui: &mut egui::Ui,
-    id: i32,
+    id: usize,
     segments: &mut Vec<PathSegment>,
     comp_id: &Option<SelComponent>,
     fill: &mut bool,

@@ -5,7 +5,6 @@ use std::{
     thread::JoinHandle,
 };
 
-use egui_dock::DockState;
 use egui_file_dialog::FileDialog;
 use graphemy::{
     save::{metadata::SaveMetadata, LoadError, SaveFile},
@@ -16,9 +15,9 @@ use crate::{
     file_handle::FileHandle,
     preferences::PREFERENCES,
     session::SessionState,
+    state::{edit_state::EditState, EditorState},
     typeset_thread::{TypesetCache, TypesetTask},
     util::{self, modal_body, modal_buttons, GmyWidgets},
-    windows::tab::{GmyEditorTab, StoredDockState},
 };
 
 #[derive(Default)]
@@ -43,8 +42,6 @@ pub enum SaveLoadState {
     LoadFrom(PathBuf),
     /// Displaying an error dialog notifying the user that the file could not be loaded
     LoadFailed(LoadError),
-    /// Restore the gui layout
-    Restore,
     /// The window should exit
     Exit,
 }
@@ -63,13 +60,10 @@ impl SaveLoadState {
     /// Shows any dialogs relating to saving and loading files
     pub fn show(
         &mut self,
-        cur_file: &mut Option<FileHandle>,
-        cur_filename: &mut Option<std::path::PathBuf>,
+        state: &mut EditorState,
         session: &mut SessionState,
         typeset_thread: &mpsc::SyncSender<TypesetTask>,
         typeset_cache: &Arc<Mutex<TypesetCache>>,
-        dock_state: &mut DockState<GmyEditorTab>,
-        editor_counter: &mut i32,
         ctx: &egui::Context,
     ) {
         match self {
@@ -79,18 +73,18 @@ impl SaveLoadState {
                     .ok()
                     .map(|prefs| prefs.behavior.always_save_to_file)
                     .unwrap_or_default()
-                    && cur_file
-                        .as_ref()
-                        .map(|sf| sf.modified())
-                        .unwrap_or_default()
-                    && cur_filename.is_some()
+                    && state.modified()
+                    && state.file_name().is_some()
                 {
                     *self = Self::Save
                 }
             }
             Self::New => {
-                *cur_file = Some(FileHandle::new(SaveFile::default(), typeset_thread.clone()));
-                *cur_filename = None;
+                *state = EditorState::Editing(EditState::new(
+                    FileHandle::new(SaveFile::default(), None, typeset_thread.clone()),
+                    typeset_thread.clone(),
+                    typeset_cache.clone(),
+                ));
                 *self = Self::Idle;
             }
             Self::ModifiedWindows(next) => {
@@ -107,8 +101,7 @@ impl SaveLoadState {
                             *self = Self::Idle;
                         }
                         if ui.alert_button("Discard").clicked() {
-                            *dock_state = DockState::new(Vec::new());
-                            self.go_next(Some(next), ctx, cur_file, cur_filename);
+                            self.go_next(Some(next), ctx, state);
                         }
                     });
                 });
@@ -124,11 +117,11 @@ impl SaveLoadState {
                     );
                     modal_buttons(ui, |ui| {
                         if ui.button("Save").clicked() {
-                            match (&cur_file, &cur_filename) {
+                            match (state.savefile(), state.file_name()) {
                                 (Some(savefile), Some(filename)) => {
-                                    let _ = savefile.borrow().save(filename);
-                                    session.access_file(filename);
-                                    self.go_next(Some(next.clone()), ctx, cur_file, cur_filename);
+                                    let _ = savefile.borrow().save(&filename);
+                                    session.access_file(&filename);
+                                    self.go_next(Some(next.clone()), ctx, state);
                                 }
                                 (Some(_), None) => {
                                     let dialog = FileDialogCustom::save_file(
@@ -146,24 +139,22 @@ impl SaveLoadState {
                             *self = Self::Idle;
                         }
                         if ui.alert_button("Discard").clicked() {
-                            self.go_next(Some(next), ctx, cur_file, cur_filename);
+                            self.go_next(Some(next), ctx, state);
                         }
                     });
                 });
             }
             Self::Save => {
-                cur_file.as_ref().unwrap().modify(|sf| {
-                    sf.editor_layout = ron::ser::to_string(&StoredDockState::from(&*dock_state))
-                        .unwrap_or_default()
-                });
-                if let Some(filename) = cur_filename {
-                    let _ = cur_file
+                state.store_layout();
+                if let Some(filename) = state.file_name() {
+                    let _ = state
+                        .savefile()
                         .as_ref()
                         .unwrap()
                         .borrow()
                         .save(&filename.to_path_buf());
-                    session.access_file(filename);
-                    cur_file.as_mut().map(|sf| sf.clear_modified());
+                    session.access_file(&filename);
+                    state.savefile().as_mut().map(|sf| sf.clear_modified());
                     *self = Self::Idle;
                 } else {
                     let dialog = FileDialogCustom::save_file(None, ctx);
@@ -177,12 +168,12 @@ impl SaveLoadState {
                 } else if let Some(filename) = dialog.take_picked() {
                     let mut filename = filename.to_path_buf();
                     filename.set_extension("gmy");
-                    *cur_filename = Some(filename.clone());
-                    let _ = cur_file.as_ref().unwrap().borrow().save(&filename);
+                    state.set_file_name(filename.clone());
+                    let _ = state.savefile().as_ref().unwrap().borrow().save(&filename);
                     session.access_file(&filename);
-                    cur_file.as_mut().map(|sf| sf.clear_modified());
+                    state.savefile().as_mut().map(|sf| sf.clear_modified());
                     let next = next.clone();
-                    self.go_next(next, ctx, cur_file, cur_filename);
+                    self.go_next(next, ctx, state);
                 }
             }
             Self::Load(dialog) => {
@@ -194,10 +185,17 @@ impl SaveLoadState {
                     match SaveFile::load(&filename_buf) {
                         Ok(mut savefile) => {
                             savefile.characters.repair();
-                            *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
+                            *state = EditorState::Editing(EditState::new(
+                                FileHandle::new(
+                                    savefile,
+                                    Some(filename_buf.clone()),
+                                    typeset_thread.clone(),
+                                ),
+                                typeset_thread.clone(),
+                                typeset_cache.clone(),
+                            ));
                             session.access_file(&filename_buf);
-                            *cur_filename = Some(filename_buf);
-                            *self = Self::Restore;
+                            *self = Self::Idle;
                         }
                         Err(e) => *self = Self::LoadFailed(e),
                     }
@@ -208,10 +206,17 @@ impl SaveLoadState {
                 match SaveFile::load(&filename_buf) {
                     Ok(mut savefile) => {
                         savefile.characters.repair();
-                        *cur_file = Some(FileHandle::new(savefile, typeset_thread.clone()));
+                        *state = EditorState::Editing(EditState::new(
+                            FileHandle::new(
+                                savefile,
+                                Some(filename_buf.clone()),
+                                typeset_thread.clone(),
+                            ),
+                            typeset_thread.clone(),
+                            typeset_cache.clone(),
+                        ));
                         session.access_file(&filename_buf);
-                        *cur_filename = Some(filename_buf);
-                        *self = Self::Restore;
+                        *self = Self::Idle;
                     }
                     Err(e) => *self = Self::LoadFailed(e),
                 }
@@ -233,70 +238,35 @@ impl SaveLoadState {
                     *self = Self::Idle;
                 }
             }
-            Self::Restore => {
-                if let Some(sf) = cur_file {
-                    if let Ok(layout) =
-                        ron::de::from_str::<StoredDockState>(&sf.borrow().editor_layout)
-                    {
-                        (*dock_state, *editor_counter) = layout.restore(
-                            sf.clone(),
-                            typeset_thread.clone(),
-                            typeset_cache.clone(),
-                        );
-                    }
-                }
-                *self = Self::Idle;
-            }
             Self::Exit => {}
         }
     }
 
     /// Performs the [NextAction] described by `next`.
-    fn go_next(
-        &mut self,
-        next: Option<NextAction>,
-        ctx: &egui::Context,
-        cur_file: &mut Option<FileHandle>,
-        cur_filename: &mut Option<std::path::PathBuf>,
-    ) {
+    fn go_next(&mut self, next: Option<NextAction>, ctx: &egui::Context, state: &mut EditorState) {
         match next {
             None => *self = Self::Idle,
             Some(NextAction::Load) => {
-                *cur_file = None;
-                *cur_filename = None;
                 let dialog = FileDialogCustom::open_file(None, ctx);
                 *self = Self::Load(dialog)
             }
-            Some(NextAction::LoadFrom(filename)) => {
-                *cur_file = None;
-                *cur_filename = None;
-                *self = Self::LoadFrom(filename)
-            }
+            Some(NextAction::LoadFrom(filename)) => *self = Self::LoadFrom(filename),
             Some(NextAction::Exit) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 *self = Self::Exit
             }
             Some(NextAction::Close) => {
-                *cur_file = None;
-                *cur_filename = None;
+                *state = EditorState::NoFile;
                 *self = Self::Idle;
             }
             Some(NextAction::New) => {
-                *cur_file = None;
-                *cur_filename = None;
                 *self = Self::New;
             }
         }
     }
 
     /// Tries to close the current file, requesting confirmation to save before close if applicable
-    pub fn try_close(
-        &mut self,
-        modified: bool,
-        modified_windows: bool,
-        cur_filename: &mut Option<std::path::PathBuf>,
-        exit: bool,
-    ) -> bool {
+    pub fn try_close(&mut self, state: &mut EditorState, exit: bool) -> bool {
         if let Self::Exit = self {
             return true;
         }
@@ -305,14 +275,13 @@ impl SaveLoadState {
         } else {
             NextAction::Close
         };
-        if modified_windows {
+        if state.modified_windows() {
             *self = Self::ModifiedWindows(next);
             false
-        } else if modified {
+        } else if state.modified() {
             *self = Self::SaveOnClose(next);
             false
         } else {
-            *cur_filename = None;
             true
         }
     }
@@ -331,14 +300,13 @@ impl SaveLoadState {
     /// Opens a dialog to select a file to load
     pub fn load(
         &mut self,
+        state: &EditorState,
         initial_path: Option<PathBuf>,
-        modified: bool,
-        modified_windows: bool,
         ctx: &egui::Context,
     ) {
-        if modified_windows {
+        if state.modified_windows() {
             *self = Self::ModifiedWindows(NextAction::Load)
-        } else if modified {
+        } else if state.modified() {
             *self = Self::SaveOnClose(NextAction::Load)
         } else {
             let dialog = FileDialogCustom::open_file(initial_path, ctx);
@@ -347,10 +315,10 @@ impl SaveLoadState {
     }
 
     /// Loads a file directly from the given `path` without opening a dialog
-    pub fn load_path(&mut self, path: PathBuf, modified: bool, modified_windows: bool) {
-        if modified_windows {
+    pub fn load_path(&mut self, path: PathBuf, state: &EditorState) {
+        if state.modified_windows() {
             *self = Self::ModifiedWindows(NextAction::LoadFrom(path))
-        } else if modified {
+        } else if state.modified() {
             *self = Self::SaveOnClose(NextAction::LoadFrom(path))
         } else {
             *self = Self::LoadFrom(path)
@@ -358,10 +326,10 @@ impl SaveLoadState {
     }
 
     /// Creates a new file
-    pub fn create(&mut self, modified: bool, modified_windows: bool) {
-        if modified_windows {
+    pub fn create(&mut self, state: &EditorState) {
+        if state.modified_windows() {
             *self = Self::ModifiedWindows(NextAction::New);
-        } else if modified {
+        } else if state.modified() {
             *self = Self::SaveOnClose(NextAction::New);
         } else {
             *self = Self::New;

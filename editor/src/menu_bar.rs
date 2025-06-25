@@ -1,8 +1,8 @@
-use std::path::{self, PathBuf};
+use std::path::PathBuf;
 
 use crate::{
-    file_handle::FileHandle,
     session,
+    state::EditorState,
     windows::{chart_editor, help_window, preferences_window, save_load},
 };
 
@@ -18,42 +18,31 @@ pub enum MenuCommand {
 
 /// Renders the top menu bar
 pub fn show(
-    cur_file: &mut Option<FileHandle>,
-    cur_filename: &mut Option<path::PathBuf>,
+    state: &mut EditorState,
     save_load: &mut save_load::SaveLoadState,
-    open_typesetters: &Vec<(usize, String)>,
-    charts: Vec<String>,
     help_window: &mut help_window::HelpWindow,
     prefs_window: &mut preferences_window::PreferencesWindow,
     session: &session::SessionState,
-    modified_windows: bool,
     ctx: &egui::Context,
 ) -> Option<MenuCommand> {
-    let file_active = cur_file.is_some();
-    let mut schedule_close = false;
+    let file_active = state.savefile().is_some();
     let mut cmd = None;
-    let modified = cur_file.as_ref().map(|fh| fh.modified()).unwrap_or(false);
     egui::TopBottomPanel::top("menubar").show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.menu_button("File", |ui| {
                 if ui.small_button("New").clicked() {
-                    save_load.create(modified, modified_windows);
+                    save_load.create(&state);
                     ui.close_menu();
                 }
                 if ui.small_button("Open").clicked() {
-                    save_load.load(
-                        Some(session.recent_path().into()),
-                        modified,
-                        modified_windows,
-                        ctx,
-                    );
+                    save_load.load(&state, Some(session.recent_path().into()), ctx);
                     ui.close_menu();
                 }
                 let recent = session.recent_files();
                 ui.menu_button("Open Recent", |ui| {
                     for f in recent {
                         if ui.small_button(f).clicked() {
-                            save_load.load_path(PathBuf::from(f), modified, modified_windows);
+                            save_load.load_path(PathBuf::from(f), &state);
                             ui.close_menu();
                         }
                     }
@@ -64,12 +53,12 @@ pub fn show(
                         ui.close_menu();
                     }
                     if ui.small_button("Save As").clicked() {
-                        save_load.save_as(cur_filename, ctx);
+                        save_load.save_as(&state.file_name(), ctx);
                         ui.close_menu();
                     }
                     if ui.small_button("Close").clicked() {
-                        if save_load.try_close(modified, modified_windows, cur_filename, false) {
-                            schedule_close = true;
+                        if save_load.try_close(state, false) {
+                            *state = EditorState::NoFile;
                         }
                         ui.close_menu();
                     }
@@ -78,21 +67,19 @@ pub fn show(
                     prefs_window.open();
                     ui.close_menu();
                 }
-                if ui.small_button("Exit").clicked()
-                    && save_load.try_close(modified, modified_windows, cur_filename, true)
-                {
+                if ui.small_button("Exit").clicked() && save_load.try_close(state, true) {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
 
             ui.add_enabled_ui(file_active, |ui| {
                 ui.menu_button("Typeset", |ui| {
-                    for (idx, text) in open_typesetters {
+                    for (idx, text) in state.typeset_inputs() {
                         if ui
                             .add(egui::Button::new(format!("{idx}: {text}")).truncate())
                             .clicked()
                         {
-                            cmd = Some(MenuCommand::FocusTypesetter(*idx));
+                            cmd = Some(MenuCommand::FocusTypesetter(idx));
                             ui.close_menu();
                         }
                     }
@@ -109,7 +96,7 @@ pub fn show(
                     cmd = Some(MenuCommand::OpenSettings)
                 }
                 ui.menu_button("Charts", |ui| {
-                    for (idx, name) in charts.iter().enumerate() {
+                    for (idx, name) in state.charts() {
                         if ui.button(name).clicked() {
                             cmd = Some(MenuCommand::OpenChart(idx + chart_editor::ID_OFFSET))
                         }
@@ -151,21 +138,17 @@ pub fn show(
                     egui::Id::from("Help"),
                 ));
             }
-            if cur_file.is_some() {
+            if state.savefile().is_some() {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if modified {
+                    if state.modified() {
                         ui.label("*");
                     }
-                    if let Some(filename) = cur_filename {
+                    if let Some(filename) = state.file_name() {
                         ui.label(filename.file_name().unwrap().to_str().unwrap());
                     } else {
                         ui.label("new file");
                     }
                 });
-            }
-
-            if schedule_close {
-                *cur_file = None;
             }
         });
     });

@@ -1,5 +1,6 @@
 use std::{
-    cell::{Ref, RefCell},
+    cell::{Ref, RefCell, RefMut},
+    path::PathBuf,
     rc::Rc,
     sync::mpsc,
 };
@@ -12,6 +13,7 @@ use crate::typeset_thread::TypesetTask;
 /// and updates the typesetter thread data when necessary
 #[derive(Debug, Clone)]
 pub struct FileHandle {
+    filename: Rc<RefCell<Option<PathBuf>>>,
     file: Rc<RefCell<SaveFile>>,
     modified: Rc<RefCell<bool>>,
     typeset_thread: mpsc::SyncSender<TypesetTask>,
@@ -19,9 +21,14 @@ pub struct FileHandle {
 
 impl FileHandle {
     /// Creates a new handle
-    pub fn new(file: SaveFile, typeset_thread: mpsc::SyncSender<TypesetTask>) -> Self {
+    pub fn new(
+        file: SaveFile,
+        name: Option<PathBuf>,
+        typeset_thread: mpsc::SyncSender<TypesetTask>,
+    ) -> Self {
         let _ = typeset_thread.send(TypesetTask::UpdateFile(file.clone()));
         Self {
+            filename: Rc::new(RefCell::new(name)),
             file: Rc::new(RefCell::new(file)),
             modified: Rc::new(RefCell::new(false)),
             typeset_thread,
@@ -31,6 +38,10 @@ impl FileHandle {
     /// Gets an immutable reference to the save data
     pub fn borrow(&self) -> Ref<SaveFile> {
         self.file.borrow()
+    }
+
+    pub fn file_name_mut(&self) -> RefMut<Option<PathBuf>> {
+        self.filename.borrow_mut()
     }
 
     /// Modifies the save data and updates modified flags. Also sends the data to the typesetter thread

@@ -23,7 +23,7 @@ pub(super) enum CreateCommand {
 pub(super) fn show(
     ui: &mut egui::Ui,
     active_structure: &mut CharStructure,
-    id: i32,
+    id: usize,
     sel_component: &mut Option<SelComponent>,
     modified: &mut bool,
     compact: bool,

@@ -33,7 +33,7 @@ impl SelComponent {
 /// Data used by the character editor
 pub struct CharEditor {
     /// The editor ID, used to generate the egui element ID
-    pub id: i32,
+    pub id: usize,
     /// The character name
     pub char_name: String,
     /// The local copy of the character definition
@@ -60,7 +60,7 @@ pub struct CharEditor {
 
 impl CharEditor {
     /// Opens a character from the character library if it exists
-    pub fn with_char(name: &String, id: i32, savefile: FileHandle) -> Option<Self> {
+    pub fn with_char(name: &String, id: usize, savefile: FileHandle) -> Option<Self> {
         let character = savefile.borrow().characters.get(name)?.clone();
         let variant = character.variants.first()?;
         let char_bb = variant.structure.get_default_bb().unwrap_or_default();
@@ -88,7 +88,7 @@ impl CharEditor {
     }
 
     /// Creates an editor window with a new character
-    pub fn new(id: i32, sf: FileHandle) -> Self {
+    pub fn new(id: usize, sf: FileHandle) -> Self {
         let _sf = sf.clone();
         let savefile = sf.borrow();
         let char_def = CharDefinition::new(&savefile.settings);

@@ -5,7 +5,7 @@ use graphemy::character::*;
 pub(super) fn show_options(
     ui: &mut egui::Ui,
     variant: &mut CharVariant,
-    id: i32,
+    id: usize,
     modified: &mut bool,
 ) {
     ui.horizontal(|ui| {
@@ -27,7 +27,7 @@ pub(super) fn show_selector(
     ui: &mut egui::Ui,
     variants: &mut Vec<CharVariant>,
     sel_variant: &mut usize,
-    id: i32,
+    id: usize,
 ) {
     let mut swap = None;
     let mut delete = None;

@@ -37,7 +37,7 @@ struct RestoreState {
     previews: HashMap<usize, TypesetPreview>,
     typesetters: HashMap<usize, TypesetInput>,
     charts: HashMap<usize, ChartEditor>,
-    editor_id: i32,
+    editor_id: usize,
 }
 
 impl From<&DockState<GmyEditorTab>> for StoredDockState {
@@ -72,7 +72,7 @@ impl StoredDockState {
         handle: FileHandle,
         typeset_tasks: mpsc::SyncSender<TypesetTask>,
         typeset_cache: Arc<Mutex<TypesetCache>>,
-    ) -> (DockState<GmyEditorTab>, i32) {
+    ) -> (DockState<GmyEditorTab>, usize) {
         let mut dock_state = DockState::new(Vec::new());
         let mut state = RestoreState {
             handle,
