@@ -1,18 +1,28 @@
 pub mod edit_state;
+mod new_wizard;
+pub mod save_load;
 mod splash_screen;
 
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::{mpsc, Arc, Mutex},
+};
 
 use edit_state::*;
+use new_wizard::*;
 
 use crate::{
-    file_handle::FileHandle, menu_bar::MenuCommand, session::SessionState,
-    state::splash_screen::show_splash_screen, windows::save_load::SaveLoadState,
+    file_handle::FileHandle,
+    menu_bar::MenuCommand,
+    session::SessionState,
+    state::{save_load::SaveLoadState, splash_screen::show_splash_screen},
+    typeset_thread::{TypesetCache, TypesetTask},
 };
 
 pub enum EditorState {
     NoFile,
     Editing(EditState),
+    NewFile(TemplateWizard),
 }
 
 impl EditorState {
@@ -21,6 +31,8 @@ impl EditorState {
         ctx: &egui::Context,
         menu_cmd: Option<MenuCommand>,
         save_load: &mut SaveLoadState,
+        typeset_thread: &mpsc::SyncSender<TypesetTask>,
+        typeset_cache: &Arc<Mutex<TypesetCache>>,
         session: &mut SessionState,
     ) {
         match self {
@@ -28,6 +40,21 @@ impl EditorState {
                 show_splash_screen(self, save_load, session, ctx);
             }
             Self::Editing(state) => state.show(ctx, menu_cmd),
+            Self::NewFile(wizard) => match wizard.show(ctx) {
+                TemplateWizardResult::Finalized(file) => {
+                    let handle = FileHandle::new(file, None, typeset_thread.clone());
+                    handle.modify(|_| {}); // mark modified when creating from template
+                    *self = Self::Editing(EditState::new(
+                        handle,
+                        typeset_thread.clone(),
+                        typeset_cache.clone(),
+                    ));
+                }
+                TemplateWizardResult::Cancel => {
+                    *self = Self::NoFile;
+                }
+                TemplateWizardResult::Nothing => {}
+            },
         }
     }
 

@@ -10,9 +10,9 @@ use crate::{
     menu_bar,
     preferences::PREFERENCES,
     session,
-    state::EditorState,
+    state::{save_load, EditorState},
     typeset_thread::{typeset_thread, TypesetCache, TypesetTask},
-    windows::{help_window, preferences_window::PreferencesWindow, save_load},
+    windows::{help_window, preferences_window::PreferencesWindow},
 };
 
 /// The main window data, this contains all the state data used by the graphemy GUI
@@ -116,8 +116,14 @@ impl App for MainWindow {
             ctx,
         );
 
-        self.state
-            .show(ctx, menu_cmd, &mut self.save_load, &mut self.session);
+        self.state.show(
+            ctx,
+            menu_cmd,
+            &mut self.save_load,
+            &self.typeset_tasks,
+            &self.typeset_cache,
+            &mut self.session,
+        );
 
         if ctx.input_mut(|i| {
             i.consume_shortcut(&egui::KeyboardShortcut::new(

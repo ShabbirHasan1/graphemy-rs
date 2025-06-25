@@ -1,6 +1,6 @@
 use egui::{Layout, UiBuilder};
 
-use crate::{session::SessionState, windows::save_load::SaveLoadState};
+use crate::{session::SessionState, state::save_load::SaveLoadState};
 
 pub(super) fn show_splash_screen(
     state: &mut super::EditorState,

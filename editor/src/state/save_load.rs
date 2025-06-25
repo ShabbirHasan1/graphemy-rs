@@ -80,11 +80,7 @@ impl SaveLoadState {
                 }
             }
             Self::New => {
-                *state = EditorState::Editing(EditState::new(
-                    FileHandle::new(SaveFile::default(), None, typeset_thread.clone()),
-                    typeset_thread.clone(),
-                    typeset_cache.clone(),
-                ));
+                *state = EditorState::NewFile(super::new_wizard::TemplateWizard::Start);
                 *self = Self::Idle;
             }
             Self::ModifiedWindows(next) => {

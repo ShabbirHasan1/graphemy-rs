@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use crate::{
     session,
-    state::EditorState,
-    windows::{chart_editor, help_window, preferences_window, save_load},
+    state::{save_load, EditorState},
+    windows::{chart_editor, help_window, preferences_window},
 };
 
 /// Commands from the menu to the main window to open new windows
