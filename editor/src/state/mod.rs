@@ -1,11 +1,13 @@
 pub mod edit_state;
+mod splash_screen;
+
 use std::path::PathBuf;
 
 use edit_state::*;
 
 use crate::{
     file_handle::FileHandle, menu_bar::MenuCommand, session::SessionState,
-    windows::save_load::SaveLoadState,
+    state::splash_screen::show_splash_screen, windows::save_load::SaveLoadState,
 };
 
 pub enum EditorState {
@@ -23,20 +25,7 @@ impl EditorState {
     ) {
         match self {
             Self::NoFile => {
-                egui::CentralPanel::default().show(ctx, |ui| {
-                    ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
-                        ui.heading("no file open");
-                        if ui.button("New").clicked() {
-                            save_load.create(&self);
-                        }
-                        if ui.button("Open").clicked() {
-                            save_load.load(&self, Some(session.recent_path().into()), ctx);
-                        }
-                        if ui.button("Exit").clicked() {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Close)
-                        }
-                    });
-                });
+                show_splash_screen(self, save_load, session, ctx);
             }
             Self::Editing(state) => state.show(ctx, menu_cmd),
         }
