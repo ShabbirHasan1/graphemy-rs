@@ -8,7 +8,7 @@ use super::{ResolvedPath, Stroke};
 
 /// Describes a polygon which can be used with a [PenStroke]. Types implementing this trait should
 /// ensure that polygons are convex.
-trait StrokePolygon {
+pub trait StrokePolygon {
     /// Returns the points of the polygon. There is no requirement on the ordering as this is
     /// enforced by [StrokePolygon::to_segments].
     fn to_points(&self) -> Vec<Vec2>;
@@ -45,7 +45,7 @@ trait StrokePolygon {
 
 /// Represents a point on a stroke polygon with the angles of the adjacent edges
 #[derive(Debug)]
-struct StrokePolySegment {
+pub struct StrokePolySegment {
     pub offset: Vec2,
     pub angle0: f64,
     pub angle1: f64,
@@ -76,6 +76,14 @@ impl Stroke for PenStroke {
     }
 }
 
+impl StrokePolygon for PenStroke {
+    fn to_points(&self) -> Vec<Vec2> {
+        match self {
+            Self::Rect(rect) => rect.to_points(),
+        }
+    }
+}
+
 impl PenStroke {
     /// Traces the pen polygon across the path and generates a closed path that can be filled.
     /// If `fill` is set, no inner loops are generated for closed paths. Filling is not supported
@@ -102,9 +110,7 @@ impl PenStroke {
     ///     - Repeat until there are no more intersections and the end of the segment is reached
     ///   - Finalize the component by tracing along the stroke polygon and closing the path
     fn apply(&self, path: BezPath, fill: bool) -> ResolvedPath {
-        let pen_segments = match self {
-            Self::Rect(r) => r.to_segments(),
-        };
+        let pen_segments = self.to_segments();
 
         // split the path into components
         let mut components = Vec::new();

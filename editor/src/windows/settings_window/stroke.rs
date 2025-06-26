@@ -1,6 +1,12 @@
-use graphemy::character::{LineCap, LineJoin, PenStroke, RectanglePen, StrokeSettings};
+use egui::CornerRadius;
+use graphemy::character::{
+    LineCap, LineJoin, PenStroke, RectanglePen, StrokePolygon, StrokeSettings,
+};
 
-use crate::util::GmyWidgets;
+use crate::{
+    preferences::PREFERENCES,
+    util::{ColorSpec, GmyWidgets},
+};
 
 use super::SettingsWindow;
 
@@ -114,14 +120,28 @@ impl SettingsWindow {
                             PenStroke::Rect(rect) => {
                                 ui.label("rectangle");
                                 ui.menu_button("settings", |ui| {
-                                    ui.horizontal(|ui| {
+                                    let resp = ui.horizontal(|ui| {
                                         self.modified |= ui
-                                            .add(egui::DragValue::new(&mut rect.height))
+                                            .add(
+                                                egui::DragValue::new(&mut rect.height)
+                                                    .prefix("h ")
+                                                    .speed(0.1),
+                                            )
                                             .changed();
-                                        self.modified |=
-                                            ui.add(egui::DragValue::new(&mut rect.width)).changed();
+                                        self.modified |= ui
+                                            .add(
+                                                egui::DragValue::new(&mut rect.width)
+                                                    .prefix("w ")
+                                                    .speed(0.1),
+                                            )
+                                            .changed();
                                         self.modified |= ui.drag_angle(&mut rect.angle).changed();
                                     });
+                                    stroke_preview(
+                                        &PenStroke::Rect(rect.clone()),
+                                        ui,
+                                        resp.response.rect.size().x,
+                                    );
                                 });
                             }
                         }
@@ -152,4 +172,81 @@ impl SettingsWindow {
             ui.allocate_space(ui.available_size());
         });
     }
+}
+
+fn stroke_preview(stroke: &PenStroke, ui: &mut egui::Ui, size: f32) {
+    let points = stroke
+        .to_segments()
+        .iter()
+        .map(|seg| seg.offset)
+        .collect::<Vec<_>>();
+
+    let (resp, painter) = ui.allocate_painter((size, size).into(), egui::Sense::hover());
+
+    let xmax = points
+        .iter()
+        .map(|p| p.x.abs())
+        .reduce(|a, b| a.max(b))
+        .unwrap_or(1.0) as f32;
+    let ymax = points
+        .iter()
+        .map(|p| p.y.abs())
+        .reduce(|a, b| a.max(b))
+        .unwrap_or(1.0) as f32;
+
+    let xscale = (size / 2.0) / xmax;
+    let yscale = (size / 2.0) / ymax;
+    let scale = xscale.min(yscale) * 0.8;
+
+    let (fill_color, bg_color) = PREFERENCES
+        .read()
+        .map(|prefs| {
+            (
+                prefs
+                    .style
+                    .char_edit_theme_built
+                    .as_ref()
+                    .unwrap()
+                    .path_major
+                    .color,
+                prefs.style.char_edit_theme_built.as_ref().unwrap().bg,
+            )
+        })
+        .unwrap_or((ColorSpec::white(), ColorSpec::black()));
+    let grid_stroke = PREFERENCES
+        .read()
+        .map(|prefs| {
+            prefs
+                .style
+                .char_edit_theme_built
+                .as_ref()
+                .unwrap()
+                .grid_major
+                .into()
+        })
+        .unwrap_or_else(|_| egui::Stroke::new(1.0, egui::Color32::GRAY));
+    painter.rect_filled(resp.rect, CornerRadius::ZERO, bg_color);
+    let center = resp.rect.center();
+    painter.line_segment(
+        [
+            center - egui::vec2(size / 2.0, 0.0),
+            center + egui::vec2(size / 2.0, 0.0),
+        ],
+        grid_stroke,
+    );
+    painter.line_segment(
+        [
+            center - egui::vec2(0.0, size / 2.0),
+            center + egui::vec2(0.0, size / 2.0),
+        ],
+        grid_stroke,
+    );
+    painter.add(egui::Shape::convex_polygon(
+        points
+            .iter()
+            .map(|p| center + (egui::vec2(p.x as f32, p.y as f32) * scale))
+            .collect(),
+        fill_color,
+        egui::Stroke::NONE,
+    ));
 }
