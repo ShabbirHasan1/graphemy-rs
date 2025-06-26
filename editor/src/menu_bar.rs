@@ -31,7 +31,7 @@ pub fn show(
     let file_active = state.savefile().is_some();
     let mut cmd = None;
     egui::TopBottomPanel::top("menubar").show(ctx, |ui| {
-        ui.horizontal(|ui| {
+        egui::menu::bar(ui, |ui| {
             ui.menu_button("File", |ui| {
                 if ui.small_button("New").clicked() {
                     save_load.create(&state);
@@ -133,17 +133,17 @@ pub fn show(
                         }
                     });
                 });
-            });
-            ui.menu_button("Layout", |ui| {
-                for (name, path) in NamedDockState::find_files() {
-                    if ui.small_button(name).clicked() {
-                        cmd = Some(MenuCommand::LoadLayout(path))
+                ui.menu_button("Layout", |ui| {
+                    for (name, path) in NamedDockState::find_files() {
+                        if ui.small_button(name).clicked() {
+                            cmd = Some(MenuCommand::LoadLayout(path))
+                        }
                     }
-                }
-                ui.separator();
-                if ui.small_button("Save Layout").clicked() {
-                    cmd = Some(MenuCommand::SaveLayout);
-                }
+                    ui.separator();
+                    if ui.small_button("Save Layout").clicked() {
+                        cmd = Some(MenuCommand::SaveLayout);
+                    }
+                });
             });
             if ui.button("Help").clicked() {
                 help_window.open();
