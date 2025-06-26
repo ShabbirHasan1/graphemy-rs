@@ -24,16 +24,20 @@ pub trait GmyWidgets {
 
 impl GmyWidgets for egui::Ui {
     fn alert_button(&mut self, text: impl Into<WidgetText>) -> Response {
-        self.add(
-            egui::Button::new(text)
-                .fill(self.style().visuals.warn_fg_color * egui::Color32::DARK_GRAY),
-        )
+        let color = if self.visuals().dark_mode {
+            self.visuals().warn_fg_color * egui::Color32::DARK_GRAY
+        } else {
+            self.visuals().warn_fg_color
+        };
+        self.add(egui::Button::new(text).fill(color))
     }
     fn highlight_button(&mut self, text: impl Into<WidgetText>) -> Response {
-        self.add(
-            egui::Button::new(text)
-                .fill(self.style().visuals.hyperlink_color * egui::Color32::DARK_GRAY),
-        )
+        let color = if self.visuals().dark_mode {
+            self.visuals().hyperlink_color * egui::Color32::DARK_GRAY
+        } else {
+            self.visuals().hyperlink_color
+        };
+        self.add(egui::Button::new(text).fill(color))
     }
     fn info_tooltip(&mut self, text: impl Into<WidgetText>) {
         self.label(egui::RichText::new("ℹ️").color(self.style().visuals.hyperlink_color))
