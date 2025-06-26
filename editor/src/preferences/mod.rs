@@ -173,6 +173,8 @@ pub static PREFERENCES: LazyLock<RwLock<Preferences>> =
 pub struct BehaviorPrefs {
     pub open_in_window: TabTypes<bool>,
     pub always_save_to_file: bool,
+    #[serde(default)]
+    pub show_open_in_editor: bool,
 }
 
 impl Default for BehaviorPrefs {
@@ -180,6 +182,7 @@ impl Default for BehaviorPrefs {
         Self {
             open_in_window: Default::default(),
             always_save_to_file: true,
+            show_open_in_editor: false,
         }
     }
 }

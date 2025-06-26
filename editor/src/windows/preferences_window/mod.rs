@@ -248,5 +248,10 @@ impl PreferencesWindow {
             )
             .changed();
         ui.end_row();
+        ui.label_with_info("Allow External Editor", "Shows a button in the parser editor to open the rule in an external editor. This is largely untested.");
+        self.modified |= ui
+            .checkbox(&mut self.local_state.behavior.show_open_in_editor, "")
+            .changed();
+        ui.end_row();
     }
 }

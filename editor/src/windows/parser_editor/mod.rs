@@ -333,17 +333,23 @@ impl ParserEditor {
                     if self.modified {
                         ui.label("*");
                     }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                        if ext_is_open {
-                            if ui.alert_button("Disconnect Editor").clicked() {
-                                close_ext = true;
+                    if let Some(true) = PREFERENCES
+                        .read()
+                        .ok()
+                        .map(|prefs| prefs.behavior.show_open_in_editor)
+                    {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                            if ext_is_open {
+                                if ui.alert_button("Disconnect Editor").clicked() {
+                                    close_ext = true;
+                                }
+                            } else {
+                                if ui.button("Open in Editor").clicked() {
+                                    open_ext = true;
+                                }
                             }
-                        } else {
-                            if ui.button("Open in Editor").clicked() {
-                                open_ext = true;
-                            }
-                        }
-                    })
+                        });
+                    }
                 });
                 egui::ScrollArea::vertical()
                     .max_height(ui.available_height() - 5.0)
