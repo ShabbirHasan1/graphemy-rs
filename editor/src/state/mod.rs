@@ -19,9 +19,13 @@ use crate::{
     typeset_thread::{TypesetCache, TypesetTask},
 };
 
+/// States of the editor window
 pub enum EditorState {
+    /// No file open, splash screen
     NoFile,
+    /// Main editor screen
     Editing(EditState),
+    /// New file template wizard
     NewFile(TemplateWizard),
 }
 
@@ -58,6 +62,7 @@ impl EditorState {
         }
     }
 
+    /// Returns a Vec of ids and current content of typeset input panels
     pub fn typeset_inputs(&self) -> Vec<(usize, String)> {
         match self {
             Self::Editing(edit_state) => edit_state.typeset_inputs(),
@@ -65,6 +70,7 @@ impl EditorState {
         }
     }
 
+    /// Returns a Vec of ids of typeset preview panels
     pub fn charts(&self) -> Vec<(usize, String)> {
         match self {
             Self::Editing(edit_state) => edit_state.charts(),
@@ -72,6 +78,7 @@ impl EditorState {
         }
     }
 
+    /// Returns true if any windows have unsaved changes
     pub fn modified_windows(&self) -> bool {
         match self {
             Self::Editing(edit_state) => edit_state.modified_windows(),
@@ -79,10 +86,12 @@ impl EditorState {
         }
     }
 
+    /// Returns true if the current state is editing
     pub fn is_edit(&self) -> bool {
         matches!(self, Self::Editing(_))
     }
 
+    /// Returns true if the file has unsaved changes
     pub fn modified(&self) -> bool {
         match self {
             Self::Editing(edit_state) => edit_state.modified(),
@@ -90,6 +99,7 @@ impl EditorState {
         }
     }
 
+    /// Returns the file handle if the current state is editing
     pub fn savefile(&self) -> Option<&FileHandle> {
         match self {
             Self::Editing(edit_state) => Some(edit_state.handle()),
@@ -97,6 +107,7 @@ impl EditorState {
         }
     }
 
+    /// Returns the current file name, if any
     pub fn file_name(&self) -> Option<PathBuf> {
         match self {
             Self::Editing(edit_state) => edit_state.file_name_mut().clone(),
@@ -104,6 +115,7 @@ impl EditorState {
         }
     }
 
+    /// Sets the file name if in editing state
     pub fn set_file_name(&mut self, filename: PathBuf) {
         match self {
             Self::Editing(edit_state) => *edit_state.file_name_mut() = Some(filename),
@@ -111,6 +123,7 @@ impl EditorState {
         }
     }
 
+    /// stores the tiling layout to the file if in editing state
     pub fn store_layout(&mut self) {
         match self {
             Self::Editing(edit_state) => edit_state.store_layout(),

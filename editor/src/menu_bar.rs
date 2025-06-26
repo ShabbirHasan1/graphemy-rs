@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
 use crate::{
+    preferences::SaveToToml,
     session,
     state::{save_load, EditorState},
-    windows::{chart_editor, help_window, preferences_window},
+    windows::{chart_editor, help_window, preferences_window, tab::NamedDockState},
 };
 
 /// Commands from the menu to the main window to open new windows
@@ -14,6 +15,8 @@ pub enum MenuCommand {
     FocusTypesetter(usize),
     OpenChart(usize),
     NewChart(usize, usize),
+    SaveLayout,
+    LoadLayout(PathBuf),
 }
 
 /// Renders the top menu bar
@@ -130,6 +133,17 @@ pub fn show(
                         }
                     });
                 });
+            });
+            ui.menu_button("Layout", |ui| {
+                for (name, path) in NamedDockState::find_files() {
+                    if ui.small_button(name).clicked() {
+                        cmd = Some(MenuCommand::LoadLayout(path))
+                    }
+                }
+                ui.separator();
+                if ui.small_button("Save Layout").clicked() {
+                    cmd = Some(MenuCommand::SaveLayout);
+                }
             });
             if ui.button("Help").clicked() {
                 help_window.open();

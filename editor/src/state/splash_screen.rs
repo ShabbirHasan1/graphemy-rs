@@ -2,6 +2,7 @@ use egui::{Layout, UiBuilder};
 
 use crate::{session::SessionState, state::save_load::SaveLoadState};
 
+/// shows the no file open splash screen
 pub(super) fn show_splash_screen(
     state: &mut super::EditorState,
     save_load: &mut SaveLoadState,

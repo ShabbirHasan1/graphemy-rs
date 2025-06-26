@@ -22,15 +22,15 @@ use crate::{
 #[derive(Debug, Clone, Serialize, Deserialize)]
 /// The dock state converted to a storable form
 pub struct StoredDockState {
-    surfaces: Vec<DockSurface>,
-    focused: (usize, usize),
+    pub(super) surfaces: Vec<DockSurface>,
+    pub(super) focused: (usize, usize),
 }
 
 /// State used when restoring tabs:
 /// - shared data used by tabs
 /// - paired tabs that have not yet been inserted
 /// - editor id counter
-struct RestoreState {
+pub(super) struct RestoreState {
     handle: FileHandle,
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
     typeset_cache: Arc<Mutex<TypesetCache>>,
@@ -126,7 +126,7 @@ impl StoredDockState {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 /// A stored window position and size
-struct WindowPos {
+pub(super) struct WindowPos {
     x: f32,
     y: f32,
     w: f32,
@@ -156,14 +156,14 @@ impl From<egui::Rect> for WindowPos {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 /// A stored dock surface
-enum DockSurface {
+pub(super) enum DockSurface {
     Main(DockNode),
     Window(DockNode, WindowPos),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 /// A stored dock node
-enum DockNode {
+pub(super) enum DockNode {
     Empty,
     Leaf {
         tabs: Vec<TabDummy>,

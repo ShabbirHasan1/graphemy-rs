@@ -7,6 +7,7 @@ use graphemy::{
 use crate::util::GmyWidgets;
 
 #[derive(Debug, Clone)]
+/// Character groups for templates
 pub enum TemplateChars {
     Alphabet(String),
     Abugida {
@@ -20,6 +21,7 @@ pub enum TemplateChars {
     },
 }
 
+/// States of the template wizard
 pub enum TemplateWizard {
     Start,
     InputLetters(TemplateChars),
@@ -31,9 +33,13 @@ pub enum TemplateWizard {
     },
 }
 
+/// Results of updating the template wizard
 pub enum TemplateWizardResult {
+    /// nothing to do
     Nothing,
+    /// file creation was cancelled
     Cancel,
+    /// file creation was completed
     Finalized(SaveFile),
 }
 
@@ -184,6 +190,7 @@ impl TemplateWizard {
         ret
     }
 
+    /// Creates the file
     fn make(&self) -> TemplateWizardResult {
         match self {
             Self::Finalize {
@@ -224,6 +231,7 @@ impl TemplateWizard {
     }
 }
 
+/// common logic for character group entry panels
 fn char_entry_field(chars: &mut String, label: &str, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.fixed_width_label(label, 120.0);
@@ -231,6 +239,7 @@ fn char_entry_field(chars: &mut String, label: &str, ui: &mut egui::Ui) {
     });
 }
 
+/// common logic for text fields on the metadata page
 fn labeled_text_field(text: &mut String, label: &str, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.fixed_width_label(label, 120.0);
@@ -238,6 +247,7 @@ fn labeled_text_field(text: &mut String, label: &str, ui: &mut egui::Ui) {
     });
 }
 
+/// common logic for the main/line direction selector
 fn direction_selector(dir: &mut WritingDirection, label: &str, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.fixed_width_label(label, 120.0);

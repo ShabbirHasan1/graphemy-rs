@@ -12,6 +12,8 @@ pub mod dummy;
 pub use dummy::*;
 pub mod persist;
 pub use persist::*;
+pub mod template;
+pub use template::*;
 
 /// Commands that tabs may send to the main window
 pub enum TabCommand {

@@ -4,13 +4,14 @@ use std::{
     sync::{mpsc, Arc, Mutex},
 };
 
+use egui::Widget;
 use egui_dock::{DockArea, DockState};
 use graphemy::chart::CharacterChart;
 
 use crate::{
     file_handle::FileHandle,
     menu_bar::MenuCommand,
-    preferences::PREFERENCES,
+    preferences::{SaveToToml, PREFERENCES},
     side_bar,
     typeset_thread::{TypesetCache, TypesetTask},
     windows::{
@@ -18,20 +19,29 @@ use crate::{
         chart_editor::{self, ChartEditor},
         parser_editor::ParserEditor,
         settings_window::SettingsWindow,
-        tab::{GmyEditorTab, GmyEditorTabType, GmyTabViewer, StoredDockState, TabCommand},
+        tab::{
+            GmyEditorTab, GmyEditorTabType, GmyTabViewer, NamedDockState, StoredDockState,
+            TabCommand,
+        },
         typeset_editor::TypesetInput,
     },
 };
 
 pub struct EditState {
+    /// The currently edited file
     file: FileHandle,
+    /// The character selection sidebar
     side_bar: side_bar::SideBar,
+    /// The docking area state
     dock_state: egui_dock::DockState<GmyEditorTab>,
+    /// The next character editor id
     editor_counter: usize,
     /// Handle to send data to the typesetter thread
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
     /// The cache of typesetting results
     typeset_cache: Arc<Mutex<TypesetCache>>,
+    /// Data for the save layout modal
+    layout_save_name: Option<String>,
 }
 
 impl EditState {
@@ -308,6 +318,20 @@ impl EditState {
                         .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
                 }
             }
+            Some(MenuCommand::SaveLayout) => {
+                self.layout_save_name = Some(String::new());
+            }
+            Some(MenuCommand::LoadLayout(path)) => {
+                if let Some(layout) = NamedDockState::load(&path) {
+                    let (state, editor_count) = StoredDockState::from(layout).restore(
+                        self.file.clone(),
+                        self.typeset_tasks.clone(),
+                        self.typeset_cache.clone(),
+                    );
+                    self.dock_state = state;
+                    self.editor_counter = editor_count;
+                }
+            }
             None => {}
         }
         let mut deleted_chart = None;
@@ -358,6 +382,31 @@ impl EditState {
                 .show_leaf_close_all_buttons(false)
                 .show_inside(ui, &mut GmyTabViewer::default());
         });
+        if let Some(name) = &mut self.layout_save_name {
+            let mut save = false;
+            let mut cancel = false;
+            egui::Modal::new(egui::Id::new("layout_save")).show(ctx, |ui| {
+                ui.set_max_width(400.0);
+                egui::TextEdit::singleline(name)
+                    .desired_width(ui.available_width())
+                    .ui(ui);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                    if ui.button("Save").clicked() {
+                        save = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        cancel = true;
+                    }
+                })
+            });
+            if save {
+                StoredDockState::from(&self.dock_state)
+                    .named(self.layout_save_name.take().unwrap())
+                    .save();
+            } else if cancel {
+                self.layout_save_name = None;
+            }
+        }
     }
 
     pub fn new(
@@ -379,9 +428,11 @@ impl EditState {
             editor_counter,
             typeset_tasks,
             typeset_cache,
+            layout_save_name: None,
         }
     }
 
+    /// Returns a Vec of ids and current content of typeset input panels
     pub fn typeset_inputs(&self) -> Vec<(usize, String)> {
         self.dock_state
             .iter_all_tabs()
@@ -392,6 +443,7 @@ impl EditState {
             .collect()
     }
 
+    /// Returns a Vec of ids of current typeset preview panels
     pub fn typeset_previews(&self) -> Vec<usize> {
         self.dock_state
             .iter_all_tabs()
@@ -402,6 +454,7 @@ impl EditState {
             .collect()
     }
 
+    /// Returns a vec of ids and names of currently open charts
     pub fn charts(&self) -> Vec<(usize, String)> {
         self.file
             .borrow()
@@ -412,6 +465,7 @@ impl EditState {
             .collect()
     }
 
+    /// Returns true if any windows have unsaved changes
     pub fn modified_windows(&self) -> bool {
         !self
             .dock_state
@@ -419,6 +473,7 @@ impl EditState {
             .all(|(_, tab)| tab.can_close())
     }
 
+    /// Returns true if the file has unsaved changes
     pub fn modified(&self) -> bool {
         self.file.modified()
     }
@@ -431,6 +486,7 @@ impl EditState {
         self.file.file_name_mut()
     }
 
+    /// Stores the current layout to the save file
     pub fn store_layout(&mut self) {
         self.file.modify(|sf| {
             sf.editor_layout =
