@@ -1,7 +1,13 @@
-use std::cmp::Ordering;
+use std::{
+    cmp::Ordering,
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
 use char_visualization::Visualize;
 use graphemy::parsing::{self, NormalizationMode, ParseRuleType, ParsedCharacter};
+use notify::{Event, Watcher};
 
 use crate::{
     file_handle::FileHandle,
@@ -15,6 +21,10 @@ mod char_visualization;
 pub struct ParserEditor {
     /// The currently displayed rule
     display_rule: Option<(String, String, parsing::ParseRuleType)>,
+    /// Watches for changes in the temp file when externally editing a rule
+    watcher: Option<(notify::RecommendedWatcher, PathBuf)>,
+    /// Events from the file system watcher
+    needs_update: Arc<Mutex<bool>>,
     /// The index of the selected rule
     sel_rule: Option<usize>,
     /// The string entered in the test field
@@ -50,6 +60,8 @@ impl ParserEditor {
     pub fn new(savefile: FileHandle) -> Self {
         Self {
             display_rule: None,
+            watcher: None,
+            needs_update: Arc::new(Mutex::new(false)),
             sel_rule: None,
             test_str: "".to_string(),
             test_res: Vec::new(),
@@ -76,6 +88,7 @@ impl ParserEditor {
                 self.sel_rule = None;
             }
             self.modified = false;
+            self.watcher = None;
         }
     }
 
@@ -294,6 +307,9 @@ impl ParserEditor {
             });
 
         egui::CentralPanel::default().show_inside(ui, |ui| {
+            let ext_is_open = self.watcher.is_some();
+            let mut open_ext = false;
+            let mut close_ext = false;
             if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
                 let save_button = ui
                     .horizontal(|ui| {
@@ -317,6 +333,17 @@ impl ParserEditor {
                     if self.modified {
                         ui.label("*");
                     }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                        if ext_is_open {
+                            if ui.alert_button("Disconnect Editor").clicked() {
+                                close_ext = true;
+                            }
+                        } else {
+                            if ui.button("Open in Editor").clicked() {
+                                open_ext = true;
+                            }
+                        }
+                    })
                 });
                 egui::ScrollArea::vertical()
                     .max_height(ui.available_height() - 5.0)
@@ -345,6 +372,30 @@ impl ParserEditor {
                 if save_button.clicked() {
                     self.save();
                 };
+            }
+            if close_ext {
+                self.watcher = None
+            } else if open_ext {
+                self.open_ext();
+            }
+            if let Some((_, path)) = &self.watcher {
+                if self
+                    .needs_update
+                    .lock()
+                    .map(|mut val| {
+                        let ret = *val;
+                        *val = false;
+                        ret
+                    })
+                    .unwrap_or(false)
+                {
+                    if let Ok(new_rule) = fs::read_to_string(path) {
+                        self.display_rule
+                            .as_mut()
+                            .map(|(_, val, _)| *val = new_rule);
+                        self.modified = true;
+                    }
+                }
             }
         });
         if let Some(del_idx) = schedule_delete {
@@ -452,6 +503,41 @@ impl ParserEditor {
                 rule.rule_type = *rule_type;
                 self.modified = false;
             });
+        }
+    }
+
+    fn open_ext(&mut self) {
+        if let Some((name, content, rule_type)) = &self.display_rule {
+            let mut path = dirs::state_dir().unwrap();
+            path.push("graphemy");
+            path.push("temp");
+            if !path.exists() {
+                let _ = fs::create_dir_all(&path);
+            }
+            path.push(format!("edit_{}.txt", name));
+            match rule_type {
+                ParseRuleType::Ebnf => {
+                    path.set_extension("gbnf");
+                }
+                ParseRuleType::Script => {
+                    path.set_extension("rhai");
+                }
+                _ => {}
+            };
+            let _ = fs::write(&path, content);
+            let needs_update = self.needs_update.clone();
+            let mut watcher =
+                notify::recommended_watcher(move |evt: Result<Event, notify::Error>| {
+                    if let Ok(evt) = evt {
+                        if evt.kind.is_modify() {
+                            let _ = needs_update.lock().map(|mut flag| *flag = true);
+                        }
+                    }
+                })
+                .unwrap();
+            let _ = watcher.watch(&path, notify::RecursiveMode::NonRecursive);
+            let _ = open::that_detached(&path);
+            self.watcher = Some((watcher, path));
         }
     }
 
