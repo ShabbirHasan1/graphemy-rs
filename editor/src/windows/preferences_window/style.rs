@@ -37,6 +37,7 @@ impl PreferencesWindow {
             ui.ctx().set_zoom_factor(cur_zoom);
             self.modified = true;
         }
+        ui.end_row();
         ui.label("UI Color Theme");
         let mut theme_sel = match self.local_state.style.theme {
             UiTheme::Base(ColorTheme::Dark) => 0,
