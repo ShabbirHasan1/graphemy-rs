@@ -3,6 +3,7 @@ use crate::util::GmyWidgets;
 use super::SelComponent;
 use graphemy::character::*;
 
+#[derive(Debug, Clone)]
 /// A command spawned by the components panel
 pub(super) enum CompPanelCommand {
     /// Command to select a component, with the second parameter specifying whether to merge with the pre-existing selection
@@ -13,6 +14,7 @@ pub(super) enum CompPanelCommand {
     Copy(SelComponent),
 }
 
+#[derive(Debug, Clone)]
 /// Which type of component to create
 pub(super) enum CreateCommand {
     Reference,

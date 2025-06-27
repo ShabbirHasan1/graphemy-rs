@@ -164,9 +164,45 @@ impl StructureEditor {
         self.selection.draw(&painter, theme.selection, &theme);
         let mut selectable_positions = Selection::from(&preview);
 
+        let mut command_int = command.clone();
+        if focused && command_int.is_none() {
+            if ui.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::Num1,
+                ))
+            }) {
+                command_int = Some(CompPanelCommand::Create(CreateCommand::Path));
+            }
+            if ui.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::Num2,
+                ))
+            }) {
+                command_int = Some(CompPanelCommand::Create(CreateCommand::Container));
+            }
+            if ui.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::Num3,
+                ))
+            }) {
+                command_int = Some(CompPanelCommand::Create(CreateCommand::Reference));
+            }
+            if ui.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::Num4,
+                ))
+            }) {
+                command_int = Some(CompPanelCommand::Create(CreateCommand::Next));
+            }
+        }
+
         match &mut self.edit_state {
             EditState::Idle => {
-                match command {
+                match &command_int {
                     Some(CompPanelCommand::Create(create_type)) => match create_type {
                         CreateCommand::Reference => {
                             let name = name_comp("ref", &structure.components);
