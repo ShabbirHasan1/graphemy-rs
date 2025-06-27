@@ -1,9 +1,13 @@
+use egui::OutputCommand;
 use glam::f32::{Affine2, Vec2};
 
 use graphemy::character::*;
 use graphemy::settings::FileSettings;
 
-use crate::preferences::PREFERENCES;
+use crate::{
+    preferences::PREFERENCES,
+    windows::char_editor::{name_comp, CopyComponent},
+};
 
 use super::{
     comp_panel::{CompPanelCommand, CreateCommand},
@@ -13,7 +17,7 @@ use super::{
 
 mod grid;
 use grid::*;
-mod preview;
+pub mod preview;
 use preview::*;
 mod selection;
 use selection::*;
@@ -38,6 +42,8 @@ enum EditState {
     DrawPath(PathDraw),
     /// Appending to a path
     AppendPath(PathDraw, usize),
+    /// Pasting copied components
+    Paste(Vec<CopyComponent>),
 }
 
 /// The internal data of the structure editor
@@ -68,7 +74,7 @@ impl StructureEditor {
     pub(super) fn show(
         &mut self,
         ui: &mut egui::Ui,
-        command: Option<CompPanelCommand>,
+        command: &Option<CompPanelCommand>,
         path_command: Option<PathAppendCommand>,
         structure: &mut CharStructure,
         sel_component: &mut Option<super::SelComponent>,
@@ -163,16 +169,15 @@ impl StructureEditor {
                 match command {
                     Some(CompPanelCommand::Create(create_type)) => match create_type {
                         CreateCommand::Reference => {
-                            self.edit_state = EditState::PlaceComponent(
-                                CharComponentSpec::new_ref(format!("ref{num_comp}")),
-                            );
+                            let name = name_comp("ref", &structure.components);
+                            self.edit_state =
+                                EditState::PlaceComponent(CharComponentSpec::new_ref(name));
                         }
                         CreateCommand::Container => {
-                            self.edit_state =
-                                EditState::PlaceComponent(CharComponentSpec::new_container(
-                                    format!("con{num_comp}"),
-                                    CharContainerLayout::Auto,
-                                ));
+                            let name = name_comp("con", &structure.components);
+                            self.edit_state = EditState::PlaceComponent(
+                                CharComponentSpec::new_container(name, CharContainerLayout::Auto),
+                            );
                         }
                         CreateCommand::Next => {
                             self.edit_state = EditState::PlaceNext(CharPosition::new(Vec2::ZERO));
@@ -184,14 +189,14 @@ impl StructureEditor {
                     Some(CompPanelCommand::Select(sel_comp, merge)) => {
                         let new_sel = match sel_comp {
                             SelComponent::Component(idx) => {
-                                Selection::from_comp(&preview.components[idx], idx)
+                                Selection::from_comp(&preview.components[*idx], *idx)
                             }
                             SelComponent::Next(idx) => Selection::from_comp(
                                 &preview.components[idx + num_comp],
                                 idx + num_comp,
                             ),
                         };
-                        if merge {
+                        if *merge {
                             self.selection.merge(new_sel);
                         } else {
                             self.selection = new_sel;
@@ -364,10 +369,8 @@ impl StructureEditor {
                     &theme,
                 );
                 if path_draw.is_done() {
-                    let new_path = CharComponentSpec::new_path(
-                        format!("path{num_comp}"),
-                        path_draw.finalize(),
-                    );
+                    let name = name_comp("path", &structure.components);
+                    let new_path = CharComponentSpec::new_path(name, path_draw.finalize());
                     structure.components.push(new_path);
                     self.edit_state = EditState::Idle;
                     *modified = true;
@@ -404,6 +407,58 @@ impl StructureEditor {
                     self.edit_state = EditState::Idle;
                 };
             }
+            EditState::Paste(components) => {
+                if let Some(offset) = snapped_hover_pos {
+                    let first_pos = components
+                        .first()
+                        .map(|comp| comp.first_pos())
+                        .unwrap_or_default();
+                    let mut instance: Vec<_> = components
+                        .iter()
+                        .filter_map(|comp| comp.restore_as_comp(&(offset - first_pos)))
+                        .collect();
+                    let mut inst_next: Vec<_> = components
+                        .iter()
+                        .filter_map(|comp| comp.restore_as_next(&(offset - first_pos)))
+                        .collect();
+                    let previews = instance.iter_mut().map(|comp| {
+                        CharPreview::from_comp(
+                            comp,
+                            &transform,
+                            &resolver.as_ref(),
+                            &IgnoreSubChars,
+                        )
+                    });
+                    let previews_next = inst_next.iter_mut().map(|(comp, _)| {
+                        CharPreview::from_next(
+                            comp,
+                            &transform,
+                            &resolver.as_ref(),
+                            &IgnoreSubChars,
+                        )
+                    });
+                    for preview in previews {
+                        preview.draw(&painter, &theme);
+                    }
+                    for preview in previews_next {
+                        preview.draw(&painter, &theme);
+                    }
+                    if response.clicked() {
+                        for mut comp in instance {
+                            let name = name_comp(&comp.tag, &structure.components);
+                            comp.tag = name;
+                            structure.components.push(comp);
+                        }
+                        structure.next.append(&mut inst_next);
+                        self.edit_state = EditState::Idle;
+                        *modified = true;
+                    } else if focused
+                        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+                    {
+                        self.edit_state = EditState::Idle;
+                    }
+                }
+            }
         };
         // handle middle mouse to pan
         if response.dragged_by(egui::PointerButton::Middle) {
@@ -420,6 +475,58 @@ impl StructureEditor {
                         .expand_xy(size.0 * scroll * 0.002, size.1 * scroll * 0.002);
                 }
             });
+        }
+        if focused {
+            let mut copy = false;
+            ui.input(|input| {
+                for evt in &input.events {
+                    match evt {
+                        egui::Event::Paste(val) => {
+                            self.paste(val);
+                        }
+                        egui::Event::Copy => {
+                            copy = true;
+                        }
+                        _ => {}
+                    }
+                }
+            });
+            if copy {
+                let mut components = Vec::new();
+                for pt in &self.selection.points {
+                    let comp_ref = match pt.reference {
+                        SelectPosRef::Reference(idx) | SelectPosRef::Container(idx) => {
+                            SelComponent::Component(idx)
+                        }
+                        SelectPosRef::Path { comp, seg: _ }
+                        | SelectPosRef::Bezier {
+                            comp,
+                            seg: _,
+                            point: _,
+                        } => SelComponent::Component(comp),
+                        SelectPosRef::Next(idx) => SelComponent::Next(idx),
+                    };
+                    if !components.contains(&comp_ref) {
+                        components.push(comp_ref);
+                    }
+                }
+                let copy = components
+                    .into_iter()
+                    .filter_map(|comp| {
+                        CopyComponent::new(comp, &structure, &SubCharCounter::from(&*structure))
+                            .ok()
+                    })
+                    .collect::<Vec<_>>();
+                if let Ok(copy_str) = ron::ser::to_string(&copy) {
+                    ui.output_mut(|o| o.commands.push(OutputCommand::CopyText(copy_str)));
+                }
+            }
+        }
+    }
+
+    fn paste(&mut self, val: &str) {
+        if let Ok(comps) = ron::de::from_str(val) {
+            self.edit_state = EditState::Paste(comps)
         }
     }
 }

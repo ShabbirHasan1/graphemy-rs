@@ -9,6 +9,8 @@ pub(super) enum CompPanelCommand {
     Select(SelComponent, bool),
     /// Command to create a new component
     Create(CreateCommand),
+    /// Copy a component
+    Copy(SelComponent),
 }
 
 /// Which type of component to create
@@ -78,6 +80,12 @@ pub(super) fn show(
                                             ui.close_menu();
                                             *modified = true;
                                         }
+                                        if ui.button("Copy").clicked() {
+                                            ret = Some(CompPanelCommand::Copy(
+                                                SelComponent::Component(idx),
+                                            ));
+                                            ui.close_menu();
+                                        }
                                     });
                                     ui.end_row();
                                 }
@@ -120,6 +128,12 @@ pub(super) fn show(
                                             schedule_delete = Some(SelComponent::Next(idx));
                                             ui.close_menu();
                                             *modified = true;
+                                        }
+                                        if ui.button("Copy").clicked() {
+                                            ret = Some(CompPanelCommand::Copy(SelComponent::Next(
+                                                idx,
+                                            )));
+                                            ui.close_menu();
                                         }
                                     });
                                     ui.end_row();

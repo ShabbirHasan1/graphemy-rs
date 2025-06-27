@@ -13,11 +13,26 @@ use graphemy::{
 };
 
 /// A newtype to allow using a hashmap of dummy subchar counts as [SubCharCounts]
-struct SubCharCounter(HashMap<String, usize>);
+pub struct SubCharCounter(HashMap<String, usize>);
 
 impl SubCharCounts for SubCharCounter {
     fn get(&self, key: &String) -> Option<usize> {
         self.0.get(key).map(|count| *count)
+    }
+}
+
+impl From<&CharStructure> for SubCharCounter {
+    fn from(value: &CharStructure) -> Self {
+        Self(
+            value
+                .components
+                .iter()
+                .map(|comp| match &comp.dummy {
+                    Some(dummy) => (comp.tag.to_string(), dummy.num_contained),
+                    None => (comp.tag.to_string(), 0),
+                })
+                .collect(),
+        )
     }
 }
 
@@ -46,16 +61,7 @@ impl<'a> CharPreview<'a> {
         transform: &Affine2,
         resolver: &ResolverStateRef,
     ) -> Self {
-        let sub_counts = SubCharCounter(
-            structure
-                .components
-                .iter()
-                .map(|comp| match &comp.dummy {
-                    Some(dummy) => (comp.tag.to_string(), dummy.num_contained),
-                    None => (comp.tag.to_string(), 0),
-                })
-                .collect(),
-        );
+        let sub_counts = SubCharCounter::from(&*structure);
         let components_pre = structure
             .components
             .iter_mut()

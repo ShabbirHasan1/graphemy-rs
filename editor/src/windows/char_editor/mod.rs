@@ -3,7 +3,10 @@ mod cond_panel;
 mod details_panel;
 mod structure_edit;
 mod variant_panel;
+use std::sync::LazyLock;
+
 pub use structure_edit::theme;
+mod copy;
 
 use structure_edit::StructureEditor;
 
@@ -12,10 +15,13 @@ use graphemy::character::*;
 use crate::{
     file_handle::FileHandle,
     util::{self, modal_body, modal_buttons, CloseHandler, GmyWidgets},
+    windows::char_editor::{
+        comp_panel::CompPanelCommand, copy::CopyComponent, structure_edit::preview::SubCharCounter,
+    },
 };
 
 /// Representation of a component selection used by component panel and details panel
-#[derive(PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum SelComponent {
     Component(usize),
     Next(usize),
@@ -121,6 +127,17 @@ impl CharEditor {
     /// - [variant_panel::show_options]
     /// - [StructureEditor::show]
     pub fn show(&mut self, ui: &mut egui::Ui) {
+        let comp_names = self
+            .character
+            .variants
+            .get(self.sel_variant)
+            .unwrap()
+            .structure
+            .components
+            .iter()
+            .map(|comp| comp.tag.clone())
+            .collect();
+
         if self.focused && self.modified {
             ui.ctx().input_mut(|i| {
                 if i.consume_shortcut(&egui::KeyboardShortcut::new(
@@ -197,16 +214,6 @@ impl CharEditor {
                     }
                 });
             });
-        let comp_names = self
-            .character
-            .variants
-            .get(self.sel_variant)
-            .unwrap()
-            .structure
-            .components
-            .iter()
-            .map(|comp| comp.tag.clone())
-            .collect();
 
         let details_component = match self.sel_component {
             Some(SelComponent::Component(idx)) => self
@@ -257,7 +264,7 @@ impl CharEditor {
         egui::CentralPanel::default().show_inside(ui, |ui| {
             self.structure_edit.show(
                 ui,
-                comp_panel_cmd,
+                &comp_panel_cmd,
                 path_command,
                 &mut self
                     .character
@@ -269,8 +276,16 @@ impl CharEditor {
                 &self.savefile.borrow().settings,
                 self.focused,
                 &mut self.modified,
-            );
+            )
         });
+        if let Some(CompPanelCommand::Copy(comp)) = &comp_panel_cmd {
+            let counts = SubCharCounter::from(&*self.active_structure());
+            if let Ok(copy) = CopyComponent::new(*comp, &self.active_structure(), &counts) {
+                if let Ok(copy_text) = ron::ser::to_string(&vec![copy]) {
+                    ui.output_mut(|o| o.commands.push(egui::OutputCommand::CopyText(copy_text)))
+                }
+            };
+        }
         if self
             .try_close
             .update(ui, &format!("Character \"{}\"", self.char_name), false)
@@ -359,6 +374,15 @@ impl CharEditor {
         }
     }
 
+    fn active_structure(&mut self) -> &mut CharStructure {
+        &mut self
+            .character
+            .variants
+            .get_mut(self.sel_variant)
+            .unwrap()
+            .structure
+    }
+
     /// Returns the character name
     pub fn title(&self) -> String {
         format!(
@@ -377,4 +401,31 @@ impl CharEditor {
     pub fn should_close(&mut self) -> bool {
         self.try_close.should_close(false)
     }
+}
+
+static NAME_REGEX: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"(?P<prefix>.+[^0-9])(?P<num>[0-9]+)").unwrap());
+
+pub(super) fn name_comp(base: &str, components: &Vec<CharComponentSpec>) -> String {
+    let names = components
+        .iter()
+        .map(|comp| comp.tag.clone())
+        .collect::<Vec<_>>();
+    let mut name = base.to_string();
+    let (prefix, mut num) = match NAME_REGEX.captures(&name) {
+        Some(cap) => {
+            let prefix = cap.name("prefix").unwrap().as_str();
+            let num = cap.name("num").unwrap().as_str().parse::<usize>().unwrap();
+            (prefix.to_string(), Some(num))
+        }
+        None => (name.clone(), None),
+    };
+    while names.contains(&name) {
+        num = match num {
+            Some(n) => Some(n + 1),
+            None => Some(1),
+        };
+        name = format!("{prefix}{}", num.unwrap());
+    }
+    name
 }
