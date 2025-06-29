@@ -114,16 +114,10 @@ impl ParserEditor {
             self.action = Some(ParserEditAction::Swap(idx_a, idx_b))
         } else {
             self.savefile.modify(|sf| {
-                let temp = sf.parser.rules.get(idx_a).unwrap().clone();
-                *sf.parser.rules.get_mut(idx_a).unwrap() = self
-                    .savefile
-                    .borrow()
-                    .parser
-                    .rules
-                    .get(idx_b)
-                    .unwrap()
-                    .clone();
-                *sf.parser.rules.get_mut(idx_b).unwrap() = temp
+                let temp_a = sf.parser.rules.get(idx_a).unwrap().clone();
+                let temp_b = sf.parser.rules.get(idx_b).unwrap().clone();
+                *sf.parser.rules.get_mut(idx_a).unwrap() = temp_b;
+                *sf.parser.rules.get_mut(idx_b).unwrap() = temp_a;
             });
             self.select(idx_b, force);
         }
