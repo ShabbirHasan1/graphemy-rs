@@ -81,7 +81,7 @@ impl StructureEditor {
         settings: &FileSettings,
         focused: bool,
         modified: &mut bool,
-    ) {
+    ) -> bool {
         let theme = PREFERENCES
             .read()
             .map(|prefs| prefs.get_char_edit_theme().clone())
@@ -112,7 +112,7 @@ impl StructureEditor {
                     egui::FontId::default(),
                     egui::Color32::RED,
                 );
-                return;
+                return false;
             }
         };
 
@@ -200,26 +200,32 @@ impl StructureEditor {
             }
         }
 
+        let mut add_undo_state = false;
+
         match &mut self.edit_state {
             EditState::Idle => {
                 match &command_int {
                     Some(CompPanelCommand::Create(create_type)) => match create_type {
                         CreateCommand::Reference => {
                             let name = name_comp("ref", &structure.components);
+                            add_undo_state = true;
                             self.edit_state =
                                 EditState::PlaceComponent(CharComponentSpec::new_ref(name));
                         }
                         CreateCommand::Container => {
                             let name = name_comp("con", &structure.components);
+                            add_undo_state = true;
                             self.edit_state = EditState::PlaceComponent(
                                 CharComponentSpec::new_container(name, CharContainerLayout::Auto),
                             );
                         }
                         CreateCommand::Next => {
+                            add_undo_state = true;
                             self.edit_state = EditState::PlaceNext(CharPosition::new(Vec2::ZERO));
                         }
                         CreateCommand::Path => {
-                            self.edit_state = EditState::DrawPath(PathDraw::new())
+                            add_undo_state = true;
+                            self.edit_state = EditState::DrawPath(PathDraw::new());
                         }
                     },
                     Some(CompPanelCommand::Select(sel_comp, merge)) => {
@@ -259,9 +265,11 @@ impl StructureEditor {
                             PathSegment::Move(prev_pos.clone()),
                             PathSegment::Line(prev_pos),
                         ];
+                        add_undo_state = true;
                         self.edit_state = EditState::AppendPath(PathDraw::initialized(path), idx)
                     }
                     Some(PathAppendCommand::NewComponent(idx)) => {
+                        add_undo_state = true;
                         self.edit_state = EditState::AppendPath(PathDraw::new(), idx)
                     }
                     _ => {}
@@ -296,6 +304,7 @@ impl StructureEditor {
                     if ui.input(|i| i.modifiers.matches_logically(egui::Modifiers::SHIFT)) {
                         self.selection.merge(add_when_selected)
                     } else {
+                        add_undo_state = true;
                         // set the drag point if we start a drag action
                         if self
                             .selection
@@ -437,6 +446,7 @@ impl StructureEditor {
                         }
                     };
                     self.edit_state = EditState::Idle;
+                    *modified = true;
                 } else if focused
                     && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
                 {
@@ -558,12 +568,18 @@ impl StructureEditor {
                 }
             }
         }
+
+        add_undo_state
     }
 
     fn paste(&mut self, val: &str) {
         if let Ok(comps) = ron::de::from_str(val) {
             self.edit_state = EditState::Paste(comps)
         }
+    }
+
+    pub fn is_idle(&self) -> bool {
+        matches!(self.edit_state, EditState::Idle)
     }
 }
 

@@ -3,7 +3,7 @@ mod cond_panel;
 mod details_panel;
 mod structure_edit;
 mod variant_panel;
-use std::sync::LazyLock;
+use std::{collections::VecDeque, sync::LazyLock};
 
 pub use structure_edit::theme;
 mod copy;
@@ -36,6 +36,8 @@ impl SelComponent {
     }
 }
 
+type UndoState = (CharDefinition, usize);
+
 /// Data used by the character editor
 pub struct CharEditor {
     /// The editor ID, used to generate the egui element ID
@@ -60,6 +62,9 @@ pub struct CharEditor {
     try_close: CloseHandler,
     /// The savefile to save the character to
     savefile: FileHandle,
+    /// undo states
+    undo_stack: VecDeque<UndoState>,
+    redo_stack: VecDeque<UndoState>,
     /// Whether the window is focused
     pub focused: bool,
 }
@@ -89,6 +94,8 @@ impl CharEditor {
             try_save: false,
             try_close: CloseHandler::new(),
             savefile,
+            undo_stack: VecDeque::new(),
+            redo_stack: VecDeque::new(),
             focused: false,
         })
     }
@@ -115,6 +122,8 @@ impl CharEditor {
             try_save: false,
             try_close: CloseHandler::new(),
             savefile: _sf,
+            undo_stack: VecDeque::new(),
+            redo_stack: VecDeque::new(),
             focused: false,
         }
     }
@@ -262,7 +271,7 @@ impl CharEditor {
         };
 
         egui::CentralPanel::default().show_inside(ui, |ui| {
-            self.structure_edit.show(
+            let add_undo_state = self.structure_edit.show(
                 ui,
                 &comp_panel_cmd,
                 path_command,
@@ -276,7 +285,10 @@ impl CharEditor {
                 &self.savefile.borrow().settings,
                 self.focused,
                 &mut self.modified,
-            )
+            );
+            if add_undo_state {
+                self.push_undo(true);
+            }
         });
         if let Some(CompPanelCommand::Copy(comp)) = &comp_panel_cmd {
             let counts = SubCharCounter::from(&*self.active_structure());
@@ -329,6 +341,58 @@ impl CharEditor {
                 },
             );
         };
+
+        // undo/redo handling
+        if self.focused && self.structure_edit.is_idle() {
+            if ui.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::Z,
+                ))
+            }) {
+                if let Some((state, sel_variant)) = self.undo_stack.pop_front() {
+                    self.push_redo();
+                    self.character = state;
+                    self.sel_variant = sel_variant;
+                    self.modified = true;
+                }
+            }
+            if ui.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::COMMAND,
+                    egui::Key::Y,
+                ))
+            }) {
+                if let Some((state, sel_variant)) = self.redo_stack.pop_front() {
+                    self.push_undo(false);
+                    self.character = state;
+                    self.sel_variant = sel_variant;
+                    self.modified = true;
+                }
+            }
+        }
+    }
+
+    /// pushes onto the undo stack
+    /// if clear_redo is false, we came from a redo command and should not clear the redo stack
+    fn push_undo(&mut self, clear_redo: bool) {
+        if clear_redo {
+            self.redo_stack.clear();
+        }
+        self.undo_stack
+            .push_front((self.character.clone(), self.sel_variant));
+        while self.undo_stack.len() > 20 {
+            self.undo_stack.pop_back();
+        }
+    }
+
+    /// pushes onto the redo stack
+    fn push_redo(&mut self) {
+        self.redo_stack
+            .push_front((self.character.clone(), self.sel_variant));
+        while self.redo_stack.len() > 20 {
+            self.redo_stack.pop_back();
+        }
     }
 
     /// Saves the character to the library. Returns `false` without saving if the write would overwrite another character
