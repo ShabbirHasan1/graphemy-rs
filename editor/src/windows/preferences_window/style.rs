@@ -4,7 +4,8 @@ use graphemy_syntax::TokenType;
 
 use crate::{
     preferences::{
-        ColorTheme, SaveToToml, StructureTheme, SyntaxTheme, UiOverrides, UiTheme, WidgetTheme,
+        BuiltinCharEditTheme, BuiltinSyntaxTheme, BuiltinTheme, BuiltinUiTheme, ColorTheme,
+        SaveToToml, StructureTheme, SyntaxTheme, UiOverrides, UiTheme, WidgetTheme,
     },
     syntax::{HighlightingStyle, TokenStyle},
     util::{ColorSpec, GmyWidgets},
@@ -42,15 +43,17 @@ impl PreferencesWindow {
         let mut theme_sel = match self.local_state.style.theme {
             UiTheme::Base(ColorTheme::Dark) => 0,
             UiTheme::Base(ColorTheme::Light) => 1,
-            UiTheme::File(_) => 2,
-            UiTheme::Custom(_) => 3,
+            UiTheme::Builtin(_) => 2,
+            UiTheme::File(_) => 3,
+            UiTheme::Custom(_) => 4,
         };
         if egui::ComboBox::from_id_salt("prefs_color_theme")
             .show_index(ui, &mut theme_sel, 4, |idx| match idx {
                 0 => "Dark",
                 1 => "Light",
-                2 => "From File",
-                3 => "Custom",
+                2 => "Built-in",
+                3 => "From File",
+                4 => "Custom",
                 _ => unreachable!(),
             })
             .changed()
@@ -59,19 +62,23 @@ impl PreferencesWindow {
             self.local_state.style.theme = match theme_sel {
                 0 => UiTheme::Base(ColorTheme::Dark),
                 1 => UiTheme::Base(ColorTheme::Light),
-                2 => UiTheme::File(
+                2 => UiTheme::Builtin(BuiltinUiTheme::from_idx(0)),
+                3 => UiTheme::File(
                     self.theme_files
                         .first()
                         .map(|(_, p)| p.clone())
                         .unwrap_or_default(),
                 ),
-                3 => UiTheme::Custom(UiOverrides::default()),
+                4 => UiTheme::Custom(UiOverrides::default()),
                 _ => todo!(),
             }
         };
         ui.end_row();
         match &mut self.local_state.style.theme {
             UiTheme::Base(_) => {}
+            UiTheme::Builtin(theme) => {
+                self.modified |= builtin_theme_sel(theme, ui, "main_builtin_theme_sel");
+            }
             UiTheme::File(path) => {
                 self.modified |= theme_load(&self.theme_files, path, ui, "main_theme_sel");
             }
@@ -163,27 +170,30 @@ impl PreferencesWindow {
         ui.label("Syntax Theme");
         let mut sel = match self.local_state.style.syntax_theme {
             SyntaxTheme::Default => 0,
-            SyntaxTheme::File(_) => 1,
-            SyntaxTheme::Custom(_) => 2,
+            SyntaxTheme::Builtin(_) => 1,
+            SyntaxTheme::File(_) => 2,
+            SyntaxTheme::Custom(_) => 3,
         };
         if egui::ComboBox::new("prefs_syntax_theme", "")
-            .show_index(ui, &mut sel, 3, |idx| match idx {
+            .show_index(ui, &mut sel, 4, |idx| match idx {
                 0 => "Default",
-                1 => "From File",
-                2 => "Custom",
+                1 => "Built-in",
+                2 => "From File",
+                3 => "Custom",
                 _ => unreachable!(),
             })
             .changed()
         {
             self.modified = true;
             self.local_state.style.syntax_theme = match sel {
-                1 => SyntaxTheme::File(
+                1 => SyntaxTheme::Builtin(BuiltinSyntaxTheme::from_idx(0)),
+                2 => SyntaxTheme::File(
                     self.syntax_theme_files
                         .first()
                         .map(|(_, p)| p.clone())
                         .unwrap_or_default(),
                 ),
-                2 => SyntaxTheme::Custom(HighlightingStyle::default(
+                3 => SyntaxTheme::Custom(HighlightingStyle::default(
                     self.local_state.style.theme_base(),
                 )),
                 _ => SyntaxTheme::Default,
@@ -205,6 +215,9 @@ impl PreferencesWindow {
         ui.end_row();
         match &mut self.local_state.style.syntax_theme {
             SyntaxTheme::Default => {}
+            SyntaxTheme::Builtin(theme) => {
+                self.modified |= builtin_theme_sel(theme, ui, "builtin_syntax_theme_sel");
+            }
             SyntaxTheme::File(path) => {
                 self.modified |= theme_load(&self.syntax_theme_files, path, ui, "syntax_theme_sel");
             }
@@ -248,27 +261,30 @@ impl PreferencesWindow {
         ui.label("Editor Theme");
         let mut sel = match self.local_state.style.char_edit_theme {
             StructureTheme::Default => 0,
-            StructureTheme::File(_) => 1,
-            StructureTheme::Custom(_) => 2,
+            StructureTheme::Builtin(_) => 1,
+            StructureTheme::File(_) => 2,
+            StructureTheme::Custom(_) => 3,
         };
         if egui::ComboBox::new("prefs_char_edit_theme", "")
-            .show_index(ui, &mut sel, 3, |idx| match idx {
+            .show_index(ui, &mut sel, 4, |idx| match idx {
                 0 => "Default",
-                1 => "From File",
-                2 => "Custom",
+                1 => "Built-in",
+                2 => "From File",
+                3 => "Custom",
                 _ => unreachable!(),
             })
             .changed()
         {
             self.modified = true;
             self.local_state.style.char_edit_theme = match sel {
-                1 => StructureTheme::File(
+                1 => StructureTheme::Builtin(BuiltinCharEditTheme::from_idx(0)),
+                2 => StructureTheme::File(
                     self.char_edit_theme_files
                         .first()
                         .map(|(_, p)| p.clone())
                         .unwrap_or_default(),
                 ),
-                2 => {
+                3 => {
                     StructureTheme::Custom(CharEditTheme::new(self.local_state.style.theme_base()))
                 }
                 _ => StructureTheme::Default,
@@ -277,6 +293,9 @@ impl PreferencesWindow {
         ui.end_row();
         match &mut self.local_state.style.char_edit_theme {
             StructureTheme::Default => {}
+            StructureTheme::Builtin(theme) => {
+                self.modified |= builtin_theme_sel(theme, ui, "char_edit_builtin_theme_sel");
+            }
             StructureTheme::File(path) => {
                 self.modified |=
                     theme_load(&self.char_edit_theme_files, path, ui, "char_edit_theme_sel");
@@ -410,6 +429,24 @@ fn theme_save(theme: &mut impl SaveToToml, ui: &mut egui::Ui) -> bool {
         };
         ui.info_tooltip("Theme files are stored in the graphemy preferences folder");
     });
+    ui.end_row();
+    modified
+}
+
+/// Generates a dropdown for selecting from built in themes
+fn builtin_theme_sel<T: BuiltinTheme>(theme: &mut T, ui: &mut egui::Ui, id: &str) -> bool {
+    let mut modified = false;
+    ui.label("Theme");
+    let mut sel_id = theme.to_idx();
+    if egui::ComboBox::from_id_salt(id)
+        .show_index(ui, &mut sel_id, T::num_options(), |idx| {
+            T::from_idx(idx).name()
+        })
+        .changed()
+    {
+        *theme = T::from_idx(sel_id);
+        modified = true;
+    };
     ui.end_row();
     modified
 }

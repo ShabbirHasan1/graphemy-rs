@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use graphemy_editor_macros::make_themes;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -9,6 +10,24 @@ use crate::{
 };
 
 use super::SaveToToml;
+
+/// Trait for abstracting builtin themes
+pub trait BuiltinTheme {
+    /// Returns the number of theme options available
+    fn num_options() -> usize;
+    /// Returns the index of the current enum variant
+    fn to_idx(&self) -> usize;
+    /// Crates a new instance from an index. Panics for invalid indices.
+    fn from_idx(idx: usize) -> Self;
+    /// Returns the display name of the current variant
+    fn name(&self) -> &'static str;
+    /// Returns the toml theme data for the current variant
+    fn data(&self) -> &'static str;
+}
+
+make_themes!(BuiltinSyntaxTheme : "editor/themes/syntax");
+make_themes!(BuiltinCharEditTheme : "editor/themes/char_edit");
+make_themes!(BuiltinUiTheme : "editor/themes/ui");
 
 /// A base color theme
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
@@ -48,6 +67,7 @@ impl ColorTheme {
 pub enum SyntaxTheme {
     #[default]
     Default,
+    Builtin(BuiltinSyntaxTheme),
     File(PathBuf),
     Custom(HighlightingStyle),
 }
@@ -61,6 +81,8 @@ impl SyntaxTheme {
     pub fn build(&self, base: ColorTheme) -> HighlightingStyle {
         match self {
             SyntaxTheme::Default => HighlightingStyle::default(base),
+            SyntaxTheme::Builtin(theme) => HighlightingStyle::load_str(theme.data())
+                .unwrap_or_else(|| HighlightingStyle::default(base)),
             SyntaxTheme::File(path) => {
                 HighlightingStyle::load(path).unwrap_or_else(|| HighlightingStyle::default(base))
             }
@@ -74,6 +96,7 @@ impl SyntaxTheme {
 pub enum StructureTheme {
     #[default]
     Default,
+    Builtin(BuiltinCharEditTheme),
     File(PathBuf),
     Custom(CharEditTheme),
 }
@@ -87,6 +110,9 @@ impl StructureTheme {
     pub fn build(&self, base: ColorTheme) -> CharEditTheme {
         match self {
             Self::Default => CharEditTheme::new(base),
+            Self::Builtin(theme) => {
+                CharEditTheme::load_str(theme.data()).unwrap_or_else(|| CharEditTheme::new(base))
+            }
             Self::File(path) => {
                 CharEditTheme::load(path).unwrap_or_else(|| CharEditTheme::new(base))
             }
@@ -246,6 +272,7 @@ impl SaveToToml for UiOverrides {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum UiTheme {
     Base(ColorTheme),
+    Builtin(BuiltinUiTheme),
     File(PathBuf),
     Custom(UiOverrides),
 }
@@ -261,6 +288,8 @@ impl UiTheme {
     pub fn build(&self) -> UiOverrides {
         match self {
             Self::Base(base) => UiOverrides::new(*base),
+            Self::Builtin(theme) => UiOverrides::load_str(theme.data())
+                .unwrap_or_else(|| UiOverrides::new(ColorTheme::Dark)),
             Self::File(path) => {
                 UiOverrides::load(path).unwrap_or_else(|| UiOverrides::new(ColorTheme::Dark))
             }

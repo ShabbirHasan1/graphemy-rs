@@ -8,6 +8,7 @@ edition = "2021"
 [dependencies]
 graphemy = { path = "../core", features = ["render"]}
 graphemy_syntax = { path = "../syntax" }
+graphemy_editor_macros = { path = "../editor_macro" }
 egui = "0.31.1"
 eframe = "0.31.1"
 egui_extras = "0.31.1"

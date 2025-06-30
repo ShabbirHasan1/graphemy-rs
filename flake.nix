@@ -48,6 +48,7 @@
         devShell = with pkgs; mkShell {
           buildInputs = [
             rustup
+            cargo-expand
             pre-commit
             xorg.libxcb
             cloc

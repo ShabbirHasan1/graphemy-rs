@@ -51,6 +51,11 @@ pub trait SaveToToml: Serialize + DeserializeOwned {
         toml::de::from_str(&stringbuf).ok()
     }
 
+    /// Loads the data from a string
+    fn load_str(data: &str) -> Option<Self> {
+        toml::de::from_str(data).ok()
+    }
+
     /// Finds all valid files in the directory defined by `dir_path()`
     fn find_files() -> Vec<(String, PathBuf)> {
         dirs::config_dir()

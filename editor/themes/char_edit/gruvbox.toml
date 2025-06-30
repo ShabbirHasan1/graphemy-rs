@@ -1,0 +1,78 @@
+name = "Gruvbox"
+bg = "282828"
+selection = "ebdbb2"
+hover = "fbf1c7"
+
+[grid_major]
+width = 1.0
+color = "a89984"
+
+[grid_minor]
+width = 1.0
+color = "928374"
+
+[guide]
+width = 1.0
+color = "828374"
+
+[bounding_box]
+width = 1.0
+color = "ebdbb2"
+
+[nextpos]
+shape = "Round"
+size = 5.0
+fill = "458588"
+
+[reference_pos]
+shape = "Round"
+size = 5.0
+fill = "98971a"
+
+[reference_outline]
+width = 1.0
+color = "b8bb26"
+
+[container_pos]
+shape = "Round"
+size = 5.0
+fill = "cc241d"
+
+[container_outline]
+width = 1.0
+color = "fb4834"
+
+[path_node_major]
+shape = "Round"
+size = 5.0
+fill = "ebdbb2"
+
+[path_major]
+width = 2.0
+color = "ebdbb2"
+
+[path_node_handle]
+shape = "Round"
+size = 4.0
+fill = "a89984"
+
+[path_handle]
+width = 1.0
+color = "a89984"
+
+[anchor_node]
+shape = "Round"
+size = 3.0
+fill = "ebdbb2"
+
+[anchor_line]
+width = 1.0
+color = "a89984"
+
+[origin]
+shape = "Round"
+size = 7.0
+
+[origin.outline]
+width = 2.0
+color = "a89984"

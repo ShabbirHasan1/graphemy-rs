@@ -1,0 +1,39 @@
+name = "Gruvbox"
+styles = [
+    [
+    "Default",
+    { color = "ebdbb2" },
+],
+    [
+    "Comment",
+    { color = "928374" },
+],
+    [
+    "Keyword",
+    { color = "fb4934", bold = true },
+],
+    [
+    "Function",
+    { color = "83a598" },
+],
+    [
+    "Variable",
+    { color = "fabd2f" },
+],
+    [
+    "Immediate",
+    { color = "8ec07c" },
+],
+    [
+    "String",
+    { color = "b8bb26" },
+],
+    [
+    "Error",
+    { color = "fb4934", underlined = true },
+],
+]
+editor_bg = "282828"
+
+[default_style]
+color = "bedbb2"
