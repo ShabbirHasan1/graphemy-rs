@@ -17,4 +17,7 @@ fn main() {
         };
     }
     println!("cargo::rerun-if-changed=../docs");
+    println!("cargo::rerun-if-changed=themes/char_edit");
+    println!("cargo::rerun-if-changed=themes/syntax");
+    println!("cargo::rerun-if-changed=themes/ui");
 }
