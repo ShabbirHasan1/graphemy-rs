@@ -1,4 +1,5 @@
 use super::cond_panel;
+use egui::Widget;
 use graphemy::character::*;
 
 /// Renders the variant options panel
@@ -13,6 +14,50 @@ pub(super) fn show_options(
         if ui.text_edit_singleline(&mut variant.tag).changed() {
             *modified = true;
         };
+    });
+    ui.horizontal(|ui| {
+        let bb = &mut variant.structure.preview_bb;
+        if ui
+            .selectable_label(bb.is_some(), "override preview bounding box")
+            .clicked()
+        {
+            if bb.is_some() {
+                *bb = None;
+            } else {
+                *bb = Some(BoundingBox::ZERO);
+            }
+        };
+        ui.add_enabled_ui(bb.is_some(), |ui| {
+            let mut dummy_bb = BoundingBox::ZERO;
+            let bb = match bb {
+                Some(bb) => bb,
+                None => &mut dummy_bb,
+            };
+            *modified |= egui::DragValue::new(&mut bb.top)
+                .range(-f32::INFINITY..=bb.bottom)
+                .prefix("top ")
+                .speed(0.1)
+                .ui(ui)
+                .changed();
+            *modified |= egui::DragValue::new(&mut bb.bottom)
+                .range(bb.top..=f32::INFINITY)
+                .prefix("bottom ")
+                .speed(0.1)
+                .ui(ui)
+                .changed();
+            *modified |= egui::DragValue::new(&mut bb.left)
+                .range(-f32::INFINITY..=bb.right)
+                .prefix("left ")
+                .speed(0.1)
+                .ui(ui)
+                .changed();
+            *modified |= egui::DragValue::new(&mut bb.right)
+                .range(bb.left..=f32::INFINITY)
+                .prefix("right ")
+                .speed(0.1)
+                .ui(ui)
+                .changed();
+        })
     });
     cond_panel::show(
         ui,

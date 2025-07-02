@@ -18,6 +18,8 @@ pub struct CharStructure {
     pub components: Vec<CharComponentSpec>,
     /// Potential next character positions
     pub next: Vec<(CharPosition, Vec<CharCondition>)>,
+    /// An optional override to the bounding box of the preview
+    pub preview_bb: Option<BoundingBox>,
 }
 
 impl Default for CharStructure {
@@ -31,6 +33,7 @@ impl Default for CharStructure {
                 },
                 vec![],
             )],
+            preview_bb: None,
         }
     }
 }
@@ -68,6 +71,7 @@ impl CharStructure {
                 },
                 vec![],
             )],
+            preview_bb: None,
         }
     }
 
@@ -92,13 +96,16 @@ impl CharStructure {
 
     /// Resolves the character in its default/preview realization and returns the bounding box
     pub fn get_default_bb(&self) -> Result<BoundingBox, Vec<BoundingBoxResolveError>> {
-        Ok(UnresolvedChar::from(self).resolve(None)?.get_bb().clone())
+        Ok(UnresolvedChar::from(self)
+            .resolve(self.preview_bb.as_ref().cloned())?
+            .get_bb()
+            .clone())
     }
 
     /// Resolves the character in its default/preview realization and returns the resolver result
     pub fn get_default_resolver(&self) -> Result<ResolverState, Vec<BoundingBoxResolveError>> {
         Ok(UnresolvedChar::from(self)
-            .resolve(None)?
+            .resolve(self.preview_bb.as_ref().cloned())?
             .resolve_res()
             .to_owned())
     }
