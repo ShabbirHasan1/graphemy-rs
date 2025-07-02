@@ -19,6 +19,7 @@ pub(super) fn show_options(
         &mut variant.conditions,
         &format!("variant_{id}"),
         modified,
+        &mut false,
     )
 }
 
@@ -27,6 +28,7 @@ pub(super) fn show_selector(
     ui: &mut egui::Ui,
     variants: &mut Vec<CharVariant>,
     sel_variant: &mut usize,
+    focused: &mut bool,
     id: usize,
 ) {
     let mut swap = None;
@@ -37,6 +39,7 @@ pub(super) fn show_selector(
             .num_columns(4)
             .min_col_width(20.0)
             .show(ui, |ui| {
+                *focused = false;
                 for (idx, var) in variants.iter().enumerate() {
                     let first = idx == 0;
                     let last = idx == num_variants - 1;

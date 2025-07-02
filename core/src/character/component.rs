@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::expression::position::SubCharCounts;
+use crate::{expression::position::SubCharCounts, settings::WritingDirection};
 
 use super::*;
 
@@ -165,10 +165,16 @@ pub fn merge_paths(first: &mut Vec<PathSegment>, second: Vec<PathSegment>) {
 /// Available layouts for character containers
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum CharContainerLayout {
-    /// Automatic layout, typesetting the components using their next character positions
+    /// Automatic layout, runs the typesetter for the contents and uses the output as-is
     Auto,
-    /// Fixed size, typesetting the components within a pre-defined bounding box. NYI.
-    FixedSize,
+    /// Runs the typesetter limited to the preview bounding box
+    Limit,
+    /// Scales the typeset result to fit inside the component's preview bounding box
+    Scale,
+    /// Stretches the typeset result to exactly fit the component's preview bounding box
+    Stretch,
+    /// Evenly arranges bounding boxes and typesets sub-characters with preset bounding boxes
+    Arrange(WritingDirection),
 }
 
 /// Character components represent the individual nodes of the character drawing tree, with paths being leaf nodes and other components
@@ -288,13 +294,14 @@ impl CharComponentSpec {
             CharComponent::Reference => match realization {
                 None | Some(SubCharacter::Empty) => Ok(BoundingBox::default()),
                 Some(SubCharacter::Single(ch)) => Ok(ch.get_bb().clone()),
-                Some(SubCharacter::Container(_)) => unreachable!(),
+                Some(SubCharacter::Container(_, _)) => unreachable!(),
                 Some(SubCharacter::Dummy(dc)) => Ok(dc.bb.clone()),
             },
             CharComponent::Container(_) => match realization {
                 None | Some(SubCharacter::Empty) => Ok(BoundingBox::default()),
                 Some(SubCharacter::Single(ch)) => Ok(ch.get_bb().clone()),
-                Some(SubCharacter::Container(chars)) => {
+                Some(SubCharacter::Container(_, Some(bb))) => Ok(bb.clone()),
+                Some(SubCharacter::Container(chars, _)) => {
                     let bbs = chars
                         .iter()
                         .map(|(ch, tf)| Ok(ch.get_bb().transform(tf)))

@@ -2,7 +2,10 @@ use crate::preferences::PREFERENCES;
 
 use super::{cond_panel, SelComponent};
 use egui::TextEdit;
-use graphemy::{character::*, settings::FileSettings};
+use graphemy::{
+    character::*,
+    settings::{FileSettings, WritingDirection},
+};
 
 /// A wrapping around a component within the details panel
 pub enum DetailsComponent<'a> {
@@ -20,6 +23,7 @@ pub(super) fn show(
     settings: &FileSettings,
     snap_increment: f32,
     modified: &mut bool,
+    focus: &mut bool,
 ) -> Option<PathAppendCommand> {
     egui::TopBottomPanel::bottom(format!("editor_details_{}", id))
         .min_height(140.0)
@@ -64,7 +68,8 @@ pub(super) fn show(
                         ui.allocate_space(ui.available_size());
                         None
                     }
-                    CharComponent::Container(_layout) => {
+                    CharComponent::Container(layout) => {
+                        *modified |= container_layout_sel(layout, id, ui);
                         dummy_edit(ui, &mut c.dummy, modified);
                         let mut bba = if let Some(bba) = c.bb_anchor.take() {
                             bba
@@ -88,7 +93,7 @@ pub(super) fn show(
                     ui.label("Next position");
                     pos_entry(ui, pos, component_names, settings, snap_increment, modified);
                 });
-                cond_panel::show(ui, cond, &format!("next_{id}"), modified);
+                cond_panel::show(ui, cond, &format!("next_{id}"), modified, focus);
                 None
             }
             None => {
@@ -642,6 +647,7 @@ fn dummy_edit(ui: &mut egui::Ui, dummy: &mut Option<DummyComponent>, modified: &
     };
     egui::Grid::new("comp_details_dummy")
         .num_columns(2)
+        .min_col_width(150.0)
         .show(ui, |ui| {
             ui.label("Preview Bounding Box").on_hover_text("the bounding box to show in the editor preview");
             ui.horizontal(|ui| {
@@ -671,4 +677,57 @@ fn dummy_edit(ui: &mut egui::Ui, dummy: &mut Option<DummyComponent>, modified: &
     } else {
         *dummy = None
     }
+}
+
+fn container_layout_sel(layout: &mut CharContainerLayout, id: usize, ui: &mut egui::Ui) -> bool {
+    let mut modified = false;
+    egui::Grid::new(format!("comp_layout_grid_{id}"))
+        .num_columns(2)
+        .min_col_width(150.0)
+        .show(ui, |ui| {
+            ui.label("Container Layout");
+            ui.horizontal(|ui| {
+                let mut layout_sel = match layout {
+                    CharContainerLayout::Auto => 0,
+                    CharContainerLayout::Limit => 1,
+                    CharContainerLayout::Scale => 2,
+                    CharContainerLayout::Stretch => 3,
+                    CharContainerLayout::Arrange(_) => 4,
+                };
+                if egui::ComboBox::from_id_salt(format!("comp_layout_sel_{id}"))
+                    .show_index(ui, &mut layout_sel, 5, |idx| match idx {
+                        0 => "Automatic",
+                        1 => "Constrained",
+                        2 => "Scaled",
+                        3 => "Stretched",
+                        4 => "Even",
+                        _ => unreachable!(),
+                    })
+                    .changed()
+                {
+                    modified = true;
+                    *layout = match layout_sel {
+                        0 => CharContainerLayout::Auto,
+                        1 => CharContainerLayout::Limit,
+                        2 => CharContainerLayout::Scale,
+                        3 => CharContainerLayout::Stretch,
+                        4 => CharContainerLayout::Arrange(WritingDirection::LeftRight),
+                        _ => unreachable!(),
+                    }
+                }
+                if let CharContainerLayout::Arrange(dir) = layout {
+                    let mut sel_id = dir.list_index();
+                    if egui::ComboBox::from_id_salt(format!("comp_layout_dir_{id}"))
+                        .show_index(ui, &mut sel_id, 4, |idx| {
+                            WritingDirection::from_index(idx).to_string()
+                        })
+                        .changed()
+                    {
+                        modified = true;
+                        *dir = WritingDirection::from_index(sel_id);
+                    }
+                }
+            });
+        });
+    modified
 }

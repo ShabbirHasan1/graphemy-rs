@@ -49,8 +49,10 @@ impl<'s> Character<'s> {
         let resolver = self.resolve_res();
 
         for comp in &self.structure.components {
-            let resolved_pos = comp.pos.resolve(at, &resolver, &self.sub, false)?;
-            let comp_tf = Affine2::from_translation(resolved_pos);
+            let resolved_pos = comp
+                .pos
+                .resolve(&Affine2::IDENTITY, &resolver, &self.sub, false)?;
+            let comp_tf = Affine2::from_translation(resolved_pos) * *at;
             match &comp.comp {
                 CharComponent::Path {
                     segments,
@@ -73,7 +75,7 @@ impl<'s> Character<'s> {
                         node.append(final_path.set("d", resolved.to_svg()))
                     }
                 }
-                CharComponent::Container(_layout) => {
+                CharComponent::Container(_) => {
                     let offset = if let (Some(bb), Some(bba)) = (
                         resolver.components.get(&comp.tag).map(|res| &res.1),
                         &comp.bb_anchor,
@@ -82,7 +84,7 @@ impl<'s> Character<'s> {
                     } else {
                         Vec2::ZERO
                     };
-                    if let Some(SubCharacter::Container(chs)) = self.sub.get(&comp.tag) {
+                    if let Some(SubCharacter::Container(chs, _)) = self.sub.get(&comp.tag) {
                         chs.iter()
                             .map(|(ch, tf)| {
                                 let new_child = ch.draw(

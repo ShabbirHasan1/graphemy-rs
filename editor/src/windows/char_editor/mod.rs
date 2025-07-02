@@ -169,9 +169,11 @@ impl CharEditor {
                     ui,
                     &mut self.character.variants,
                     &mut self.sel_variant,
+                    &mut self.focused,
                     self.id,
                 );
                 ui.menu_button("⚙", |ui| {
+                    self.focused = false;
                     variant_panel::show_options(
                         ui,
                         self.character.variants.get_mut(self.sel_variant).unwrap(),
@@ -265,6 +267,7 @@ impl CharEditor {
                 &self.savefile.borrow().settings,
                 self.structure_edit.snap_increment(),
                 &mut self.modified,
+                &mut self.focused,
             )
         } else {
             None

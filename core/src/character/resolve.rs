@@ -4,6 +4,7 @@ use glam::Affine2;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    character::CharContainerLayout,
     layout::{typeset::typeset, LayoutError, TypesetSettings},
     parsing::{ParsedCharacter, ParsedCharacterSlot},
     settings::FileSettings,
@@ -75,22 +76,25 @@ impl<'s> UnresolvedChar<'s> {
                          pos: _,
                          tag,
                          bb_anchor: _,
-                         dummy: _,
+                         dummy,
                      }| {
                         if let Some(sub_spec) = spec.content.get(tag) {
                             let subch = SubCharacter::realize_from(
-                                sub_spec, char_lib, context, settings, tag,
+                                &comp,
+                                dummy.as_ref().map(|d| d.bb.clone()),
+                                sub_spec,
+                                char_lib,
+                                context,
+                                settings,
+                                tag,
                             )?;
                             match (subch, comp) {
-                                (sch @ SubCharacter::Container(_), CharComponent::Container(_))
+                                (
+                                    sch @ SubCharacter::Container(_, _),
+                                    CharComponent::Container(_),
+                                )
                                 | (sch @ SubCharacter::Single(_), CharComponent::Reference) => {
                                     subchars.insert(tag.to_string(), sch);
-                                }
-                                (SubCharacter::Single(ch), CharComponent::Container(_)) => {
-                                    subchars.insert(
-                                        tag.to_string(),
-                                        SubCharacter::Container(vec![(ch, Affine2::IDENTITY)]),
-                                    );
                                 }
                                 _ => {}
                             }
@@ -119,7 +123,10 @@ impl<'s> UnresolvedChar<'s> {
     /// - Calculate the parent bounding box to contain all the component bounding boxes calculated in the first phase.
     /// - Resolve all remaining components if possible. This is again done in repeated passes, returning an error if there are unresolved
     ///   components after a pass has not added any new resolved components.
-    pub fn resolve(self) -> Result<Character<'s>, Vec<BoundingBoxResolveError>> {
+    pub fn resolve(
+        self,
+        fixed_bb: Option<BoundingBox>,
+    ) -> Result<Character<'s>, Vec<BoundingBoxResolveError>> {
         let mut components_local = self
             .structure
             .components
@@ -148,13 +155,13 @@ impl<'s> UnresolvedChar<'s> {
         }
 
         // phase 2: set parent bounding box
-        resolver_state.bb = Some(
+        resolver_state.bb = fixed_bb.or(Some(
             resolver_state
                 .components
                 .iter()
                 .map(|(_, (tf, bb))| bb.transform(tf))
                 .fold(BoundingBox::default(), |prev, new| prev.max(&new)),
-        );
+        ));
 
         // phase 3: try to resolve remaining components
         len_prev = components_local.len() + 1;
@@ -208,7 +215,7 @@ pub enum SubCharacter<'s> {
     /// A single character, applicable for references and containers
     Single(Character<'s>),
     /// A container with multiple characters which may be at different positions
-    Container(Vec<(Character<'s>, Affine2)>),
+    Container(Vec<(Character<'s>, Affine2)>, Option<BoundingBox>),
     /// No character contained in the slot
     Empty,
     /// A dummy component used to customize the character appearance in previews
@@ -220,45 +227,133 @@ impl<'s> SubCharacter<'s> {
     pub fn num_contained(&self) -> usize {
         match self {
             Self::Single(_) => 1,
-            Self::Container(v) => v.len(),
+            Self::Container(v, _) => v.len(),
             Self::Empty => 0,
             Self::Dummy(dc) => dc.num_contained,
         }
     }
 
+    /// gets the subcharacter bounding box
+    pub fn get_bb(&self) -> BoundingBox {
+        match self {
+            Self::Single(ch) => ch.bb.clone(),
+            Self::Container(_, Some(bb)) => bb.clone(),
+            Self::Container(chars, _) => chars
+                .iter()
+                .map(|(ch, tf)| ch.bb.transform(tf))
+                .fold(BoundingBox::NOTHING, |a, b| a.max(&b)),
+            Self::Empty => BoundingBox::ZERO,
+            Self::Dummy(dc) => dc.bb.clone(),
+        }
+    }
+
     /// Creates the subcharacter from a parser result
     pub fn realize_from(
+        inside: &CharComponent,
+        desired_bb: Option<BoundingBox>,
         spec: &ParsedCharacterSlot,
         char_lib: &'s CharLibrary,
         context: &CharContext,
         settings: &'s FileSettings,
         tag: &String,
     ) -> Result<Self, LayoutError> {
-        match spec {
-            ParsedCharacterSlot::Single(pchar) => {
+        match (spec, inside) {
+            (ParsedCharacterSlot::Empty, _) => Ok(Self::Empty),
+            (ParsedCharacterSlot::Single(pchar), CharComponent::Reference) => {
                 if let Some(ch) = UnresolvedChar::realize_from(
                     pchar,
                     char_lib,
                     &context.descend(tag).unwrap(),
                     settings,
                 )? {
-                    Ok(Self::Single(
-                        ch.resolve().map_err(|v| v.iter().next().unwrap().clone())?,
-                    ))
+                    let resolved = ch.resolve(None).map_err(|v| v.first().unwrap().clone())?;
+                    match inside {
+                        CharComponent::Container(_) => {
+                            Ok(Self::Container(vec![(resolved, Affine2::IDENTITY)], None))
+                        }
+                        CharComponent::Reference => Ok(Self::Single(resolved)),
+                        _ => Err(LayoutError::InvalidComponent),
+                    }
                 } else {
                     Ok(Self::Empty)
                 }
             }
-            ParsedCharacterSlot::Container { contents: _ } => {
-                let (chars, _) = typeset(
-                    char_lib,
-                    &mut context.descend(tag).unwrap(),
-                    settings,
-                    TypesetSettings::CONTAINER,
-                );
-                Ok(Self::Container(chars))
+            (_, CharComponent::Container(layout)) => {
+                let (chars, _) = match layout {
+                    CharContainerLayout::Auto
+                    | CharContainerLayout::Scale
+                    | CharContainerLayout::Stretch => typeset(
+                        char_lib,
+                        &mut context.descend(tag).unwrap(),
+                        settings,
+                        TypesetSettings::CONTAINER,
+                    ),
+                    CharContainerLayout::Limit => todo!(),
+                    CharContainerLayout::Arrange(dir) => {
+                        // generate all the subcharacters in the local context
+                        let mut local_ctx = context.descend(tag).unwrap();
+                        let mut chars = Vec::new();
+                        while !local_ctx.end() {
+                            if let Some(pch) = local_ctx.current() {
+                                if let Some(ch) =
+                                    UnresolvedChar::realize_from(pch, char_lib, context, settings)?
+                                {
+                                    chars.push(ch);
+                                }
+                            }
+                            local_ctx.advance();
+                        }
+                        // subdivide the given bounding box
+                        let bb = desired_bb.as_ref().ok_or(LayoutError::NeedsBoundingBox)?;
+                        let bbs = bb.subdivide(chars.len(), dir);
+                        // set characters in the subdivisions
+                        (
+                            chars
+                                .into_iter()
+                                .zip(bbs.into_iter())
+                                .map(|(ch, bb)| {
+                                    let resolved = ch
+                                        .resolve(Some(bb))
+                                        .map_err(|v| v.first().unwrap().clone())?;
+                                    Ok((resolved, Affine2::IDENTITY))
+                                })
+                                .collect::<Result<_, LayoutError>>()?,
+                            Vec::new(),
+                        )
+                    }
+                };
+                let final_chars = match layout {
+                        // auto and limit are not scaled
+                        CharContainerLayout::Auto
+                        | CharContainerLayout::Limit
+                        // arrange is pre-scaled
+                        | CharContainerLayout::Arrange(_) => chars,
+                        CharContainerLayout::Scale | CharContainerLayout::Stretch => {
+                            let bb = chars
+                                .iter()
+                                .map(|(ch, tf)| ch.bb.transform(tf))
+                                .fold(BoundingBox::NOTHING, |a, b| a.max(&b));
+                            let tf = if let Some(tgt_bb) = &desired_bb {
+                                bb.find_transform(
+                                    tgt_bb,
+                                    matches!(layout, CharContainerLayout::Scale),
+                                )
+                            } else {
+                                Affine2::IDENTITY
+                            };
+                            println!("got transform {tf:?}");
+                            chars.into_iter().map(|(ch, ctf)| (ch, tf * ctf)).collect()
+                        }
+                    };
+                let bb = match layout {
+                    CharContainerLayout::Auto
+                    | CharContainerLayout::Limit
+                    | CharContainerLayout::Scale => None,
+                    CharContainerLayout::Stretch | CharContainerLayout::Arrange(_) => desired_bb,
+                };
+                Ok(SubCharacter::Container(final_chars, bb))
             }
-            ParsedCharacterSlot::Empty => Ok(Self::Empty),
+            _ => Err(LayoutError::InvalidComponent),
         }
     }
 }

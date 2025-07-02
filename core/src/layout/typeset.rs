@@ -328,7 +328,7 @@ fn typeset_one<'s>(
 ) -> Result<(Character<'s>, Vec2), LayoutError> {
     let ch = UnresolvedChar::realize_from(pch, library, context, settings)?
         .ok_or(LayoutError::NoCharVariant)?
-        .resolve()
+        .resolve(None)
         .map_err(|v| v.iter().next().unwrap().clone())?;
     let next = ch.next(context).ok_or(LayoutError::NoCharNext)?;
     Ok((ch, next))

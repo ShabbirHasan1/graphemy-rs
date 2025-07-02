@@ -43,6 +43,13 @@ impl BoundingBox {
         right: -f32::INFINITY,
     };
 
+    pub const ZERO: BoundingBox = BoundingBox {
+        top: 0.0,
+        bottom: 0.0,
+        left: 0.0,
+        right: 0.0,
+    };
+
     /// Creates a bounding box for determining the view of an empty character based on the configured writing direction
     pub fn from_settings(dir: &WritingDirection, size: f32) -> Self {
         let (x_sign, y_sign) = dir.get_signs();
@@ -137,6 +144,86 @@ impl BoundingBox {
             WritingDirection::TopDown => self.bottom,
             WritingDirection::BottomUp => self.top,
             WritingDirection::Custom(_) => 0.0,
+        }
+    }
+
+    /// Finds the affine transform needed to make `self` identical to `other`, or if `preserve_aspect`, fit inside `other`
+    pub fn find_transform(&self, other: &BoundingBox, preserve_aspect: bool) -> Affine2 {
+        let scale_x = other.size().0 / self.size().0;
+        let scale_y = other.size().1 / self.size().1;
+
+        let origin_x_rel = -self.left / self.size().0;
+        let origin_y_rel = -self.top / self.size().1;
+
+        let transformed_origin = Vec2::new(
+            other.left + (origin_x_rel * other.size().0),
+            other.top + (origin_y_rel * other.size().1),
+        );
+
+        let scale = if !preserve_aspect {
+            Vec2::new(scale_x, scale_y)
+        } else {
+            let uniform_scale = scale_x.min(scale_y);
+            Vec2::new(uniform_scale, uniform_scale)
+        };
+
+        println!("new origin: {transformed_origin:?} scale: {scale:?}");
+
+        Affine2::from_scale_angle_translation(scale, 0.0, transformed_origin)
+    }
+
+    /// subdivides the bounding box evenly into smaller bounding boxes along the specified direction
+    pub fn subdivide(&self, num: usize, dir: &WritingDirection) -> Vec<Self> {
+        match dir {
+            WritingDirection::LeftRight => {
+                let start = self.left;
+                let increment = self.size().0 / num as f32;
+                (0..num)
+                    .map(|idx| BoundingBox {
+                        left: start + (idx as f32 * increment),
+                        right: start + ((idx + 1) as f32 * increment),
+                        top: self.top,
+                        bottom: self.bottom,
+                    })
+                    .collect()
+            }
+            WritingDirection::RightLeft => {
+                let start = self.right;
+                let increment = self.size().0 / num as f32;
+                (0..num)
+                    .map(|idx| BoundingBox {
+                        left: start - ((idx + 1) as f32 * increment),
+                        right: start - (idx as f32 * increment),
+                        top: self.top,
+                        bottom: self.bottom,
+                    })
+                    .collect()
+            }
+            WritingDirection::TopDown => {
+                let start = self.top;
+                let increment = self.size().0 / num as f32;
+                (0..num)
+                    .map(|idx| BoundingBox {
+                        top: start + (idx as f32 * increment),
+                        bottom: start + ((idx + 1) as f32 * increment),
+                        left: self.left,
+                        right: self.right,
+                    })
+                    .collect()
+            }
+            WritingDirection::BottomUp => {
+                let start = self.bottom;
+                let increment = self.size().0 / num as f32;
+                (0..num)
+                    .map(|idx| BoundingBox {
+                        top: start - ((idx + 1) as f32 * increment),
+                        bottom: start - (idx as f32 * increment),
+                        left: self.left,
+                        right: self.right,
+                    })
+                    .collect()
+            }
+            WritingDirection::Custom(_) => unimplemented!(),
         }
     }
 }

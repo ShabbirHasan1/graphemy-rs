@@ -8,6 +8,7 @@ pub(super) fn show(
     conditions: &mut Vec<CharCondition>,
     id: &str,
     modified: &mut bool,
+    focused: &mut bool,
 ) {
     ui.horizontal(|ui| {
         if ui.button("+").clicked() {
@@ -68,9 +69,13 @@ pub(super) fn show(
                 match cond {
                     CharCondition::TopLevel => {}
                     CharCondition::ContainerName(name) => {
-                        if ui.text_edit_singleline(name).changed() {
+                        let resp = ui.text_edit_singleline(name);
+                        if resp.changed() {
                             *modified = true;
                         };
+                        if resp.has_focus() {
+                            *focused = false;
+                        }
                     }
                     CharCondition::ContainerPos(pos) => {
                         if ui.add(egui::DragValue::new(pos)).changed() {
@@ -93,23 +98,24 @@ pub(super) fn show(
                             ui.fonts(|f| f.layout_job(layout_job))
                         };
 
-                        if ui
-                            .add(
-                                egui::TextEdit::multiline(&mut expr.src)
-                                    .background_color(
-                                        PREFERENCES
-                                            .read()
-                                            .map(|prefs| prefs.style.get_editor_bg())
-                                            .unwrap_or_default(),
-                                    )
-                                    .font(egui::FontSelection::Style(egui::TextStyle::Monospace))
-                                    .layouter(&mut layouter),
-                            )
-                            .changed()
-                        {
+                        let resp = ui.add(
+                            egui::TextEdit::multiline(&mut expr.src)
+                                .background_color(
+                                    PREFERENCES
+                                        .read()
+                                        .map(|prefs| prefs.style.get_editor_bg())
+                                        .unwrap_or_default(),
+                                )
+                                .font(egui::FontSelection::Style(egui::TextStyle::Monospace))
+                                .layouter(&mut layouter),
+                        );
+                        if resp.changed() {
                             *modified = true;
                             expr.invalidate();
                         };
+                        if resp.has_focus() {
+                            *focused = false;
+                        }
                     }
                 }
                 if let CharCondition::Expression(expr) = cond {

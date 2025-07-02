@@ -20,6 +20,10 @@ pub enum LayoutError {
     NoCharNext,
     #[error("could not resolve bounding box: {0}")]
     BoundingBox(#[from] BoundingBoxResolveError),
+    #[error("component needs a fixed bounding box but none is configured")]
+    NeedsBoundingBox,
+    #[error("component type did not match parse result")]
+    InvalidComponent,
 }
 
 /// Settings for typesetting runs

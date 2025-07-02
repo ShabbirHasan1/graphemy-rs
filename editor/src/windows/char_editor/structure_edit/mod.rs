@@ -97,7 +97,7 @@ impl StructureEditor {
 
         let num_comp = structure.components.len();
 
-        let preview_resolution = match UnresolvedChar::from(&*structure).resolve() {
+        let preview_resolution = match UnresolvedChar::from(&*structure).resolve(None) {
             Ok(ch) => ch,
             Err(err) => {
                 let error_str = err
