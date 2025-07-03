@@ -189,7 +189,13 @@ impl<'s, 'c> Typesetter<'s, 'c> {
                 Err(e) => self.errors.push(e),
             }
         }
-        if self.settings.line_wrap.trigger.can_break(&pch.name) {
+        let can_break_at_end = match self.settings.line_wrap.trigger {
+            LineWrapTrigger::Disabled | LineWrapTrigger::Manual => false,
+            _ => true,
+        };
+        let can_break = self.settings.line_wrap.trigger.can_break(&pch.name)
+            || (self.context.end() && can_break_at_end);
+        if can_break {
             let word_bb = self
                 .word_buf
                 .0
