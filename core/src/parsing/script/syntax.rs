@@ -221,14 +221,17 @@ fn restore_impl(
         .get(&format!("_{cp_name}_s"))
         .ok_or_else(|| EvalAltResult::from(format!("checkpoint {cp_name} not available")))?
         .clone();
-    context.scope_mut().push("s", input_str);
+    context.scope_mut().get_mut("s").map(|s| *s = input_str);
 
     let cu = context
         .scope()
         .get(&format!("_{cp_name}_cu"))
         .ok_or_else(|| EvalAltResult::from(format!("checkpoint {cp_name} not available")))?
         .clone();
-    context.scope_mut().push("chars_used".to_string(), cu);
+    context
+        .scope_mut()
+        .get_mut("chars_used")
+        .map(|chars_used| *chars_used = cu);
 
     Ok(Dynamic::UNIT)
 }
