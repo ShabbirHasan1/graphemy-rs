@@ -174,7 +174,7 @@ pub enum CharContainerLayout {
     /// Stretches the typeset result to exactly fit the component's preview bounding box
     Stretch,
     /// Evenly arranges bounding boxes and typesets sub-characters with preset bounding boxes
-    Arrange(WritingDirection),
+    Arrange(WritingDirection, f32),
 }
 
 /// Character components represent the individual nodes of the character drawing tree, with paths being leaf nodes and other components

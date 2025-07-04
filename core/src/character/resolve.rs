@@ -289,7 +289,7 @@ impl<'s> SubCharacter<'s> {
                         TypesetSettings::CONTAINER,
                     ),
                     CharContainerLayout::Limit => todo!(),
-                    CharContainerLayout::Arrange(dir) => {
+                    CharContainerLayout::Arrange(dir, gap) => {
                         // generate all the subcharacters in the local context
                         let mut local_ctx = context.descend(tag).unwrap();
                         let mut chars = Vec::new();
@@ -305,7 +305,7 @@ impl<'s> SubCharacter<'s> {
                         }
                         // subdivide the given bounding box
                         let bb = desired_bb.as_ref().ok_or(LayoutError::NeedsBoundingBox)?;
-                        let bbs = bb.subdivide(chars.len(), dir);
+                        let bbs = bb.subdivide(chars.len(), dir, *gap);
                         // set characters in the subdivisions
                         (
                             chars
@@ -327,7 +327,7 @@ impl<'s> SubCharacter<'s> {
                         CharContainerLayout::Auto
                         | CharContainerLayout::Limit
                         // arrange is pre-scaled
-                        | CharContainerLayout::Arrange(_) => chars,
+                        | CharContainerLayout::Arrange(_, _) => chars,
                         CharContainerLayout::Scale | CharContainerLayout::Stretch => {
                             let bb = chars
                                 .iter()
@@ -349,7 +349,7 @@ impl<'s> SubCharacter<'s> {
                     CharContainerLayout::Auto
                     | CharContainerLayout::Limit
                     | CharContainerLayout::Scale => None,
-                    CharContainerLayout::Stretch | CharContainerLayout::Arrange(_) => desired_bb,
+                    CharContainerLayout::Stretch | CharContainerLayout::Arrange(_, _) => desired_bb,
                 };
                 Ok(SubCharacter::Container(final_chars, bb))
             }

@@ -1,7 +1,7 @@
 use crate::preferences::PREFERENCES;
 
 use super::{cond_panel, SelComponent};
-use egui::TextEdit;
+use egui::{TextEdit, Widget};
 use graphemy::{
     character::*,
     settings::{FileSettings, WritingDirection},
@@ -692,7 +692,7 @@ fn container_layout_sel(layout: &mut CharContainerLayout, id: usize, ui: &mut eg
                     CharContainerLayout::Limit => 1,
                     CharContainerLayout::Scale => 2,
                     CharContainerLayout::Stretch => 3,
-                    CharContainerLayout::Arrange(_) => 4,
+                    CharContainerLayout::Arrange(_, _) => 4,
                 };
                 if egui::ComboBox::from_id_salt(format!("comp_layout_sel_{id}"))
                     .show_index(ui, &mut layout_sel, 5, |idx| match idx {
@@ -711,11 +711,11 @@ fn container_layout_sel(layout: &mut CharContainerLayout, id: usize, ui: &mut eg
                         1 => CharContainerLayout::Limit,
                         2 => CharContainerLayout::Scale,
                         3 => CharContainerLayout::Stretch,
-                        4 => CharContainerLayout::Arrange(WritingDirection::LeftRight),
+                        4 => CharContainerLayout::Arrange(WritingDirection::LeftRight, 0.0),
                         _ => unreachable!(),
                     }
                 }
-                if let CharContainerLayout::Arrange(dir) = layout {
+                if let CharContainerLayout::Arrange(dir, gap) = layout {
                     let mut sel_id = dir.list_index();
                     if egui::ComboBox::from_id_salt(format!("comp_layout_dir_{id}"))
                         .show_index(ui, &mut sel_id, 4, |idx| {
@@ -726,6 +726,11 @@ fn container_layout_sel(layout: &mut CharContainerLayout, id: usize, ui: &mut eg
                         modified = true;
                         *dir = WritingDirection::from_index(sel_id);
                     }
+                    modified |= egui::DragValue::new(gap)
+                        .range(0.0..=f32::INFINITY)
+                        .speed(0.1)
+                        .ui(ui)
+                        .changed();
                 }
             });
         });

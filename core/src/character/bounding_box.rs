@@ -173,58 +173,62 @@ impl BoundingBox {
     }
 
     /// subdivides the bounding box evenly into smaller bounding boxes along the specified direction
-    pub fn subdivide(&self, num: usize, dir: &WritingDirection) -> Vec<Self> {
-        match dir {
-            WritingDirection::LeftRight => {
-                let start = self.left;
-                let increment = self.size().0 / num as f32;
-                (0..num)
-                    .map(|idx| BoundingBox {
-                        left: start + (idx as f32 * increment),
-                        right: start + ((idx + 1) as f32 * increment),
-                        top: self.top,
-                        bottom: self.bottom,
-                    })
-                    .collect()
+    pub fn subdivide(&self, num: usize, dir: &WritingDirection, gap: f32) -> Vec<Self> {
+        let total_gap = (num - 1) as f32 * gap;
+        let width = match dir {
+            WritingDirection::LeftRight | WritingDirection::RightLeft => {
+                (self.size().0 - total_gap) / num as f32
             }
-            WritingDirection::RightLeft => {
-                let start = self.right;
-                let increment = self.size().0 / num as f32;
-                (0..num)
-                    .map(|idx| BoundingBox {
-                        left: start - ((idx + 1) as f32 * increment),
-                        right: start - (idx as f32 * increment),
-                        top: self.top,
-                        bottom: self.bottom,
-                    })
-                    .collect()
+            WritingDirection::BottomUp | WritingDirection::TopDown => {
+                (self.size().1 - total_gap) / num as f32
             }
-            WritingDirection::TopDown => {
-                let start = self.top;
-                let increment = self.size().0 / num as f32;
-                (0..num)
-                    .map(|idx| BoundingBox {
-                        top: start + (idx as f32 * increment),
-                        bottom: start + ((idx + 1) as f32 * increment),
-                        left: self.left,
-                        right: self.right,
-                    })
-                    .collect()
-            }
-            WritingDirection::BottomUp => {
-                let start = self.bottom;
-                let increment = self.size().0 / num as f32;
-                (0..num)
-                    .map(|idx| BoundingBox {
-                        top: start - ((idx + 1) as f32 * increment),
-                        bottom: start - (idx as f32 * increment),
-                        left: self.left,
-                        right: self.right,
-                    })
-                    .collect()
-            }
-            WritingDirection::Custom(_) => unimplemented!(),
-        }
+            _ => unimplemented!(),
+        };
+        let mult = match dir {
+            WritingDirection::LeftRight | WritingDirection::TopDown => 1.0,
+            WritingDirection::RightLeft | WritingDirection::BottomUp => -1.0,
+            _ => unimplemented!(),
+        };
+        let start = match dir {
+            WritingDirection::LeftRight => self.left,
+            WritingDirection::RightLeft => self.right,
+            WritingDirection::TopDown => self.top,
+            WritingDirection::BottomUp => self.bottom,
+            _ => unimplemented!(),
+        };
+        let extents = (0..num).map(|idx| {
+            let begin = start + (idx as f32 * (width + gap) * mult);
+            (begin, begin + width)
+        });
+        extents
+            .map(|(from, to)| match dir {
+                WritingDirection::LeftRight => BoundingBox {
+                    left: from,
+                    right: to,
+                    top: self.top,
+                    bottom: self.bottom,
+                },
+                WritingDirection::RightLeft => BoundingBox {
+                    left: to,
+                    right: from,
+                    top: self.top,
+                    bottom: self.bottom,
+                },
+                WritingDirection::TopDown => BoundingBox {
+                    top: from,
+                    bottom: to,
+                    left: self.left,
+                    right: self.right,
+                },
+                WritingDirection::BottomUp => BoundingBox {
+                    top: to,
+                    bottom: from,
+                    left: self.left,
+                    right: self.right,
+                },
+                _ => unimplemented!(),
+            })
+            .collect()
     }
 }
 
