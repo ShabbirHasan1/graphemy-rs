@@ -8,7 +8,6 @@ pub(super) fn show(
     conditions: &mut Vec<CharCondition>,
     id: &str,
     modified: &mut bool,
-    focused: &mut bool,
 ) {
     ui.horizontal(|ui| {
         if ui.button("+").clicked() {
@@ -73,9 +72,6 @@ pub(super) fn show(
                         if resp.changed() {
                             *modified = true;
                         };
-                        if resp.has_focus() {
-                            *focused = false;
-                        }
                     }
                     CharCondition::ContainerPos(pos) => {
                         if ui.add(egui::DragValue::new(pos)).changed() {
@@ -113,9 +109,6 @@ pub(super) fn show(
                             *modified = true;
                             expr.invalidate();
                         };
-                        if resp.has_focus() {
-                            *focused = false;
-                        }
                     }
                 }
                 if let CharCondition::Expression(expr) = cond {

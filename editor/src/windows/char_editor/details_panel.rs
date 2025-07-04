@@ -23,7 +23,6 @@ pub(super) fn show(
     settings: &FileSettings,
     snap_increment: f32,
     modified: &mut bool,
-    focus: &mut bool,
 ) -> Option<PathAppendCommand> {
     egui::TopBottomPanel::bottom(format!("editor_details_{}", id))
         .min_height(140.0)
@@ -93,7 +92,7 @@ pub(super) fn show(
                     ui.label("Next position");
                     pos_entry(ui, pos, component_names, settings, snap_increment, modified);
                 });
-                cond_panel::show(ui, cond, &format!("next_{id}"), modified, focus);
+                cond_panel::show(ui, cond, &format!("next_{id}"), modified);
                 None
             }
             None => {

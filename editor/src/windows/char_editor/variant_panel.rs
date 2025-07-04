@@ -64,7 +64,6 @@ pub(super) fn show_options(
         &mut variant.conditions,
         &format!("variant_{id}"),
         modified,
-        &mut false,
     )
 }
 

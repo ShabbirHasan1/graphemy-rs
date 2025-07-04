@@ -267,7 +267,6 @@ impl CharEditor {
                 &self.savefile.borrow().settings,
                 self.structure_edit.snap_increment(),
                 &mut self.modified,
-                &mut self.focused,
             )
         } else {
             None
@@ -286,7 +285,6 @@ impl CharEditor {
                     .structure,
                 &mut self.sel_component,
                 &self.savefile.borrow().settings,
-                self.focused,
                 &mut self.modified,
             );
             if add_undo_state {

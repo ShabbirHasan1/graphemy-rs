@@ -1,4 +1,4 @@
-use egui::OutputCommand;
+use egui::{CornerRadius, OutputCommand};
 use glam::f32::{Affine2, Vec2};
 
 use graphemy::character::*;
@@ -6,6 +6,7 @@ use graphemy::settings::FileSettings;
 
 use crate::{
     preferences::PREFERENCES,
+    util::ColorSpec,
     windows::char_editor::{name_comp, CopyComponent},
 };
 
@@ -79,7 +80,6 @@ impl StructureEditor {
         structure: &mut CharStructure,
         sel_component: &mut Option<super::SelComponent>,
         settings: &FileSettings,
-        focused: bool,
         modified: &mut bool,
     ) -> bool {
         let theme = PREFERENCES
@@ -94,6 +94,10 @@ impl StructureEditor {
             egui::epaint::CornerRadius::ZERO,
             theme.bg,
         );
+        if response.clicked() || response.drag_started() {
+            response.request_focus();
+        }
+        let focused = response.has_focus();
 
         let num_comp = structure.components.len();
 
@@ -569,6 +573,31 @@ impl StructureEditor {
                     ui.output_mut(|o| o.commands.push(OutputCommand::CopyText(copy_str)));
                 }
             }
+        }
+
+        if focused {
+            painter.rect_stroke(
+                painter.clip_rect(),
+                CornerRadius::ZERO,
+                egui::Stroke::new(
+                    1.0,
+                    PREFERENCES
+                        .read()
+                        .map(|prefs| {
+                            prefs
+                                .style
+                                .overrides
+                                .as_ref()
+                                .unwrap()
+                                .widget_active
+                                .fg_stroke
+                        })
+                        .ok()
+                        .flatten()
+                        .unwrap_or(ColorSpec::white()),
+                ),
+                egui::StrokeKind::Inside,
+            );
         }
 
         add_undo_state
