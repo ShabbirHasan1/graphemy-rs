@@ -133,11 +133,12 @@ fn operator(input: &str) -> IResult<&str, Token> {
             tag("**="),
             tag("&&"),
             tag("||"),
-            recognize((one_of("+-*/%&|=!"), opt(tag("=")))),
+            recognize((one_of("+-*/%&|=!<>"), opt(tag("=")))),
             tag(";"),
             tag(","),
             tag("."),
             tag("::"),
+            tag("#"),
         )),
         |s| Token::new(s, TokenType::Operator),
     )
