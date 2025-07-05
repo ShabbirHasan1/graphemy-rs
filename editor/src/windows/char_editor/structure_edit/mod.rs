@@ -40,7 +40,7 @@ enum EditState {
     /// Placing a new component
     PlaceComponent(CharComponentSpec, AnchorSelector),
     /// Placing a new next character position
-    PlaceNext(CharPosition),
+    PlaceNext(CharPosition, AnchorSelector),
     /// Drawing a new path
     DrawPath(PathDraw),
     /// Appending to a path
@@ -53,6 +53,7 @@ impl EditState {
     pub fn anchor_sel_mut(&mut self) -> Option<&mut AnchorSelector> {
         match self {
             Self::PlaceComponent(_, sel) => Some(sel),
+            Self::PlaceNext(_, sel) => Some(sel),
             _ => None,
         }
     }
@@ -60,7 +61,7 @@ impl EditState {
     pub fn cur_pos_mut(&mut self) -> Option<&mut CharPosition> {
         match self {
             Self::PlaceComponent(comp, _) => Some(&mut comp.pos),
-            Self::PlaceNext(pos) => Some(pos),
+            Self::PlaceNext(pos, _) => Some(pos),
             Self::DrawPath(draw) => draw.cur_pos_mut(),
             Self::AppendPath(draw, _) => draw.cur_pos_mut(),
             _ => None,
@@ -122,6 +123,7 @@ impl StructureEditor {
 
         let num_comp = structure.components.len();
 
+        // resolve the character for preview
         let preview_resolution = match UnresolvedChar::from(&*structure)
             .resolve(structure.preview_bb.as_ref().cloned())
         {
@@ -143,6 +145,7 @@ impl StructureEditor {
             }
         };
 
+        // compute transforms
         let bb = preview_resolution.get_bb();
         let size = self.view.size();
         let clip_rect = painter.clip_rect();
@@ -182,6 +185,7 @@ impl StructureEditor {
         });
         let resolver = preview_resolution.resolve_res().to_owned();
 
+        // generate preview
         let mut preview =
             preview::CharPreview::from_char(structure, &transform, &resolver.as_ref());
         self.selection.update(&preview);
@@ -190,6 +194,7 @@ impl StructureEditor {
         self.selection.draw(&painter, theme.selection, &theme);
         let mut selectable_positions = Selection::from(&preview);
 
+        // handle create component shortcuts
         let mut command_int = command.clone();
         if focused && command_int.is_none() {
             if ui.input_mut(|i| {
@@ -230,13 +235,14 @@ impl StructureEditor {
 
         match &mut self.edit_state {
             EditState::Idle => {
+                // respond to commands from the component panel or shortcuts
                 match &command_int {
                     Some(CompPanelCommand::Create(create_type)) => {
                         response.request_focus();
+                        add_undo_state = true;
                         match create_type {
                             CreateCommand::Reference => {
                                 let name = name_comp("ref", &structure.components);
-                                add_undo_state = true;
                                 self.edit_state = EditState::PlaceComponent(
                                     CharComponentSpec::new_ref(name),
                                     AnchorSelector::default(),
@@ -244,7 +250,6 @@ impl StructureEditor {
                             }
                             CreateCommand::Container => {
                                 let name = name_comp("con", &structure.components);
-                                add_undo_state = true;
                                 self.edit_state = EditState::PlaceComponent(
                                     CharComponentSpec::new_container(
                                         name,
@@ -254,12 +259,12 @@ impl StructureEditor {
                                 );
                             }
                             CreateCommand::Next => {
-                                add_undo_state = true;
-                                self.edit_state =
-                                    EditState::PlaceNext(CharPosition::new(Vec2::ZERO));
+                                self.edit_state = EditState::PlaceNext(
+                                    CharPosition::new(Vec2::ZERO),
+                                    AnchorSelector::default(),
+                                );
                             }
                             CreateCommand::Path => {
-                                add_undo_state = true;
                                 self.edit_state = EditState::DrawPath(PathDraw::new());
                             }
                         }
@@ -282,6 +287,7 @@ impl StructureEditor {
                     }
                     _ => {}
                 }
+                // respond to commands issued from the path details panel
                 match path_command {
                     Some(PathAppendCommand::Extend(idx)) => {
                         let prev_pos = structure
@@ -311,12 +317,14 @@ impl StructureEditor {
                     _ => {}
                 }
 
-                if response.hovered()
+                // clear selection when escape is pressed
+                if focused
                     && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
                 {
                     self.selection.clear()
                 }
 
+                // handle hovered position
                 let screen_pos = response.hover_pos().unwrap_or_default();
                 let logical_pos = snapped_hover_pos.unwrap_or_default();
                 selectable_positions.filter_near(screen_pos.to_glam(), 5.0);
@@ -327,6 +335,7 @@ impl StructureEditor {
                 selectable_positions.keep_nearest(screen_pos.to_glam());
                 selectable_positions.draw(&painter, theme.hover, &theme);
 
+                // drag and area select
                 if selectable_positions.size() == 0
                     && response.is_pointer_button_down_on()
                     && ui.input(|i| i.pointer.primary_down())
@@ -432,13 +441,22 @@ impl StructureEditor {
                     self.edit_state = EditState::Idle;
                 }
             }
-            EditState::PlaceNext(pos) => {
+            EditState::PlaceNext(pos, _) => {
                 let mut preview =
                     CharPreview::from_next(pos, &transform, &resolver.as_ref(), &IgnoreSubChars);
                 preview.draw(&painter, &theme);
                 let mut comp_selection = Selection::from_char(&preview);
+                comp_selection.draw_anchors(&painter, &preview, &theme);
+                let anchor = match preview.components.first().unwrap() {
+                    ComponentPreview::Next(ppos) => ppos
+                        .anchor
+                        .map(|anch| tf_inv.transform_point2(anch))
+                        .unwrap_or_default(),
+                    _ => unreachable!(),
+                };
                 if let Some(new_pos) = snapped_hover_pos {
-                    comp_selection.move_to(&mut preview, new_pos);
+                    let rel_pos = new_pos - anchor;
+                    comp_selection.move_to(&mut preview, rel_pos);
                 }
                 if response.clicked() {
                     structure.next.push((pos.clone(), Vec::new()));
@@ -615,6 +633,7 @@ impl StructureEditor {
             }
         }
 
+        // handle anchor editing updates
         let update_pos = if let Some(anchor) = self.edit_state.anchor_sel_mut() {
             painter.text(
                 painter.clip_rect().left_bottom(),
@@ -666,6 +685,7 @@ impl StructureEditor {
             self.edit_state.cur_pos_mut().map(|pos| *pos = anchored_pos);
         };
 
+        // draw outline if the editor has focus
         if focused {
             painter.rect_stroke(
                 painter.clip_rect(),
