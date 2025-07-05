@@ -69,7 +69,7 @@ impl PathDraw {
 
         match self.state {
             PathDrawState::Place => {
-                if let Some(last_pos) = self.path.get_mut(path_len - 1).unwrap().last_pos_mut() {
+                if let Some(last_pos) = self.path.last_mut().unwrap().last_pos_mut() {
                     last_pos.offset = position;
                 }
                 if let Some(PathSegment::Bezier([_, pos, _])) = self.path.get_mut(path_len - 1) {
@@ -123,6 +123,14 @@ impl PathDraw {
                 }
             }
             PathDrawState::Done => {}
+        }
+    }
+
+    pub fn cur_pos_mut(&mut self) -> Option<&mut CharPosition> {
+        if matches!(self.state, PathDrawState::Place) {
+            self.path.last_mut().unwrap().last_pos_mut()
+        } else {
+            None
         }
     }
 

@@ -1,7 +1,7 @@
 use glam::f32::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 
-use crate::settings::WritingDirection;
+use crate::{character::BoundingBoxAnchor, settings::WritingDirection};
 
 /// An axis aligned character bounding box
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -144,6 +144,36 @@ impl BoundingBox {
             WritingDirection::TopDown => self.bottom,
             WritingDirection::BottomUp => self.top,
             WritingDirection::Custom(_) => 0.0,
+        }
+    }
+
+    pub fn relative_pos(&self, pos: Vec2, horizontal: bool, vertical: bool) -> BoundingBoxAnchor {
+        let rel_x = if horizontal {
+            if pos.x < self.left {
+                Some(0.0)
+            } else if pos.x > self.right {
+                Some(1.0)
+            } else {
+                Some((pos.x - self.left) / self.size().0)
+            }
+        } else {
+            None
+        };
+
+        let rel_y = if vertical {
+            if pos.y < self.top {
+                Some(0.0)
+            } else if pos.y > self.bottom {
+                Some(1.0)
+            } else {
+                Some((pos.y - self.top) / self.size().1)
+            }
+        } else {
+            None
+        };
+        BoundingBoxAnchor {
+            horizontal: rel_x,
+            vertical: rel_y,
         }
     }
 

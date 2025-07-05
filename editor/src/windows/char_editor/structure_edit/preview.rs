@@ -304,7 +304,7 @@ pub struct PreviewPosition<'a> {
     /// The underlying source data
     source: &'a mut CharPosition,
     /// The resolved anchor position, if the anchor is something other than the character origin
-    anchor: Option<Vec2>,
+    pub anchor: Option<Vec2>,
 }
 
 /// The preview of a character component

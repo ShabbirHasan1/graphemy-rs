@@ -26,6 +26,8 @@ mod path_draw;
 use path_draw::*;
 pub mod theme;
 use theme::*;
+mod anchor;
+use anchor::*;
 
 /// The behavioral state of the character structure editor
 enum EditState {
@@ -36,7 +38,7 @@ enum EditState {
     /// Dragging a point or selection
     Drag(DragAction),
     /// Placing a new component
-    PlaceComponent(CharComponentSpec),
+    PlaceComponent(CharComponentSpec, AnchorSelector),
     /// Placing a new next character position
     PlaceNext(CharPosition),
     /// Drawing a new path
@@ -45,6 +47,25 @@ enum EditState {
     AppendPath(PathDraw, usize),
     /// Pasting copied components
     Paste(Vec<CopyComponent>),
+}
+
+impl EditState {
+    pub fn anchor_sel_mut(&mut self) -> Option<&mut AnchorSelector> {
+        match self {
+            Self::PlaceComponent(_, sel) => Some(sel),
+            _ => None,
+        }
+    }
+
+    pub fn cur_pos_mut(&mut self) -> Option<&mut CharPosition> {
+        match self {
+            Self::PlaceComponent(comp, _) => Some(&mut comp.pos),
+            Self::PlaceNext(pos) => Some(pos),
+            Self::DrawPath(draw) => draw.cur_pos_mut(),
+            Self::AppendPath(draw, _) => draw.cur_pos_mut(),
+            _ => None,
+        }
+    }
 }
 
 /// The internal data of the structure editor
@@ -159,7 +180,6 @@ impl StructureEditor {
                 tf_inv.transform_point2((pos.x, pos.y).into()),
             )
         });
-        // unwrap is fine here because we already check the resolution earlier
         let resolver = preview_resolution.resolve_res().to_owned();
 
         let mut preview =
@@ -211,29 +231,39 @@ impl StructureEditor {
         match &mut self.edit_state {
             EditState::Idle => {
                 match &command_int {
-                    Some(CompPanelCommand::Create(create_type)) => match create_type {
-                        CreateCommand::Reference => {
-                            let name = name_comp("ref", &structure.components);
-                            add_undo_state = true;
-                            self.edit_state =
-                                EditState::PlaceComponent(CharComponentSpec::new_ref(name));
+                    Some(CompPanelCommand::Create(create_type)) => {
+                        response.request_focus();
+                        match create_type {
+                            CreateCommand::Reference => {
+                                let name = name_comp("ref", &structure.components);
+                                add_undo_state = true;
+                                self.edit_state = EditState::PlaceComponent(
+                                    CharComponentSpec::new_ref(name),
+                                    AnchorSelector::default(),
+                                );
+                            }
+                            CreateCommand::Container => {
+                                let name = name_comp("con", &structure.components);
+                                add_undo_state = true;
+                                self.edit_state = EditState::PlaceComponent(
+                                    CharComponentSpec::new_container(
+                                        name,
+                                        CharContainerLayout::Auto,
+                                    ),
+                                    AnchorSelector::default(),
+                                );
+                            }
+                            CreateCommand::Next => {
+                                add_undo_state = true;
+                                self.edit_state =
+                                    EditState::PlaceNext(CharPosition::new(Vec2::ZERO));
+                            }
+                            CreateCommand::Path => {
+                                add_undo_state = true;
+                                self.edit_state = EditState::DrawPath(PathDraw::new());
+                            }
                         }
-                        CreateCommand::Container => {
-                            let name = name_comp("con", &structure.components);
-                            add_undo_state = true;
-                            self.edit_state = EditState::PlaceComponent(
-                                CharComponentSpec::new_container(name, CharContainerLayout::Auto),
-                            );
-                        }
-                        CreateCommand::Next => {
-                            add_undo_state = true;
-                            self.edit_state = EditState::PlaceNext(CharPosition::new(Vec2::ZERO));
-                        }
-                        CreateCommand::Path => {
-                            add_undo_state = true;
-                            self.edit_state = EditState::DrawPath(PathDraw::new());
-                        }
-                    },
+                    }
                     Some(CompPanelCommand::Select(sel_comp, merge)) => {
                         let new_sel = match sel_comp {
                             SelComponent::Component(idx) => {
@@ -374,13 +404,23 @@ impl StructureEditor {
                     *modified = true;
                 }
             }
-            EditState::PlaceComponent(comp) => {
+            EditState::PlaceComponent(comp, _) => {
                 let mut preview =
                     CharPreview::from_comp(comp, &transform, &resolver.as_ref(), &IgnoreSubChars);
                 preview.draw(&painter, &theme);
                 let mut comp_selection = Selection::from_char(&preview);
+                comp_selection.draw_anchors(&painter, &preview, &theme);
+                let anchor = match preview.components.first().unwrap() {
+                    ComponentPreview::Container(ppos, _, _)
+                    | ComponentPreview::Reference(ppos, _, _) => ppos
+                        .anchor
+                        .map(|anch| tf_inv.transform_point2(anch))
+                        .unwrap_or_default(),
+                    _ => unreachable!(),
+                };
                 if let Some(new_pos) = snapped_hover_pos {
-                    comp_selection.move_to(&mut preview, new_pos);
+                    let rel_pos = new_pos - anchor;
+                    comp_selection.move_to(&mut preview, rel_pos);
                 }
                 if response.clicked() {
                     structure.components.push(comp.clone());
@@ -574,6 +614,57 @@ impl StructureEditor {
                 }
             }
         }
+
+        let update_pos = if let Some(anchor) = self.edit_state.anchor_sel_mut() {
+            painter.text(
+                painter.clip_rect().left_bottom(),
+                egui::Align2::LEFT_BOTTOM,
+                format!("anchor: {}", anchor.label(structure)),
+                egui::FontId::monospace(15.0),
+                PREFERENCES
+                    .read()
+                    .map(|prefs| {
+                        prefs
+                            .style
+                            .char_edit_theme_built
+                            .as_ref()
+                            .map(|theme| theme.anchor_line.color)
+                    })
+                    .ok()
+                    .flatten()
+                    .unwrap_or(ColorSpec::white())
+                    .into(),
+            );
+            if ui.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::SHIFT.plus(egui::Modifiers::COMMAND),
+                    egui::Key::A,
+                ))
+            }) {
+                anchor.advance_dir_mode();
+                let gen_pos = snapped_hover_pos.unwrap_or_default();
+                Some(anchor.generate(&gen_pos, structure, &resolver.as_ref()))
+            } else if ui.input_mut(|i| {
+                i.consume_shortcut(&egui::KeyboardShortcut::new(
+                    egui::Modifiers::SHIFT,
+                    egui::Key::A,
+                ))
+            }) {
+                let gen_pos = snapped_hover_pos.unwrap_or_default();
+                Some(anchor.generate(&gen_pos, structure, &resolver.as_ref()))
+            } else if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::A)) {
+                anchor.advance(structure.components.len());
+                let gen_pos = snapped_hover_pos.unwrap_or_default();
+                Some(anchor.generate(&gen_pos, structure, &resolver.as_ref()))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(anchored_pos) = update_pos {
+            self.edit_state.cur_pos_mut().map(|pos| *pos = anchored_pos);
+        };
 
         if focused {
             painter.rect_stroke(
