@@ -42,9 +42,9 @@ enum EditState {
     /// Placing a new next character position
     PlaceNext(CharPosition, AnchorSelector),
     /// Drawing a new path
-    DrawPath(PathDraw),
+    DrawPath(PathDraw, AnchorSelector),
     /// Appending to a path
-    AppendPath(PathDraw, usize),
+    AppendPath(PathDraw, usize, AnchorSelector),
     /// Pasting copied components
     Paste(Vec<CopyComponent>),
 }
@@ -54,6 +54,8 @@ impl EditState {
         match self {
             Self::PlaceComponent(_, sel) => Some(sel),
             Self::PlaceNext(_, sel) => Some(sel),
+            Self::DrawPath(_, sel) => Some(sel),
+            Self::AppendPath(_, _, sel) => Some(sel),
             _ => None,
         }
     }
@@ -62,8 +64,8 @@ impl EditState {
         match self {
             Self::PlaceComponent(comp, _) => Some(&mut comp.pos),
             Self::PlaceNext(pos, _) => Some(pos),
-            Self::DrawPath(draw) => draw.cur_pos_mut(),
-            Self::AppendPath(draw, _) => draw.cur_pos_mut(),
+            Self::DrawPath(draw, _) => draw.cur_pos_mut(),
+            Self::AppendPath(draw, _, _) => draw.cur_pos_mut(),
             _ => None,
         }
     }
@@ -265,7 +267,8 @@ impl StructureEditor {
                                 );
                             }
                             CreateCommand::Path => {
-                                self.edit_state = EditState::DrawPath(PathDraw::new());
+                                self.edit_state =
+                                    EditState::DrawPath(PathDraw::new(), AnchorSelector::default());
                             }
                         }
                     }
@@ -308,11 +311,16 @@ impl StructureEditor {
                             PathSegment::Line(prev_pos),
                         ];
                         add_undo_state = true;
-                        self.edit_state = EditState::AppendPath(PathDraw::initialized(path), idx)
+                        self.edit_state = EditState::AppendPath(
+                            PathDraw::initialized(path),
+                            idx,
+                            AnchorSelector::default(),
+                        )
                     }
                     Some(PathAppendCommand::NewComponent(idx)) => {
                         add_undo_state = true;
-                        self.edit_state = EditState::AppendPath(PathDraw::new(), idx)
+                        self.edit_state =
+                            EditState::AppendPath(PathDraw::new(), idx, AnchorSelector::default())
                     }
                     _ => {}
                 }
@@ -468,7 +476,7 @@ impl StructureEditor {
                     self.edit_state = EditState::Idle;
                 }
             }
-            EditState::DrawPath(path_draw) => {
+            EditState::DrawPath(path_draw, _) => {
                 path_draw.show(
                     &painter,
                     &transform,
@@ -489,7 +497,7 @@ impl StructureEditor {
                     self.edit_state = EditState::Idle;
                 }
             }
-            EditState::AppendPath(path_draw, idx) => {
+            EditState::AppendPath(path_draw, idx, _) => {
                 path_draw.show(
                     &painter,
                     &transform,

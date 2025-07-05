@@ -14,7 +14,7 @@ enum PathDrawState {
     /// actions are instead handled manually using this state.
     Clicked(Vec2),
     /// Manipulates the control points of a bezier segment
-    ExtendBezier(Vec2),
+    ExtendBezier(Vec2, Vec2),
     /// Final state once a node has been placed by a right click
     Done,
 }
@@ -70,10 +70,15 @@ impl PathDraw {
         match self.state {
             PathDrawState::Place => {
                 if let Some(last_pos) = self.path.last_mut().unwrap().last_pos_mut() {
-                    last_pos.offset = position;
+                    let anchor_pos = last_pos
+                        .resolve(&Affine2::IDENTITY, resolver, &IgnoreSubChars, true)
+                        .unwrap();
+                    last_pos.offset = position - anchor_pos;
                 }
-                if let Some(PathSegment::Bezier([_, pos, _])) = self.path.get_mut(path_len - 1) {
-                    pos.offset = position;
+                if let Some(PathSegment::Bezier([_, pos, lastpos])) =
+                    self.path.get_mut(path_len - 1)
+                {
+                    *pos = lastpos.clone();
                 }
                 if response.is_pointer_button_down_on() {
                     self.state = PathDrawState::Clicked(position)
@@ -87,23 +92,32 @@ impl PathDraw {
                         if let PathSegment::Line(_) = seg {
                             seg.to_bezier(prev_pos)
                         }
+                        let last = match seg {
+                            PathSegment::Bezier([_, _, last]) | PathSegment::Move(last) => last,
+                            _ => unreachable!(),
+                        };
+                        let anchor = last
+                            .resolve(&Affine2::IDENTITY, resolver, &IgnoreSubChars, true)
+                            .unwrap();
+                        self.state = PathDrawState::ExtendBezier(pos, anchor);
                     };
-                    self.state = PathDrawState::ExtendBezier(pos)
                 } else if !response.is_pointer_button_down_on() {
                     if response.clicked_by(egui::PointerButton::Secondary) {
                         self.state = PathDrawState::Done
                     } else if response.clicked_by(egui::PointerButton::Primary) {
-                        self.path
-                            .push(PathSegment::Line(CharPosition::new(position)));
+                        let pos = self.path.last_mut().unwrap().last_pos().cloned().unwrap();
+                        self.path.push(PathSegment::Line(pos));
                         self.state = PathDrawState::Place
                     } else {
                         self.state = PathDrawState::Place
                     }
                 }
             }
-            PathDrawState::ExtendBezier(node_pos) => {
-                let vector = node_pos - position;
-                let opposite_pos = node_pos + vector;
+            PathDrawState::ExtendBezier(node_pos, anchor_pos) => {
+                let node_pos_rel = node_pos - anchor_pos;
+                let handle_pos_rel = position - anchor_pos;
+                let vector = handle_pos_rel - node_pos_rel;
+                let opposite_pos = node_pos_rel - vector;
 
                 if let Some(PathSegment::Bezier([_, pos, _])) = self.path.get_mut(path_len - 1) {
                     pos.offset = opposite_pos;
@@ -112,11 +126,16 @@ impl PathDraw {
                     if response.drag_stopped_by(egui::PointerButton::Secondary) {
                         self.state = PathDrawState::Done
                     } else {
-                        let new_seg = PathSegment::Bezier([
-                            CharPosition::new(position),
-                            CharPosition::new(position),
-                            CharPosition::new(position),
-                        ]);
+                        let mut pos = match self.path.get_mut(path_len - 1) {
+                            Some(PathSegment::Bezier([_, _, pos]))
+                            | Some(PathSegment::Move(pos))
+                            | Some(PathSegment::Line(pos)) => pos.clone(),
+                            _ => unreachable!(),
+                        };
+
+                        pos.offset = handle_pos_rel;
+
+                        let new_seg = PathSegment::Bezier([pos.clone(), pos.clone(), pos]);
                         self.path.push(new_seg);
                         self.state = PathDrawState::Place
                     }
