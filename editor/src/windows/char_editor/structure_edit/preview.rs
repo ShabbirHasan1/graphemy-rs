@@ -624,7 +624,7 @@ impl<'a> PathSegPreview<'a> {
                 }
             }
             Self::Bezier(ppos) => {
-                if bezier_idx < 3 {
+                if bezier_idx != 2 {
                     return;
                 }
                 if let Some(anchor) = ppos[bezier_idx].anchor {

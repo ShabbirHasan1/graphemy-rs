@@ -1,6 +1,8 @@
 use glam::f32::{Affine2, Vec2};
 use graphemy::character::ResolverStateRef;
 
+use crate::windows::char_editor::structure_edit::Selection;
+
 use super::{
     preview::IgnoreSubChars, theme::CharEditTheme, CharPosition, CharPreview, PathSegment,
 };
@@ -65,6 +67,8 @@ impl PathDraw {
         };
 
         let preview = CharPreview::from_path(&mut self.path, transform, resolver, &IgnoreSubChars);
+        let sel = Selection::from_char(&preview);
+        sel.draw_anchors(painter, &preview, theme);
         preview.draw(painter, theme);
 
         match self.state {
