@@ -58,12 +58,12 @@ impl PathDraw {
         let path_len = self.path.len();
         let prev_pos = if path_len >= 2 {
             if let Some(Some(pos)) = self.path.get(path_len - 2).map(|seg| seg.last_pos()) {
-                pos.offset
+                pos.clone()
             } else {
-                Vec2::ZERO
+                CharPosition::new(Vec2::ZERO)
             }
         } else {
-            Vec2::ZERO
+            CharPosition::new(Vec2::ZERO)
         };
 
         let preview = CharPreview::from_path(&mut self.path, transform, resolver, &IgnoreSubChars);

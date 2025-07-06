@@ -81,10 +81,10 @@ impl PathSegment {
     }
 
     /// Converts the segment to a bezier segment
-    pub fn to_bezier(&mut self, prev_pos: Vec2) {
+    pub fn to_bezier(&mut self, prev_pos: CharPosition) {
         match self {
             PathSegment::Line(pos) | PathSegment::Move(pos) => {
-                *self = PathSegment::Bezier([CharPosition::new(prev_pos), pos.clone(), pos.clone()])
+                *self = PathSegment::Bezier([prev_pos, pos.clone(), pos.clone()])
             }
             PathSegment::Bezier(_) => {}
             PathSegment::Close => {}

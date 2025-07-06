@@ -595,7 +595,7 @@ fn path_segments(
             let prev_pos = segments.get(idx - 1).and_then(|s| s.last_pos()).cloned();
             if let Some(prev) = prev_pos {
                 if let Some(s) = segments.get_mut(idx) {
-                    s.to_bezier(prev.offset);
+                    s.to_bezier(prev.clone());
                 }
             }
         }
