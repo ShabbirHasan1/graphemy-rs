@@ -228,7 +228,7 @@ impl BoundingBox {
         };
         let extents = (0..num).map(|idx| {
             let begin = start + (idx as f32 * (width + gap) * mult);
-            (begin, begin + width)
+            (begin, begin + (width * mult))
         });
         extents
             .map(|(from, to)| match dir {
