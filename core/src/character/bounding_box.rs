@@ -273,3 +273,40 @@ impl std::ops::Add<Vec2> for BoundingBox {
         }
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+/// defines a bounding box created relative to another one
+pub struct RelativeBoundingBox {
+    pub rel: BoundingBox,
+    pub offset: BoundingBox,
+}
+
+impl Default for RelativeBoundingBox {
+    fn default() -> Self {
+        Self {
+            rel: BoundingBox {
+                top: 0.0,
+                bottom: 1.0,
+                left: 0.0,
+                right: 1.0,
+            },
+            offset: BoundingBox::ZERO,
+        }
+    }
+}
+
+impl RelativeBoundingBox {
+    pub fn compute(&self, parent: &BoundingBox) -> BoundingBox {
+        let (width, height) = parent.size();
+        let left = parent.left + (self.rel.left * width) + self.offset.left;
+        let right = parent.left + (self.rel.right * width) + self.offset.right;
+        let top = parent.top + (self.rel.top * height) + self.offset.top;
+        let bottom = parent.top + (self.rel.bottom * height) + self.offset.bottom;
+        BoundingBox {
+            top,
+            bottom,
+            left,
+            right,
+        }
+    }
+}

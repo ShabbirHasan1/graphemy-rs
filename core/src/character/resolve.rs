@@ -60,6 +60,7 @@ impl<'s> UnresolvedChar<'s> {
         char_lib: &'s CharLibrary,
         context: &CharContext,
         settings: &'s FileSettings,
+        force_bb: Option<BoundingBox>,
     ) -> Result<Option<UnresolvedChar<'s>>, LayoutError> {
         let mut subchars: HashMap<String, SubCharacter> = HashMap::new();
         if let Some(structure) = char_lib
@@ -77,16 +78,18 @@ impl<'s> UnresolvedChar<'s> {
                          tag,
                          bb_anchor: _,
                          dummy,
+                         rel_bb,
                      }| {
                         if let Some(sub_spec) = spec.content.get(tag) {
+                            let desired_bb = if let (Some(rel), Some(bb)) = (rel_bb, &force_bb) {
+                                Some(rel.compute(bb))
+                            } else if let Some(dummy) = dummy {
+                                Some(dummy.bb.clone())
+                            } else {
+                                None
+                            };
                             let subch = SubCharacter::realize_from(
-                                &comp,
-                                dummy.as_ref().map(|d| d.bb.clone()),
-                                sub_spec,
-                                char_lib,
-                                context,
-                                settings,
-                                tag,
+                                &comp, desired_bb, sub_spec, char_lib, context, settings, tag,
                             )?;
                             match (subch, comp) {
                                 (
@@ -265,6 +268,7 @@ impl<'s> SubCharacter<'s> {
                     char_lib,
                     &context.descend(tag).unwrap(),
                     settings,
+                    None,
                 )? {
                     let resolved = ch.resolve(None).map_err(|v| v.first().unwrap().clone())?;
                     match inside {
@@ -279,47 +283,46 @@ impl<'s> SubCharacter<'s> {
                 }
             }
             (_, CharComponent::Container(layout)) => {
-                let (chars, _) = match layout {
+                let chars = match layout {
                     CharContainerLayout::Auto
                     | CharContainerLayout::Scale
-                    | CharContainerLayout::Stretch => typeset(
-                        char_lib,
-                        &mut context.descend(tag).unwrap(),
-                        settings,
-                        TypesetSettings::CONTAINER,
-                    ),
+                    | CharContainerLayout::Stretch => {
+                        typeset(
+                            char_lib,
+                            &mut context.descend(tag).unwrap(),
+                            settings,
+                            TypesetSettings::CONTAINER,
+                        )
+                        .0
+                    }
                     CharContainerLayout::Limit => todo!(),
                     CharContainerLayout::Arrange(dir, gap) => {
-                        // generate all the subcharacters in the local context
                         let mut local_ctx = context.descend(tag).unwrap();
+                        // subdivide the given bounding box
+                        let bb = desired_bb.as_ref().ok_or(LayoutError::NeedsBoundingBox)?;
+                        let bbs = bb.subdivide(local_ctx.container_size(), dir, *gap);
+                        let mut bbs_iter = bbs.into_iter();
+                        // set characters in the subdivisions
                         let mut chars = Vec::new();
                         while !local_ctx.end() {
                             if let Some(pch) = local_ctx.current() {
-                                if let Some(ch) =
-                                    UnresolvedChar::realize_from(pch, char_lib, context, settings)?
-                                {
-                                    chars.push(ch);
+                                let part_bb = bbs_iter.next();
+                                if let Some(ch) = UnresolvedChar::realize_from(
+                                    pch,
+                                    char_lib,
+                                    &local_ctx,
+                                    settings,
+                                    part_bb.clone(),
+                                )? {
+                                    let resolved = ch
+                                        .resolve(part_bb)
+                                        .map_err(|e| e.first().cloned().unwrap())?;
+                                    chars.push((resolved, Affine2::IDENTITY));
                                 }
                             }
                             local_ctx.advance();
                         }
-                        // subdivide the given bounding box
-                        let bb = desired_bb.as_ref().ok_or(LayoutError::NeedsBoundingBox)?;
-                        let bbs = bb.subdivide(chars.len(), dir, *gap);
-                        // set characters in the subdivisions
-                        (
-                            chars
-                                .into_iter()
-                                .zip(bbs.into_iter())
-                                .map(|(ch, bb)| {
-                                    let resolved = ch
-                                        .resolve(Some(bb))
-                                        .map_err(|v| v.first().unwrap().clone())?;
-                                    Ok((resolved, Affine2::IDENTITY))
-                                })
-                                .collect::<Result<_, LayoutError>>()?,
-                            Vec::new(),
-                        )
+                        chars
                     }
                 };
                 let final_chars = match layout {

@@ -1,4 +1,6 @@
 use egui::{Response, WidgetText};
+use glam::Vec2;
+use graphemy::character::BoundingBox;
 
 use crate::util::ColorSpec;
 
@@ -20,6 +22,8 @@ pub trait GmyWidgets {
     fn fixed_width_label(&mut self, text: impl Into<WidgetText>, width: f32);
     /// a fixed size (18x18) square button for easy layout consistency
     fn square_button(&mut self, text: impl Into<WidgetText>) -> Response;
+    /// edits a bounding box
+    fn bb_edit(&mut self, bb: &mut BoundingBox, bounds: Vec2, speed: f32, force_valid: bool) -> bool;
 }
 
 impl GmyWidgets for egui::Ui {
@@ -76,5 +80,55 @@ impl GmyWidgets for egui::Ui {
     }
     fn square_button(&mut self, text: impl Into<WidgetText>) -> Response {
         self.add(egui::Button::new(text).min_size((18.0, 18.0).into()))
+    }
+    fn bb_edit(&mut self, bb: &mut BoundingBox, bounds: Vec2, speed: f32, force_valid: bool) -> bool {
+        let mut modified = false;
+        self.horizontal(|ui| {
+            if ui
+                .add(
+                    egui::DragValue::new(&mut bb.top)
+                        .range(-bounds.y..=if force_valid {bb.bottom} else {bounds.y})
+                        .speed(speed)
+                        .prefix("top "),
+                )
+                .changed()
+            {
+                modified = true;
+            };
+            if ui
+                .add(
+                    egui::DragValue::new(&mut bb.bottom)
+                        .range(if force_valid {bb.top} else {-bounds.y}..=bounds.y)
+                        .speed(speed)
+                        .prefix("bottom "),
+                )
+                .changed()
+            {
+                modified = true;
+            };
+            if ui
+                .add(
+                    egui::DragValue::new(&mut bb.left)
+                        .range(-bounds.x..=if force_valid {bb.right} else {bounds.x})
+                        .speed(speed)
+                        .prefix("left "),
+                )
+                .changed()
+            {
+                modified = true;
+            }
+            if ui
+                .add(
+                    egui::DragValue::new(&mut bb.right)
+                        .range(if force_valid {bb.left} else {-bounds.x}..=bounds.x)
+                        .speed(speed)
+                        .prefix("right "),
+                )
+                .changed()
+            {
+                modified = true;
+            }
+        });
+        modified
     }
 }

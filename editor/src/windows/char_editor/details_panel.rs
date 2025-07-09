@@ -1,7 +1,8 @@
-use crate::preferences::PREFERENCES;
+use crate::{preferences::PREFERENCES, util::GmyWidgets};
 
 use super::{cond_panel, SelComponent};
 use egui::{TextEdit, Widget};
+use glam::Vec2;
 use graphemy::{
     character::*,
     settings::{FileSettings, WritingDirection},
@@ -70,6 +71,37 @@ pub(super) fn show(
                     CharComponent::Container(layout) => {
                         *modified |= container_layout_sel(layout, id, ui);
                         dummy_edit(ui, &mut c.dummy, modified);
+                        if ui
+                            .selectable_label(c.rel_bb.is_some(), "Dynamic Bounding Box")
+                            .clicked()
+                        {
+                            if c.rel_bb.is_some() {
+                                c.rel_bb = None
+                            } else {
+                                c.rel_bb = Some(RelativeBoundingBox::default())
+                            }
+                            *modified = true;
+                        }
+                        if let Some(rbb) = &mut c.rel_bb {
+                            *modified |= ui.bb_edit(&mut rbb.rel, Vec2::new(1.0, 1.0), 0.1, true);
+                            *modified |= ui.bb_edit(
+                                &mut rbb.offset,
+                                Vec2::new(f32::INFINITY, f32::INFINITY),
+                                0.1,
+                                false
+                            );
+                        } else {
+                            let mut dummy = RelativeBoundingBox::default();
+                            ui.add_enabled_ui(false, |ui| {
+                                ui.bb_edit(&mut dummy.rel, Vec2::new(1.0, 1.0), 0.1, true);
+                                ui.bb_edit(
+                                    &mut dummy.offset,
+                                    Vec2::new(f32::INFINITY, f32::INFINITY),
+                                    0.1,
+                                    false
+                                );
+                            });
+                        };
                         let mut bba = if let Some(bba) = c.bb_anchor.take() {
                             bba
                         } else {
@@ -648,27 +680,13 @@ fn dummy_edit(ui: &mut egui::Ui, dummy: &mut Option<DummyComponent>, modified: &
         .num_columns(2)
         .min_col_width(150.0)
         .show(ui, |ui| {
-            ui.label("Preview Bounding Box").on_hover_text("the bounding box to show in the editor preview");
-            ui.horizontal(|ui| {
-                let mut top = -local.bb.top;
-                if ui.add(egui::DragValue::new(&mut top).prefix("top ")).changed() {
-                    *modified = true;
-                    local.bb.top = -top;
-                };
-                if ui.add(egui::DragValue::new(&mut local.bb.bottom).prefix("bottom ")).changed() {
-                    *modified = true;
-                };
-                let mut left = -local.bb.left;
-                if ui.add(egui::DragValue::new(&mut left).prefix("left ")).changed() {
-                    *modified = true;
-                    local.bb.left = -left;
-                }
-                if ui.add(egui::DragValue::new(&mut local.bb.right).prefix("right ")).changed() {
-                    *modified = true;
-                }
-            });
+            ui.label_with_info("Preview Bounding Box", "the bounding box to show in the editor preview");
+            *modified |= ui.bb_edit(&mut local.bb, Vec2::new(f32::INFINITY, f32::INFINITY), 0.5, true);
             ui.end_row();
-            ui.label("Preview Subchar Count").on_hover_text("the amount of sub-characters to use for this component when evaluating positions expressions in the editor");
+            ui.label_with_info(
+                "Preview Subchar Count",
+                "the amount of sub-characters to use for this component when evaluating positions expressions in the editor"
+            );
             ui.add(egui::DragValue::new(&mut local.num_contained));
         });
     if !local.is_default() {

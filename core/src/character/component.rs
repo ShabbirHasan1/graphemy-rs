@@ -205,6 +205,8 @@ pub struct CharComponentSpec {
     pub bb_anchor: Option<BoundingBoxAnchor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dummy: Option<DummyComponent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rel_bb: Option<RelativeBoundingBox>,
 }
 
 impl CharComponentSpec {
@@ -216,6 +218,7 @@ impl CharComponentSpec {
             tag,
             bb_anchor: None,
             dummy: None,
+            rel_bb: None,
         }
     }
 

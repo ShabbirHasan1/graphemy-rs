@@ -332,7 +332,7 @@ fn typeset_one<'s>(
     context: &CharContext,
     settings: &'s FileSettings,
 ) -> Result<(Character<'s>, Vec2), LayoutError> {
-    let ch = UnresolvedChar::realize_from(pch, library, context, settings)?
+    let ch = UnresolvedChar::realize_from(pch, library, context, settings, None)?
         .ok_or(LayoutError::NoCharVariant)?
         .resolve(None)
         .map_err(|v| v.iter().next().unwrap().clone())?;
