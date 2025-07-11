@@ -15,6 +15,7 @@ pub enum MenuCommand {
     FocusTypesetter(usize),
     OpenChart(usize),
     NewChart(usize, usize),
+    OpenComposer,
     SaveLayout,
     LoadLayout(PathBuf),
 }
@@ -101,7 +102,9 @@ pub fn show(
                 ui.menu_button("Charts", |ui| {
                     for (idx, name) in state.charts() {
                         if ui.button(name).clicked() {
-                            cmd = Some(MenuCommand::OpenChart(idx + chart_editor::ID_OFFSET))
+                            cmd = Some(MenuCommand::OpenChart(
+                                idx + chart_editor::ChartEditor::ID_OFFSET,
+                            ))
                         }
                     }
                     ui.separator();
@@ -132,6 +135,11 @@ pub fn show(
                             ui.label("");
                         }
                     });
+                });
+                ui.menu_button("Composer", |ui| {
+                    if ui.button("Open Composer").clicked() {
+                        cmd = Some(MenuCommand::OpenComposer);
+                    }
                 });
                 ui.menu_button("Layout", |ui| {
                     for (name, path) in NamedDockState::find_files() {

@@ -16,14 +16,11 @@ use crate::{
     util::{self, show_render_settings, CloseHandler, GmyWidgets},
     windows::{
         tab::TabCommand,
-        typeset_editor::{TypesetNameRef, TypesetPreview},
+        typeset_editor::{TypesetNameRef, TypesetPreview, TypesetRefType},
     },
 };
 
 use super::export::ExportModal;
-
-/// Offset applied to chart editor ids to avoid clashes with typesetter previews
-pub const ID_OFFSET: usize = 1000;
 
 pub struct ChartEditor {
     /// The window id, equals the chart index plus [ID_OFFSET]
@@ -63,6 +60,9 @@ pub struct ChartEditor {
 }
 
 impl ChartEditor {
+    /// Offset applied to chart editor ids to avoid clashes with typesetter previews
+    pub const ID_OFFSET: usize = 1000;
+
     /// Initializes the chart editor
     pub fn new(
         id: usize,
@@ -73,7 +73,7 @@ impl ChartEditor {
         savefile: FileHandle,
     ) -> (Self, TypesetPreview) {
         let name_ref = TypesetNameRef {
-            chart: true,
+            ref_type: TypesetRefType::Chart,
             value: Rc::new(RefCell::new(name)),
         };
         let size = Rc::new(RefCell::new((500.0, 500.0)));
@@ -211,7 +211,7 @@ impl ChartEditor {
 
         if save {
             self.savefile.modify(|sf| {
-                *sf.charts.get_mut(self.id - ID_OFFSET).unwrap() = (
+                *sf.charts.get_mut(self.id - Self::ID_OFFSET).unwrap() = (
                     self.chart_name.value.borrow().to_string(),
                     self.chart.clone(),
                 );

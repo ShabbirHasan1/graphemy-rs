@@ -3,6 +3,7 @@ use egui_dock::TabViewer;
 use crate::windows::{
     char_editor::CharEditor,
     chart_editor::ChartEditor,
+    composer::CharComposer,
     parser_editor::ParserEditor,
     settings_window::SettingsWindow,
     typeset_editor::{TypesetInput, TypesetPreview},
@@ -28,6 +29,7 @@ pub enum GmyEditorTab {
     TypesetInput(TypesetInput),
     TypesetPreview(TypesetPreview),
     ChartEditor(ChartEditor),
+    Composer(CharComposer),
     /// Dummy variant used to locate other tabs in order to focus tabs when re-opening them
     SearchDummy(dummy::TabDummy),
 }
@@ -53,6 +55,7 @@ impl GmyEditorTab {
             Self::TypesetInput(_) => GmyEditorTabType::TypesetInput,
             Self::TypesetPreview(_) => GmyEditorTabType::TypesetPreview,
             Self::ChartEditor(_) => GmyEditorTabType::ChartEditor,
+            Self::Composer(_) => GmyEditorTabType::Composer,
             Self::SearchDummy(_) => unreachable!(),
         }
     }
@@ -66,6 +69,7 @@ impl GmyEditorTab {
             Self::TypesetInput(ti) => ti.focused = true,
             Self::TypesetPreview(_) => {}
             Self::ChartEditor(ce) => ce.focused = true,
+            Self::Composer(cmp) => cmp.focused = true,
             Self::SearchDummy(_) => {}
         }
     }
@@ -79,6 +83,7 @@ impl GmyEditorTab {
             Self::TypesetInput(ti) => ti.focused = false,
             Self::TypesetPreview(_) => {}
             Self::ChartEditor(ce) => ce.focused = false,
+            Self::Composer(cmp) => cmp.focused = false,
             Self::SearchDummy(_) => {}
         }
     }
@@ -92,6 +97,7 @@ impl GmyEditorTab {
             GmyEditorTab::TypesetInput(ti) => ti.should_close(),
             GmyEditorTab::TypesetPreview(tp) => tp.should_close(),
             GmyEditorTab::ChartEditor(ce) => ce.should_close(),
+            GmyEditorTab::Composer(cmp) => cmp.should_close(),
             _ => false,
         }
     }
@@ -115,6 +121,7 @@ impl GmyEditorTab {
             GmyEditorTab::TypesetInput(ti) => format!("Typeset Input {}", ti.id).into(),
             GmyEditorTab::TypesetPreview(tp) => tp.title().into(),
             GmyEditorTab::ChartEditor(ce) => ce.title().into(),
+            GmyEditorTab::Composer(cmp) => cmp.title().into(),
             GmyEditorTab::SearchDummy(_) => unreachable!(),
         }
     }
@@ -174,6 +181,7 @@ impl TabViewer for GmyTabViewer {
                 GmyEditorTab::TypesetInput(ti) => ti.show(ui),
                 GmyEditorTab::TypesetPreview(tp) => tp.show(ui),
                 GmyEditorTab::ChartEditor(ce) => ce.show(ui),
+                GmyEditorTab::Composer(cmp) => cmp.show(ui),
                 GmyEditorTab::SearchDummy(_) => unreachable!(),
             };
         } else {
@@ -191,6 +199,7 @@ impl TabViewer for GmyTabViewer {
                 egui::Id::from(format!("typeset_preview_{}", tp.id))
             }
             GmyEditorTab::ChartEditor(ce) => egui::Id::from(format!("chart_editor_{}", ce.id)),
+            GmyEditorTab::Composer(cmp) => egui::Id::from(format!("composer_{}", cmp.id)),
             GmyEditorTab::SearchDummy(_) => unreachable!(),
         }
     }
@@ -219,6 +228,10 @@ impl TabViewer for GmyTabViewer {
             }
             GmyEditorTab::ChartEditor(ce) => {
                 ce.try_close();
+                false
+            }
+            GmyEditorTab::Composer(cmp) => {
+                cmp.try_close();
                 false
             }
             _ => true,

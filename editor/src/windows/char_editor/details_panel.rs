@@ -88,7 +88,7 @@ pub(super) fn show(
                                 &mut rbb.offset,
                                 Vec2::new(f32::INFINITY, f32::INFINITY),
                                 0.1,
-                                false
+                                false,
                             );
                         } else {
                             let mut dummy = RelativeBoundingBox::default();
@@ -98,7 +98,7 @@ pub(super) fn show(
                                     &mut dummy.offset,
                                     Vec2::new(f32::INFINITY, f32::INFINITY),
                                     0.1,
-                                    false
+                                    false,
                                 );
                             });
                         };

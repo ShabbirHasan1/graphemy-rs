@@ -11,7 +11,7 @@ use crate::{
     typeset_thread::{TypesetCache, TypesetTask},
     windows::{
         char_editor::CharEditor,
-        chart_editor::{ChartEditor, ID_OFFSET},
+        chart_editor::ChartEditor,
         parser_editor::ParserEditor,
         settings_window::SettingsWindow,
         tab::{GmyEditorTab, GmyEditorTabType, TabDummy},
@@ -347,7 +347,7 @@ impl DockNode {
                     .previews
                     .remove(&id)
                     .or_else(|| {
-                        if id < ID_OFFSET {
+                        if id < ChartEditor::ID_OFFSET {
                             let (input, preview) = TypesetInput::new(
                                 id,
                                 state.typeset_tasks.clone(),
@@ -357,8 +357,12 @@ impl DockNode {
                             state.typesetters.insert(id, input);
                             Some(preview)
                         } else {
-                            let (name, chart) =
-                                state.handle.borrow().charts.get(id - ID_OFFSET)?.clone();
+                            let (name, chart) = state
+                                .handle
+                                .borrow()
+                                .charts
+                                .get(id - ChartEditor::ID_OFFSET)?
+                                .clone();
                             let (ce, preview) = ChartEditor::new(
                                 id,
                                 chart,
@@ -379,8 +383,12 @@ impl DockNode {
                     .charts
                     .remove(&id)
                     .or_else(|| {
-                        let (name, chart) =
-                            state.handle.borrow().charts.get(id - ID_OFFSET)?.clone();
+                        let (name, chart) = state
+                            .handle
+                            .borrow()
+                            .charts
+                            .get(id - ChartEditor::ID_OFFSET)?
+                            .clone();
                         let (ce, preview) = ChartEditor::new(
                             id,
                             chart,
@@ -394,6 +402,7 @@ impl DockNode {
                     })
                     .map(|ce| GmyEditorTab::ChartEditor(ce))
             }
+            GmyEditorTabType::Composer => None,
         }
     }
 }

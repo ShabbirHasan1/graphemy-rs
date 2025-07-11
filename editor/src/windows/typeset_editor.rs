@@ -13,6 +13,7 @@ use graphemy::{
 use crate::{
     typeset_thread::{TypesetCache, TypesetResultRef, TypesetTask},
     util::{self, CloseHandler},
+    windows::composer::CharComposer,
 };
 
 use super::export::ExportModal;
@@ -68,7 +69,7 @@ impl TypesetInput {
         settings: &FileSettings,
     ) -> (TypesetInput, TypesetPreview) {
         let text = TypesetNameRef {
-            chart: false,
+            ref_type: TypesetRefType::Typeset,
             value: Rc::new(RefCell::new(String::new())),
         };
         let size = Rc::new(RefCell::new((100.0, 100.0)));
@@ -208,10 +209,17 @@ impl TypesetInput {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum TypesetRefType {
+    Typeset,
+    Chart,
+    Composer,
+}
+
 /// A reference to the input text or chart name for typeset previews
 #[derive(Debug, Clone)]
 pub struct TypesetNameRef {
-    pub chart: bool,
+    pub ref_type: TypesetRefType,
     pub value: Rc<RefCell<String>>,
 }
 
@@ -235,22 +243,26 @@ impl TypesetPreview {
 
     /// Returns the title, including the chart name for charts and truncated input for normal typesetters
     pub fn title(&self) -> String {
-        if self.reference.chart {
-            format!("Chart Output: {}", self.reference.value.borrow())
-        } else {
-            let text = self.reference.value.borrow();
-            if text.len() > 0 {
-                let truncated = if text.len() > 10 {
-                    let mut trunc = text.clone().replace("\n", "");
-                    trunc.truncate(10);
-                    trunc += "...";
-                    trunc
+        match self.reference.ref_type {
+            TypesetRefType::Typeset => {
+                let text = self.reference.value.borrow();
+                if text.len() > 0 {
+                    let truncated = if text.len() > 10 {
+                        let mut trunc = text.clone().replace("\n", "");
+                        trunc.truncate(10);
+                        trunc += "...";
+                        trunc
+                    } else {
+                        text.to_string().replace("\n", "")
+                    };
+                    format!("Typeset Output {} ({})", self.id, truncated)
                 } else {
-                    text.to_string().replace("\n", "")
-                };
-                format!("Typeset Output {} ({})", self.id, truncated)
-            } else {
-                format!("Typeset Output {}", self.id)
+                    format!("Typeset Output {}", self.id)
+                }
+            }
+            TypesetRefType::Chart => format!("Chart Output: {}", self.reference.value.borrow()),
+            TypesetRefType::Composer => {
+                format!("Composer Output {}", self.id - CharComposer::ID_OFFSET)
             }
         }
     }
@@ -260,7 +272,7 @@ impl TypesetPreview {
         *self.size.borrow_mut() = (ui.available_width() * 0.95, ui.available_height() * 0.95);
 
         if let Ok(mut cache_lock) = self.cache.try_lock() {
-            let output_ref = if self.reference.chart {
+            let output_ref = if matches!(self.reference.ref_type, TypesetRefType::Chart) {
                 TypesetResultRef::Chart(self.id)
             } else {
                 TypesetResultRef::Normal(self.id)

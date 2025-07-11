@@ -17,6 +17,7 @@ use crate::{
     windows::{
         char_editor,
         chart_editor::{self, ChartEditor},
+        composer::CharComposer,
         parser_editor::ParserEditor,
         settings_window::SettingsWindow,
         tab::{
@@ -258,8 +259,11 @@ impl EditState {
                     open = true;
                 }
                 if !open {
-                    if let Some((name, chart)) =
-                        self.file.borrow().charts.get(idx - chart_editor::ID_OFFSET)
+                    if let Some((name, chart)) = self
+                        .file
+                        .borrow()
+                        .charts
+                        .get(idx - chart_editor::ChartEditor::ID_OFFSET)
                     {
                         let (edit, preview) = ChartEditor::new(
                             idx,
@@ -293,7 +297,8 @@ impl EditState {
                         .push(("New Chart".to_string(), CharacterChart::new(w, h)));
                 });
                 let (name, chart) = self.file.borrow().charts.last().unwrap().clone();
-                let idx = self.file.borrow().charts.len() - 1 + chart_editor::ID_OFFSET;
+                let idx =
+                    self.file.borrow().charts.len() - 1 + chart_editor::ChartEditor::ID_OFFSET;
                 let (edit, preview) = ChartEditor::new(
                     idx,
                     chart.clone(),
@@ -317,6 +322,18 @@ impl EditState {
                     self.dock_state
                         .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
                 }
+            }
+            Some(MenuCommand::OpenComposer) => {
+                let (cmp, preview) = CharComposer::new(
+                    0,
+                    self.file.clone(),
+                    self.typeset_tasks.clone(),
+                    self.typeset_cache.clone(),
+                );
+                self.dock_state
+                    .push_to_focused_leaf(GmyEditorTab::Composer(cmp));
+                self.dock_state
+                    .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
             }
             Some(MenuCommand::SaveLayout) => {
                 self.layout_save_name = Some(String::new());
@@ -344,7 +361,7 @@ impl EditState {
             Some(TabCommand::DeleteChart(idx)) => {
                 self.file.modify(|sf| {
                     sf.charts
-                        .remove(idx - crate::windows::chart_editor::ID_OFFSET);
+                        .remove(idx - crate::windows::chart_editor::ChartEditor::ID_OFFSET);
                 });
                 deleted_chart = Some(idx);
             }

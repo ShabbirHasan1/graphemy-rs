@@ -11,6 +11,7 @@ pub enum GmyEditorTabType {
     TypesetInput,
     TypesetPreview,
     ChartEditor,
+    Composer,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -77,6 +78,10 @@ impl From<&GmyEditorTab> for TabDummy {
             GmyEditorTab::ChartEditor(ce) => Self {
                 tab_type: GmyEditorTabType::ChartEditor,
                 reference: ce.id.to_string(),
+            },
+            GmyEditorTab::Composer(cmp) => Self {
+                tab_type: GmyEditorTabType::Composer,
+                reference: cmp.id.to_string(),
             },
             GmyEditorTab::SearchDummy(dummy) => dummy.clone(),
         }

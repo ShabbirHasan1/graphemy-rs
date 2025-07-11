@@ -1,5 +1,6 @@
 pub mod char_editor;
 pub mod chart_editor;
+pub mod composer;
 pub mod export;
 pub mod help_window;
 pub mod parser_editor;
