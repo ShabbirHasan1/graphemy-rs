@@ -12,6 +12,7 @@ use crate::{
     windows::{
         char_editor::CharEditor,
         chart_editor::ChartEditor,
+        composer::CharComposer,
         parser_editor::ParserEditor,
         settings_window::SettingsWindow,
         tab::{GmyEditorTab, GmyEditorTabType, TabDummy},
@@ -37,6 +38,7 @@ pub(super) struct RestoreState {
     previews: HashMap<usize, TypesetPreview>,
     typesetters: HashMap<usize, TypesetInput>,
     charts: HashMap<usize, ChartEditor>,
+    composers: HashMap<usize, CharComposer>,
     editor_id: usize,
 }
 
@@ -81,6 +83,7 @@ impl StoredDockState {
             previews: HashMap::new(),
             typesetters: HashMap::new(),
             charts: HashMap::new(),
+            composers: HashMap::new(),
             editor_id: 0,
         };
 
@@ -402,7 +405,23 @@ impl DockNode {
                     })
                     .map(|ce| GmyEditorTab::ChartEditor(ce))
             }
-            GmyEditorTabType::Composer => None,
+            GmyEditorTabType::Composer => {
+                let id = tab.reference.parse().ok()?;
+                state
+                    .composers
+                    .remove(&id)
+                    .or_else(|| {
+                        let (cmp, preview) = CharComposer::new(
+                            id - CharComposer::ID_OFFSET,
+                            state.handle.clone(),
+                            state.typeset_tasks.clone(),
+                            state.typeset_cache.clone(),
+                        );
+                        state.previews.insert(id, preview);
+                        Some(cmp)
+                    })
+                    .map(|cmp| GmyEditorTab::Composer(cmp))
+            }
         }
     }
 }
