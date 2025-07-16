@@ -334,7 +334,7 @@ impl CompiledRegex {
                         .collect::<Vec<_>>();
                     let sub_chars = matches
                         .iter_mut()
-                        .map(|s| parser.parse(s, name))
+                        .map(|s| parser.parse(s, ParserRuleFilter::Exclude(vec![name.to_string()])))
                         .collect::<Result<Vec<_>, _>>()
                         .unwrap_or_default()
                         .into_iter()

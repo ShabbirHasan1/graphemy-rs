@@ -89,6 +89,22 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
     }
 }
 
+pub enum ParserRuleFilter {
+    None,
+    Exclude(Vec<String>),
+    Include(Vec<String>),
+}
+
+impl ParserRuleFilter {
+    pub fn check(&self, name: &str) -> bool {
+        match self {
+            Self::None => true,
+            Self::Exclude(vals) => vals.iter().all(|exc| **exc != *name),
+            Self::Include(vals) => vals.iter().any(|exc| **exc == *name),
+        }
+    }
+}
+
 impl ParserRuleInst {
     /// Attempts to parse the given input string with the parser rule.
     fn parse(
@@ -127,7 +143,7 @@ impl CharParser {
     /// Should only be used if interaction with the parsed result is required, otherwise use [crate::Engine].
     pub fn parse(&self, input: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
         let instance = ParserInst::try_from(self)?;
-        instance.parse(input, "")
+        instance.parse(input, ParserRuleFilter::None)
     }
 }
 
@@ -155,7 +171,11 @@ impl TryFrom<&CharParser> for ParserInst {
 
 impl ParserInst {
     /// Parses the given input string by repeatedly applying [ParserInst::parse_one].
-    pub fn parse(&self, input: &str, parent: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
+    pub fn parse(
+        &self,
+        input: &str,
+        filter: ParserRuleFilter,
+    ) -> Result<Vec<ParsedCharacter>, ParseError> {
         let mut res = Vec::new();
         let input_owned;
         let mut input_int = match self.normalization {
@@ -171,7 +191,7 @@ impl ParserInst {
         };
         while !input_int.is_empty() {
             let (ch, num_parsed) = self
-                .parse_one(input_int, parent)
+                .parse_one(input_int, &filter)
                 .ok_or(ParseError::Input(input_int.to_string()))?;
             res.push(ch);
             input_int = &input_int[num_parsed..];
@@ -180,13 +200,17 @@ impl ParserInst {
     }
 
     /// Parses one character from the given input string if possible
-    fn parse_one(&self, input: &str, parent: &str) -> Option<(ParsedCharacter, usize)> {
+    fn parse_one(
+        &self,
+        input: &str,
+        filter: &ParserRuleFilter,
+    ) -> Option<(ParsedCharacter, usize)> {
         let initial_len = input.len();
         if let Ok((s, pch)) = explicit_charspec::delimited_char(input) {
             return Some((pch, initial_len - s.len()));
         }
         for (name, rule) in &self.rules {
-            if parent != name {
+            if filter.check(name) {
                 if let Some((pchar, len)) = rule.parse(input, self, name) {
                     if len > 0 {
                         return Some((pchar, len));

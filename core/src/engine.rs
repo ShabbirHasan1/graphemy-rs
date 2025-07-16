@@ -8,7 +8,7 @@ use crate::{
         typeset::typeset,
         LayoutError, TypesetSettings,
     },
-    parsing::{CharParser, ParseError, ParserInst},
+    parsing::{CharParser, ParseError, ParserInst, ParserRuleFilter},
     save::LoadError,
     settings::FileSettings,
     SaveFile,
@@ -85,7 +85,9 @@ impl<'a> Engine<'a> {
 
     /// Parses the input text to graphemy's hierarchical character representation
     pub fn parse(&self, input: &str) -> Result<Vec<crate::parsing::ParsedCharacter>, EngineError> {
-        self.parser.parse(input, "").map_err(|e| e.into())
+        self.parser
+            .parse(input, ParserRuleFilter::None)
+            .map_err(|e| e.into())
     }
 
     /// Parses the input text and typesets characters, but does not draw them to SVG
@@ -94,7 +96,7 @@ impl<'a> Engine<'a> {
         input: &str,
         typeset_settings: TypesetSettings,
     ) -> Result<Vec<(Character, Affine2)>, EngineError> {
-        let parsed = self.parser.parse(input, "")?;
+        let parsed = self.parser.parse(input, ParserRuleFilter::None)?;
         let (typeset, typeset_err) = typeset(
             &self.library,
             &mut CharContext::new(&parsed),
