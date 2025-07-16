@@ -89,7 +89,7 @@ pub fn char(input: &str) -> IResult<&str, ParsedCharacter> {
 fn char_assign(input: &str) -> IResult<&str, (String, ParsedCharacter)> {
     alt((
         map(
-            identifier.and(preceded(pair(tag(":"), space0), char)),
+            (identifier, preceded((tag(":"), space0), char)),
             |(k, v)| (k, v),
         ),
         map(simple_char, |r| (r.name.clone(), r)),
@@ -99,7 +99,12 @@ fn char_assign(input: &str) -> IResult<&str, (String, ParsedCharacter)> {
 
 /// Parses an escaped character, i.e. any character prefixed by a backslash
 fn escaped(input: &str) -> IResult<&str, char> {
-    preceded(tag("\\"), anychar).parse(input)
+    map(preceded(tag("\\"), anychar), |ch| match ch {
+        'n' => '\n',
+        '\n' => ' ',
+        other => other,
+    })
+    .parse(input)
 }
 
 /// Parses an identifier, where all characters which have special meaning in the parser (`()[], :;\` and newlines) must be escaped
@@ -114,7 +119,7 @@ fn identifier(input: &str) -> IResult<&str, String> {
 pub fn parse_spec(input: &str) -> IResult<&str, Vec<(String, ParsedCharacter)>> {
     alt((
         separated_list1(space1, char_assign),
-        map(preceded(space1, eof), |_| Vec::new()),
+        map(preceded(space0, eof), |_| Vec::new()),
     ))
     .parse(input)
 }

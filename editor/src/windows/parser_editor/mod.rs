@@ -17,10 +17,17 @@ use crate::{
 };
 mod char_visualization;
 
+struct ParserDisplayRule {
+    name: String,
+    content: String,
+    rule_type: parsing::ParseRuleType,
+    num_managed: Option<usize>,
+}
+
 /// The parser editor window state
 pub struct ParserEditor {
     /// The currently displayed rule
-    display_rule: Option<(String, String, parsing::ParseRuleType)>,
+    display_rule: Option<ParserDisplayRule>,
     /// Watches for changes in the temp file when externally editing a rule
     watcher: Option<(notify::RecommendedWatcher, PathBuf)>,
     /// Events from the file system watcher
@@ -81,7 +88,20 @@ impl ParserEditor {
             self.action = Some(ParserEditAction::Select(idx))
         } else {
             if let Some((name, rule)) = self.savefile.borrow().parser.rules.get(idx) {
-                self.display_rule = Some((name.to_string(), rule.spec.clone(), rule.rule_type));
+                self.display_rule = match rule.rule_type {
+                    ParseRuleType::Managed => Some(ParserDisplayRule {
+                        name: name.clone(),
+                        content: String::new(),
+                        rule_type: ParseRuleType::Managed,
+                        num_managed: Some(rule.spec.lines().count()),
+                    }),
+                    _ => Some(ParserDisplayRule {
+                        name: name.clone(),
+                        content: rule.spec.clone(),
+                        rule_type: rule.rule_type.clone(),
+                        num_managed: None,
+                    }),
+                };
                 self.sel_rule = Some(idx);
             } else {
                 self.display_rule = None;
@@ -170,20 +190,6 @@ impl ParserEditor {
         let num_rules = self.savefile.borrow().parser.rules.len();
         ui.horizontal(|ui| {
             if ui
-                .square_button("B")
-                .on_hover_text("add new basic rule")
-                .clicked()
-            {
-                self.new_rule(ParseRuleType::SubString, false);
-            };
-            if ui
-                .square_button("R")
-                .on_hover_text("add new regex rule")
-                .clicked()
-            {
-                self.new_rule(ParseRuleType::RegEx, false);
-            };
-            if ui
                 .square_button("G")
                 .on_hover_text("add new EBNF rule")
                 .clicked()
@@ -204,6 +210,17 @@ impl ParserEditor {
             {
                 self.new_rule(ParseRuleType::Number, false);
             };
+            ui.menu_button("+", |ui| {
+                if ui.button("New Substring Rule").clicked() {
+                    self.new_rule(ParseRuleType::SubString, false);
+                };
+                if ui.button("New Regular Expression Rule").clicked() {
+                    self.new_rule(ParseRuleType::RegEx, false);
+                };
+                if ui.button("New Managed Rule").clicked() {
+                    self.new_rule(ParseRuleType::Managed, false);
+                };
+            });
         });
         ui.horizontal(|ui| {
             if ui.square_button("▲").on_hover_text("move up").clicked() {
@@ -304,7 +321,13 @@ impl ParserEditor {
             let ext_is_open = self.watcher.is_some();
             let mut open_ext = false;
             let mut close_ext = false;
-            if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
+            if let Some(ParserDisplayRule {
+                name,
+                content,
+                rule_type,
+                num_managed,
+            }) = &mut self.display_rule
+            {
                 let save_button = ui
                     .horizontal(|ui| {
                         self.modified |= ui
@@ -318,11 +341,12 @@ impl ParserEditor {
                     .inner;
                 ui.horizontal(|ui| {
                     ui.label(match rule_type {
-                        parsing::ParseRuleType::SubString => "Substring Rule",
-                        parsing::ParseRuleType::RegEx => "RegEx Rule",
-                        parsing::ParseRuleType::Ebnf => "EBNF Rule",
-                        parsing::ParseRuleType::Script => "Script Rule",
-                        parsing::ParseRuleType::Number => "Number Rule",
+                        ParseRuleType::SubString => "Substring Rule",
+                        ParseRuleType::RegEx => "RegEx Rule",
+                        ParseRuleType::Ebnf => "EBNF Rule",
+                        ParseRuleType::Script => "Script Rule",
+                        ParseRuleType::Number => "Number Rule",
+                        ParseRuleType::Managed => "Composer Managed Rule",
                     });
                     if self.modified {
                         ui.label("*");
@@ -345,30 +369,34 @@ impl ParserEditor {
                         });
                     }
                 });
-                egui::ScrollArea::vertical()
-                    .max_height(ui.available_height() - 5.0)
-                    .max_width(ui.available_width())
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        let mut layouter = syntax::get_layouter(rule_type);
-                        if ui
-                            .add_sized(
-                                ui.available_size(),
-                                egui::TextEdit::multiline(display_str)
-                                    .background_color(
-                                        PREFERENCES
-                                            .read()
-                                            .map(|prefs| prefs.style.get_editor_bg())
-                                            .unwrap_or_default(),
-                                    )
-                                    .code_editor()
-                                    .layouter(&mut layouter),
-                            )
-                            .changed()
-                        {
-                            self.modified = true
-                        }
-                    });
+                if let Some(n) = num_managed {
+                    ui.label(format!("{n} characters parsed"));
+                } else {
+                    egui::ScrollArea::vertical()
+                        .max_height(ui.available_height() - 5.0)
+                        .max_width(ui.available_width())
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            let mut layouter = syntax::get_layouter(rule_type);
+                            if ui
+                                .add_sized(
+                                    ui.available_size(),
+                                    egui::TextEdit::multiline(content)
+                                        .background_color(
+                                            PREFERENCES
+                                                .read()
+                                                .map(|prefs| prefs.style.get_editor_bg())
+                                                .unwrap_or_default(),
+                                        )
+                                        .code_editor()
+                                        .layouter(&mut layouter),
+                                )
+                                .changed()
+                            {
+                                self.modified = true
+                            }
+                        });
+                }
                 if save_button.clicked() {
                     self.save();
                 };
@@ -390,9 +418,7 @@ impl ParserEditor {
                     .unwrap_or(false)
                 {
                     if let Ok(new_rule) = fs::read_to_string(path) {
-                        self.display_rule
-                            .as_mut()
-                            .map(|(_, val, _)| *val = new_rule);
+                        self.display_rule.as_mut().map(|dr| dr.content = new_rule);
                         self.modified = true;
                     }
                 }
@@ -472,7 +498,7 @@ impl ParserEditor {
                 "Parser rule \"{}\"",
                 self.display_rule
                     .as_ref()
-                    .map(|(name, _, _)| name.as_str())
+                    .map(|dr| dr.name.as_str())
                     .unwrap_or("")
             ),
             true,
@@ -483,31 +509,37 @@ impl ParserEditor {
 
     /// Saves the currently displayed rule to the parser
     fn save(&mut self) {
-        if let Some((ref mut name, ref mut display_str, rule_type)) = &mut self.display_rule {
+        if let Some(dr) = &mut self.display_rule {
             self.savefile.modify(|sf| {
                 let parser = &mut sf.parser;
                 let (ref mut rule_name, ref mut rule) =
                     parser.rules.get_mut(self.sel_rule.unwrap()).unwrap();
-                *rule_name = name.clone();
+                *rule_name = dr.name.clone();
                 match rule.rule_type {
                     ParseRuleType::Ebnf | ParseRuleType::Number => {
-                        if let Some(ch) = display_str.chars().last() {
+                        if let Some(ch) = dr.content.chars().last() {
                             if ch != '\n' {
-                                display_str.push('\n')
+                                dr.content.push('\n')
                             }
                         }
                     }
                     _ => {}
                 }
-                rule.spec = display_str.clone();
-                rule.rule_type = *rule_type;
+                rule.spec = dr.content.clone();
+                rule.rule_type = dr.rule_type;
                 self.modified = false;
             });
         }
     }
 
     fn open_ext(&mut self) {
-        if let Some((name, content, rule_type)) = &self.display_rule {
+        if let Some(ParserDisplayRule {
+            name,
+            content,
+            rule_type,
+            num_managed: _,
+        }) = &self.display_rule
+        {
             let mut path = dirs::state_dir().unwrap();
             path.push("graphemy");
             path.push("temp");

@@ -1,22 +1,30 @@
 use std::{
     cell::RefCell,
-    collections::BTreeMap,
+    cmp::Reverse,
+    collections::{BTreeMap, HashMap},
     rc::Rc,
     sync::{mpsc, Arc, Mutex},
 };
 
+use egui::Widget;
 use graphemy::{
     character::{CharComponent, CharLibrary},
-    parsing::{ParsedCharacter, ParsedCharacterSlot},
+    parsing::{explicit_charspec, ParseRuleType, ParsedCharacter, ParsedCharacterSlot, ParserRule},
     OutputSize, RenderSettings, TypesetSettings,
 };
+use itertools::Itertools;
 
 use crate::{
     file_handle::FileHandle,
     typeset_thread::{TypesetCache, TypesetTask},
-    util::{self, CloseHandler, GmyWidgets},
+    util::{self, modal_body, modal_buttons, CloseHandler, GmyWidgets, ModalIcon},
     windows::typeset_editor::{TypesetNameRef, TypesetPreview, TypesetRefType},
 };
+
+enum ComposerModal {
+    NoRule,
+    MultipleRules(Vec<String>),
+}
 
 pub struct CharComposer {
     /// The typesetter id
@@ -25,6 +33,12 @@ pub struct CharComposer {
     pub focused: bool,
     /// The current character
     char: ComposerCharacter,
+    /// The name to save under
+    name: String,
+    /// The character has been modified
+    modified: bool,
+    /// The character can't be saved to parser directly
+    modal: Option<ComposerModal>,
     /// The typeset reference for the preview window
     reference: TypesetNameRef,
     /// The current render settings
@@ -72,6 +86,9 @@ impl CharComposer {
             id: id + Self::ID_OFFSET,
             focused: false,
             char: cchar,
+            name: String::new(),
+            modified: false,
+            modal: None,
             reference,
             savefile,
             render_settings,
@@ -83,17 +100,28 @@ impl CharComposer {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        egui::TopBottomPanel::top(format!("composer_top_{}", self.id)).show_inside(ui, |ui| {});
+        egui::TopBottomPanel::top(format!("composer_top_{}", self.id)).show_inside(ui, |ui| {
+            ui.horizontal(|ui| {
+                egui::TextEdit::singleline(&mut self.name)
+                    .desired_width(100.0)
+                    .ui(ui);
+                ui.add_enabled_ui(self.name.len() > 0 && self.char.is_valid(), |ui| {
+                    if ui.square_button("💾").clicked() {
+                        self.modal = self.try_save();
+                    }
+                });
+            });
+        });
         egui::CentralPanel::default().show_inside(ui, |ui| {
-            let mut modified = false;
+            let mut redraw = false;
             egui::ScrollArea::both()
                 .min_scrolled_height(ui.available_height())
                 .min_scrolled_width(ui.available_width())
                 .show(ui, |ui| {
-                    self.char.show(&self.savefile, &mut modified, ui);
+                    self.char.show(&self.savefile, &mut redraw, ui);
                     ui.allocate_space(ui.available_size());
                 });
-            if modified {
+            if redraw {
                 *self.reference.value.borrow_mut() = self.char.to_pchar().to_string();
                 let (w, h) = *self.size.borrow();
                 self.render_settings.size =
@@ -104,6 +132,93 @@ impl CharComposer {
                     TypesetSettings::CONTAINER,
                     self.render_settings.clone(),
                 ));
+            }
+        });
+        let mut close_modal = false;
+        match &self.modal {
+            Some(ComposerModal::NoRule) => {
+                egui::Modal::new(egui::Id::from("composer_save_issue_modal")).show(ui.ctx(), |ui|{
+                    ui.set_max_width(400.0);
+                    modal_body(ui, Some(ModalIcon::Warn), "There is no composer managed rule, please create one from the parser editor");
+                    modal_buttons(ui, |ui| {
+                        if ui.button("Close").clicked() {
+                            close_modal = true;
+                        }
+                    });
+                });
+            }
+            Some(ComposerModal::MultipleRules(rules)) => {
+                egui::Modal::new(egui::Id::from("composer_save_issue_modal")).show(
+                    ui.ctx(),
+                    |ui| {
+                        ui.set_max_width(400.0);
+                        ui.label("Multiple managed rules exist, please select one");
+                        for rule in rules {
+                            if ui.selectable_label(false, rule).clicked() {
+                                self.save_parser(rule);
+                                close_modal = true;
+                            }
+                        }
+                        modal_buttons(ui, |ui| {
+                            if ui.button("Cancel").clicked() {
+                                close_modal = true;
+                            }
+                        });
+                    },
+                );
+            }
+            _ => {}
+        }
+        if close_modal {
+            self.modal = None;
+        }
+    }
+
+    fn try_save(&mut self) -> Option<ComposerModal> {
+        let rules = self
+            .savefile
+            .borrow()
+            .parser
+            .rules
+            .iter()
+            .filter_map(|(name, rule)| {
+                if matches!(rule.rule_type, ParseRuleType::Managed) {
+                    Some(name.clone())
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        match rules.len() {
+            0 => Some(ComposerModal::NoRule),
+            1 => {
+                self.save_parser(&rules[0]);
+                None
+            }
+            _ => Some(ComposerModal::MultipleRules(rules)),
+        }
+    }
+
+    fn save_parser(&self, name: &str) {
+        self.savefile.modify(|sf| {
+            if let Some((
+                _,
+                ParserRule {
+                    spec,
+                    rule_type: ParseRuleType::Managed,
+                },
+            )) = sf.parser.rules.iter_mut().find(|(rname, _)| rname == name)
+            {
+                if let Ok((_, parsed)) = explicit_charspec::parse_spec(&spec) {
+                    let mut rules = parsed.into_iter().collect::<HashMap<_, _>>();
+                    rules.insert(self.name.clone(), self.char.to_pchar());
+                    let mut out = rules.into_iter().collect::<Vec<_>>();
+                    out.sort_by_key(|(name, _)| Reverse(name.len()));
+                    *spec = out
+                        .into_iter()
+                        .map(|(name, pchar)| format!("{name}: {}\n", pchar.to_string()))
+                        .join("")
+                }
             }
         });
     }
@@ -302,5 +417,13 @@ impl ComposerCharacter {
                 });
         });
         remove
+    }
+
+    pub fn is_valid(&self) -> bool {
+        self.name.len() > 0
+            && self
+                .slots
+                .iter()
+                .all(|(_, slot)| slot.iter().all(|sub| sub.is_valid()))
     }
 }

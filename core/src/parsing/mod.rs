@@ -1,6 +1,6 @@
 mod parsed_char;
 pub use parsed_char::*;
-mod explicit_charspec;
+pub mod explicit_charspec;
 mod regex_preprocess;
 use regex_preprocess::{CompiledRegex, RegexPreprocessError};
 mod ebnf;
@@ -46,6 +46,8 @@ pub enum ParseRuleType {
     Script,
     /// Number parser rule
     Number,
+    /// Rule managed by the character composer
+    Managed,
 }
 
 /// A parser rule
@@ -67,7 +69,8 @@ impl TryFrom<&ParserRule> for ParserRuleInst {
     type Error = ParseError;
     fn try_from(value: &ParserRule) -> Result<Self, Self::Error> {
         match value.rule_type {
-            ParseRuleType::SubString => {
+            // managed rules are just lists of character structures
+            ParseRuleType::SubString | ParseRuleType::Managed => {
                 let (_, parsed) = explicit_charspec::parse_spec(&value.spec)?;
                 Ok(ParserRuleInst::SubString(parsed))
             }
