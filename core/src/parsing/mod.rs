@@ -123,7 +123,7 @@ impl ParserRuleInst {
                 None
             }
             Self::RegEx(compiled) => compiled.parse(input, parser, name),
-            Self::Ebnf(ebnf_spec) => ebnf_spec.parse(input),
+            Self::Ebnf(ebnf_spec) => ebnf_spec.parse(input, parser),
             Self::Script(script) => script.parse(input),
             Self::Number(np) => np.parse(input),
         }

@@ -76,7 +76,6 @@ fn category(input: &str) -> IResult<&str, Vec<Token>> {
                 map(recognize(many1(none_of(" \t\n;"))), |s| {
                     vec![Token::new(s, TokenType::String)]
                 }),
-                comment,
                 map(space1, |s| vec![Token::new(s, TokenType::Default)]),
             ))),
             opt(tag(";")),
@@ -86,7 +85,14 @@ fn category(input: &str) -> IResult<&str, Vec<Token>> {
                 Token::new(spc1, TokenType::Default),
                 Token::new(name, TokenType::Variable),
                 Token::new(spc2, TokenType::Default),
-                Token::new(delim, TokenType::Operator),
+                Token::new(
+                    delim,
+                    if term_opt.is_some() {
+                        TokenType::Operator
+                    } else {
+                        TokenType::Error
+                    },
+                ),
             ];
             res.append(&mut elements.into_iter().flatten().collect());
             if let Some(term) = term_opt {
@@ -126,6 +132,7 @@ fn rule_content(level: u32) -> impl FnMut(&str) -> IResult<&str, Vec<Token>> {
             many1(alt((
                 scope(level, "(", ")"),
                 scope(level, "[", "]"),
+                call,
                 comment,
                 string_literal,
                 map(special_char, |t| vec![t]),
@@ -173,6 +180,23 @@ fn scope(
         )
         .parse(input)
     }
+}
+
+fn call(input: &str) -> IResult<&str, Vec<Token>> {
+    map(
+        (tag("<"), placeholder, opt(tag(">"))),
+        |(opn, name, cls_opt)| {
+            let mut res = vec![
+                Token::new(opn, TokenType::Operator),
+                Token::new(name, TokenType::Keyword),
+            ];
+            if let Some(cls) = cls_opt {
+                res.push(Token::new(cls, TokenType::Operator));
+            }
+            res
+        },
+    )
+    .parse(input)
 }
 
 /// Parses an EBNF operator

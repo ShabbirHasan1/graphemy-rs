@@ -135,6 +135,7 @@ impl CharComposer {
             }
         });
         let mut close_modal = false;
+        let mut save_to = None;
         match &self.modal {
             Some(ComposerModal::NoRule) => {
                 egui::Modal::new(egui::Id::from("composer_save_issue_modal")).show(ui.ctx(), |ui|{
@@ -155,7 +156,7 @@ impl CharComposer {
                         ui.label("Multiple managed rules exist, please select one");
                         for rule in rules {
                             if ui.selectable_label(false, rule).clicked() {
-                                self.save_parser(rule);
+                                save_to = Some(rule.to_string());
                                 close_modal = true;
                             }
                         }
@@ -168,6 +169,9 @@ impl CharComposer {
                 );
             }
             _ => {}
+        }
+        if let Some(rule) = save_to {
+            self.save_parser(&rule);
         }
         if close_modal {
             self.modal = None;
@@ -199,7 +203,7 @@ impl CharComposer {
         }
     }
 
-    fn save_parser(&self, name: &str) {
+    fn save_parser(&mut self, name: &str) {
         self.savefile.modify(|sf| {
             if let Some((
                 _,
@@ -221,6 +225,7 @@ impl CharComposer {
                 }
             }
         });
+        self.modified = false;
     }
 
     /// Starts the closing sequence

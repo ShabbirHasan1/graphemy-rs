@@ -131,6 +131,7 @@ fn ebnf_element_high_precedence(input: &str) -> IResult<&str, EbnfElement> {
     alt((
         ebnf_group,
         ebnf_name,
+        ebnf_call,
         ebnf_eof,
         map(literal, |lit| {
             EbnfElement::Literal(lit.into_iter().collect())
@@ -329,6 +330,14 @@ fn escaped(input: &str) -> IResult<&str, char> {
 /// Parses the end-of-input matching `\Z`
 fn ebnf_eof(input: &str) -> IResult<&str, EbnfElement> {
     map(alt((tag("\\Z"), tag("\\z"))), |_| EbnfElement::Eof).parse(input)
+}
+
+fn ebnf_call(input: &str) -> IResult<&str, EbnfElement> {
+    map(
+        delimited((space0, tag("<")), placeholder, (tag(">"), space0)),
+        |name| EbnfElement::Call(name),
+    )
+    .parse(input)
 }
 
 #[cfg(test)]
