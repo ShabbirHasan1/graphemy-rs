@@ -38,12 +38,21 @@ impl CopyComponent {
             SelComponent::Component(comp_id) => {
                 let comp = char.components.get(comp_id).ok_or_else(|| Vec::new())?;
                 match &comp.comp {
-                    CharComponent::Container(_) => Ok(Self::Container(
+                    CharComponent::Container {
+                        layout: _,
+                        bb_anchor: _,
+                        dummy: _,
+                        rel_bb: _,
+                    } => Ok(Self::Container(
                         comp.tag.clone(),
                         comp.pos
                             .resolve(&Affine2::IDENTITY, &resolver.as_ref(), counts, false)?,
                     )),
-                    CharComponent::Reference => Ok(Self::Reference(
+                    CharComponent::Reference {
+                        bb_anchor: _,
+                        dummy: _,
+                        rel_bb: _,
+                    } => Ok(Self::Reference(
                         comp.tag.clone(),
                         comp.pos
                             .resolve(&Affine2::IDENTITY, &resolver.as_ref(), counts, false)?,
@@ -77,15 +86,14 @@ impl CopyComponent {
     pub fn restore_as_comp(&self, offset: &Vec2) -> Option<CharComponentSpec> {
         match self {
             Self::Reference(tag, pos) => {
-                let mut comp =
-                    CharComponentSpec::new(format!("{tag} copy"), CharComponent::Reference);
+                let mut comp = CharComponentSpec::new_ref(format!("{tag} copy"));
                 comp.pos = make_pos(pos, offset);
                 Some(comp)
             }
             Self::Container(tag, pos) => {
-                let mut comp = CharComponentSpec::new(
+                let mut comp = CharComponentSpec::new_container(
                     format!("{tag} copy"),
-                    CharComponent::Container(graphemy::character::CharContainerLayout::Auto),
+                    graphemy::character::CharContainerLayout::Auto,
                 );
                 comp.pos = make_pos(pos, offset);
                 Some(comp)

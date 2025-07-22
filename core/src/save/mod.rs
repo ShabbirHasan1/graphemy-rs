@@ -84,7 +84,7 @@ impl SaveFile {
             reader.read_exact(&mut buf)?;
         }
 
-        let mut res = if version == 2 {
+        let mut res = if version == 3 {
             ron::de::from_reader(reader)?
         } else {
             compat::migrate(version, reader)?

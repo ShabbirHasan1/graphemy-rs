@@ -63,26 +63,35 @@ pub(super) fn show(
                         snap_increment,
                         modified,
                     ),
-                    CharComponent::Reference => {
-                        dummy_edit(ui, &mut c.dummy, modified);
+                    CharComponent::Reference {
+                        bb_anchor: _,
+                        dummy,
+                        rel_bb: _,
+                    } => {
+                        dummy_edit(ui, dummy, modified);
                         ui.allocate_space(ui.available_size());
                         None
                     }
-                    CharComponent::Container(layout) => {
+                    CharComponent::Container {
+                        layout,
+                        bb_anchor,
+                        dummy,
+                        rel_bb,
+                    } => {
                         *modified |= container_layout_sel(layout, id, ui);
-                        dummy_edit(ui, &mut c.dummy, modified);
+                        dummy_edit(ui, dummy, modified);
                         if ui
-                            .selectable_label(c.rel_bb.is_some(), "Dynamic Bounding Box")
+                            .selectable_label(rel_bb.is_some(), "Dynamic Bounding Box")
                             .clicked()
                         {
-                            if c.rel_bb.is_some() {
-                                c.rel_bb = None
+                            if rel_bb.is_some() {
+                                *rel_bb = None
                             } else {
-                                c.rel_bb = Some(RelativeBoundingBox::default())
+                                *rel_bb = Some(RelativeBoundingBox::default())
                             }
                             *modified = true;
                         }
-                        if let Some(rbb) = &mut c.rel_bb {
+                        if let Some(rbb) = rel_bb {
                             *modified |= ui.bb_edit(&mut rbb.rel, Vec2::new(1.0, 1.0), 0.1, true);
                             *modified |= ui.bb_edit(
                                 &mut rbb.offset,
@@ -102,16 +111,16 @@ pub(super) fn show(
                                 );
                             });
                         };
-                        let mut bba = if let Some(bba) = c.bb_anchor.take() {
+                        let mut bba = if let Some(bba) = bb_anchor.take() {
                             bba
                         } else {
                             BoundingBoxAnchor::origin()
                         };
                         bb_anchor_adjust(ui, &mut bba, modified);
                         if bba.is_origin() {
-                            c.bb_anchor = None
+                            *bb_anchor = None
                         } else {
-                            c.bb_anchor = Some(bba)
+                            *bb_anchor = Some(bba)
                         }
                         ui.allocate_space(ui.available_size());
                         None

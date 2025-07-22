@@ -263,9 +263,17 @@ impl ComposerCharacter {
                     .components
                     .iter()
                     .filter_map(|comp| match comp.comp {
-                        CharComponent::Container(_) | CharComponent::Reference => {
-                            Some((comp.tag.clone(), Vec::new()))
+                        CharComponent::Container {
+                            layout: _,
+                            bb_anchor: _,
+                            dummy: _,
+                            rel_bb: _,
                         }
+                        | CharComponent::Reference {
+                            bb_anchor: _,
+                            dummy: _,
+                            rel_bb: _,
+                        } => Some((comp.tag.clone(), Vec::new())),
                         _ => None,
                     })
                     .collect()

@@ -27,7 +27,7 @@ impl From<&CharStructure> for SubCharCounter {
             value
                 .components
                 .iter()
-                .map(|comp| match &comp.dummy {
+                .map(|comp| match &comp.comp.dummy() {
                     Some(dummy) => (comp.tag.to_string(), dummy.num_contained),
                     None => (comp.tag.to_string(), 0),
                 })
@@ -337,8 +337,8 @@ impl<'a> ComponentPreview<'a> {
         } else {
             None
         };
-        let bb = comp.dummy.as_ref().map(|dummy| {
-            let offset = if let Some(bba) = &comp.bb_anchor {
+        let bb = comp.comp.dummy().as_ref().map(|dummy| {
+            let offset = if let Some(bba) = &comp.comp.bb_anchor() {
                 bba.pos(&dummy.bb, Vec2::ZERO)
             } else {
                 Vec2::ZERO
@@ -354,7 +354,11 @@ impl<'a> ComponentPreview<'a> {
             )
         });
         match comp.comp {
-            CharComponent::Reference => Self::Reference(
+            CharComponent::Reference {
+                bb_anchor: _,
+                dummy: _,
+                rel_bb: _,
+            } => Self::Reference(
                 PreviewPosition {
                     resolved_pos,
                     source: &mut comp.pos,
@@ -363,7 +367,12 @@ impl<'a> ComponentPreview<'a> {
                 bb,
                 &comp.tag,
             ),
-            CharComponent::Container(_) => Self::Container(
+            CharComponent::Container {
+                layout: _,
+                bb_anchor: _,
+                dummy: _,
+                rel_bb: _,
+            } => Self::Container(
                 PreviewPosition {
                     resolved_pos,
                     source: &mut comp.pos,

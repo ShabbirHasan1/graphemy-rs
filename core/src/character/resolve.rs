@@ -31,17 +31,24 @@ impl<'s> From<&'s CharStructure> for UnresolvedChar<'s> {
             .components
             .iter()
             .filter_map(|comp| {
-                let subchar = match (&comp.comp, &comp.dummy) {
-                    (
-                        CharComponent::Path {
-                            segments: _,
-                            fill: _,
-                            stroke: _,
-                        },
-                        _,
-                    ) => None,
-                    (_, Some(dummy)) => Some(SubCharacter::Dummy(dummy.clone())),
-                    (_, None) => Some(SubCharacter::Empty),
+                let subchar = match &comp.comp {
+                    CharComponent::Path {
+                        segments: _,
+                        fill: _,
+                        stroke: _,
+                    } => None,
+                    CharComponent::Reference {
+                        bb_anchor: _,
+                        dummy: Some(dummy),
+                        rel_bb: _,
+                    }
+                    | CharComponent::Container {
+                        layout: _,
+                        bb_anchor: _,
+                        dummy: Some(dummy),
+                        rel_bb: _,
+                    } => Some(SubCharacter::Dummy(dummy.clone())),
+                    _ => Some(SubCharacter::Empty),
                 };
                 subchar.map(|sch| (comp.tag.clone(), sch))
             })
@@ -71,42 +78,45 @@ impl<'s> UnresolvedChar<'s> {
                 .components
                 .iter()
                 .filter(|c| c.has_inner())
-                .map(
-                    |CharComponentSpec {
-                         comp,
-                         pos: _,
-                         tag,
-                         bb_anchor: _,
-                         dummy,
-                         rel_bb,
-                     }| {
-                        if let Some(sub_spec) = spec.content.get(tag) {
-                            let desired_bb = if let (Some(rel), Some(bb)) = (rel_bb, &force_bb) {
-                                Some(rel.compute(bb))
-                            } else if let Some(dummy) = dummy {
-                                Some(dummy.bb.clone())
-                            } else {
-                                None
-                            };
-                            let subch = SubCharacter::realize_from(
-                                &comp, desired_bb, sub_spec, char_lib, context, settings, tag,
-                            )?;
-                            match (subch, comp) {
-                                (
-                                    sch @ SubCharacter::Container(_, _),
-                                    CharComponent::Container(_),
-                                )
-                                | (sch @ SubCharacter::Single(_), CharComponent::Reference) => {
-                                    subchars.insert(tag.to_string(), sch);
-                                }
-                                _ => {}
-                            }
+                .map(|CharComponentSpec { comp, pos: _, tag }| {
+                    if let Some(sub_spec) = spec.content.get(tag) {
+                        let desired_bb = if let (Some(rel), Some(bb)) = (comp.rel_bb(), &force_bb) {
+                            Some(rel.compute(bb))
+                        } else if let Some(dummy) = comp.dummy() {
+                            Some(dummy.bb.clone())
                         } else {
-                            subchars.insert(tag.to_string(), SubCharacter::Empty);
+                            None
+                        };
+                        let subch = SubCharacter::realize_from(
+                            &comp, desired_bb, sub_spec, char_lib, context, settings, tag,
+                        )?;
+                        match (subch, comp) {
+                            (
+                                sch @ SubCharacter::Container(_, _),
+                                CharComponent::Container {
+                                    layout: _,
+                                    bb_anchor: _,
+                                    dummy: _,
+                                    rel_bb: _,
+                                },
+                            )
+                            | (
+                                sch @ SubCharacter::Single(_),
+                                CharComponent::Reference {
+                                    bb_anchor: _,
+                                    dummy: _,
+                                    rel_bb: _,
+                                },
+                            ) => {
+                                subchars.insert(tag.to_string(), sch);
+                            }
+                            _ => {}
                         }
-                        Ok(())
-                    },
-                )
+                    } else {
+                        subchars.insert(tag.to_string(), SubCharacter::Empty);
+                    }
+                    Ok(())
+                })
                 .collect::<Result<Vec<_>, LayoutError>>()?;
             Ok(Some(UnresolvedChar {
                 structure: structure,
@@ -262,7 +272,14 @@ impl<'s> SubCharacter<'s> {
     ) -> Result<Self, LayoutError> {
         match (spec, inside) {
             (ParsedCharacterSlot::Empty, _) => Ok(Self::Empty),
-            (ParsedCharacterSlot::Single(pchar), CharComponent::Reference) => {
+            (
+                ParsedCharacterSlot::Single(pchar),
+                CharComponent::Reference {
+                    bb_anchor: _,
+                    dummy: _,
+                    rel_bb: _,
+                },
+            ) => {
                 if let Some(ch) = UnresolvedChar::realize_from(
                     pchar,
                     char_lib,
@@ -272,17 +289,32 @@ impl<'s> SubCharacter<'s> {
                 )? {
                     let resolved = ch.resolve(None).map_err(|v| v.first().unwrap().clone())?;
                     match inside {
-                        CharComponent::Container(_) => {
-                            Ok(Self::Container(vec![(resolved, Affine2::IDENTITY)], None))
-                        }
-                        CharComponent::Reference => Ok(Self::Single(resolved)),
+                        CharComponent::Container {
+                            layout: _,
+                            bb_anchor: _,
+                            dummy: _,
+                            rel_bb: _,
+                        } => Ok(Self::Container(vec![(resolved, Affine2::IDENTITY)], None)),
+                        CharComponent::Reference {
+                            bb_anchor: _,
+                            dummy: _,
+                            rel_bb: _,
+                        } => Ok(Self::Single(resolved)),
                         _ => Err(LayoutError::InvalidComponent),
                     }
                 } else {
                     Ok(Self::Empty)
                 }
             }
-            (_, CharComponent::Container(layout)) => {
+            (
+                _,
+                CharComponent::Container {
+                    layout,
+                    bb_anchor: _,
+                    dummy: _,
+                    rel_bb: _,
+                },
+            ) => {
                 let chars = match layout {
                     CharContainerLayout::Auto
                     | CharContainerLayout::Scale

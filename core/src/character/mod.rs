@@ -75,10 +75,15 @@ impl<'s> Character<'s> {
                         node.append(final_path.set("d", resolved.to_svg()))
                     }
                 }
-                CharComponent::Container(_) => {
+                CharComponent::Container {
+                    layout: _,
+                    bb_anchor,
+                    dummy: _,
+                    rel_bb: _,
+                } => {
                     let offset = if let (Some(bb), Some(bba)) = (
                         resolver.components.get(&comp.tag).map(|res| &res.1),
-                        &comp.bb_anchor,
+                        bb_anchor,
                     ) {
                         bba.pos(&bb, Vec2::ZERO)
                     } else {
@@ -100,7 +105,11 @@ impl<'s> Character<'s> {
                         Ok(vec![])
                     }?;
                 }
-                CharComponent::Reference => {
+                CharComponent::Reference {
+                    bb_anchor: _,
+                    dummy: _,
+                    rel_bb: _,
+                } => {
                     if let Some(SubCharacter::Single(ch)) = self.sub.get(&comp.tag) {
                         node.append(ch.draw(&comp_tf, settings, fgcolor)?)
                     }

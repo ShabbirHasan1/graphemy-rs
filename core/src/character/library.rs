@@ -6,23 +6,10 @@ use super::CharDefinition;
 /// The character library contains the characters themselves as well as categorization information
 #[derive(Debug, Default, Serialize, Deserialize, Clone)]
 pub struct CharLibrary {
-    library: HashMap<String, CharDefinition>,
-    categories: HashMap<String, Vec<String>>,
-    category_order: Vec<String>,
-    uncategorized: Vec<String>,
-}
-
-impl From<HashMap<String, CharDefinition>> for CharLibrary {
-    fn from(value: HashMap<String, CharDefinition>) -> Self {
-        let mut characters: Vec<_> = value.keys().map(|charname| charname.clone()).collect();
-        characters.sort();
-        Self {
-            library: value,
-            categories: HashMap::new(),
-            category_order: Vec::new(),
-            uncategorized: characters,
-        }
-    }
+    pub library: HashMap<String, CharDefinition>,
+    pub categories: HashMap<String, Vec<String>>,
+    pub category_order: Vec<String>,
+    pub uncategorized: Vec<String>,
 }
 
 impl CharLibrary {

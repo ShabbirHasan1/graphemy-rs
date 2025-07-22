@@ -190,9 +190,77 @@ pub enum CharComponent {
         stroke: Option<String>,
     },
     /// A container which may contain multiple sub-characters
-    Container(CharContainerLayout),
+    Container {
+        layout: CharContainerLayout,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bb_anchor: Option<BoundingBoxAnchor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dummy: Option<DummyComponent>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rel_bb: Option<RelativeBoundingBox>,
+    },
     /// A reference which may contain one sub-character
-    Reference,
+    Reference {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bb_anchor: Option<BoundingBoxAnchor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dummy: Option<DummyComponent>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rel_bb: Option<RelativeBoundingBox>,
+    },
+}
+
+impl CharComponent {
+    pub fn bb_anchor(&self) -> &Option<BoundingBoxAnchor> {
+        match &self {
+            CharComponent::Container {
+                layout: _,
+                bb_anchor,
+                dummy: _,
+                rel_bb: _,
+            }
+            | CharComponent::Reference {
+                bb_anchor,
+                dummy: _,
+                rel_bb: _,
+            } => bb_anchor,
+            _ => &None,
+        }
+    }
+
+    pub fn dummy(&self) -> &Option<DummyComponent> {
+        match &self {
+            CharComponent::Container {
+                layout: _,
+                bb_anchor: _,
+                dummy,
+                rel_bb: _,
+            }
+            | CharComponent::Reference {
+                bb_anchor: _,
+                dummy,
+                rel_bb: _,
+            } => dummy,
+            _ => &None,
+        }
+    }
+
+    pub fn rel_bb(&self) -> &Option<RelativeBoundingBox> {
+        match &self {
+            CharComponent::Container {
+                layout: _,
+                bb_anchor: _,
+                dummy: _,
+                rel_bb,
+            }
+            | CharComponent::Reference {
+                bb_anchor: _,
+                dummy: _,
+                rel_bb,
+            } => rel_bb,
+            _ => &None,
+        }
+    }
 }
 
 /// Character components with position and name
@@ -201,12 +269,6 @@ pub struct CharComponentSpec {
     pub comp: CharComponent,
     pub pos: CharPosition,
     pub tag: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bb_anchor: Option<BoundingBoxAnchor>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dummy: Option<DummyComponent>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rel_bb: Option<RelativeBoundingBox>,
 }
 
 impl CharComponentSpec {
@@ -216,9 +278,6 @@ impl CharComponentSpec {
             comp,
             pos: CharPosition::new(Vec2::ZERO),
             tag,
-            bb_anchor: None,
-            dummy: None,
-            rel_bb: None,
         }
     }
 
@@ -236,24 +295,48 @@ impl CharComponentSpec {
 
     /// Creates a new container component at the origin
     pub fn new_container(tag: String, layout: CharContainerLayout) -> Self {
-        Self::new(tag, CharComponent::Container(layout))
+        Self::new(
+            tag,
+            CharComponent::Container {
+                layout,
+                bb_anchor: None,
+                dummy: None,
+                rel_bb: None,
+            },
+        )
     }
 
     /// Creates a new reference component at the origin
     pub fn new_ref(tag: String) -> Self {
-        Self::new(tag, CharComponent::Reference)
+        Self::new(
+            tag,
+            CharComponent::Reference {
+                bb_anchor: None,
+                dummy: None,
+                rel_bb: None,
+            },
+        )
     }
 
     /// Returns `true` for [CharComponent::Reference] and [CharComponent::Reference], and `false` for other components.
     pub fn has_inner(&self) -> bool {
-        match self.comp {
+        match &self.comp {
             CharComponent::Path {
                 segments: _,
                 fill: _,
                 stroke: _,
             } => false,
-            CharComponent::Container(_) => true,
-            CharComponent::Reference => true,
+            CharComponent::Container {
+                layout: _,
+                bb_anchor: _,
+                dummy: _,
+                rel_bb: _,
+            } => true,
+            CharComponent::Reference {
+                bb_anchor: _,
+                dummy: _,
+                rel_bb: _,
+            } => true,
         }
     }
 
@@ -294,13 +377,22 @@ impl CharComponentSpec {
                 )?;
                 Result::<_, PosResolveError>::Ok(bb.tight_bounding_box())
             }
-            CharComponent::Reference => match realization {
+            CharComponent::Reference {
+                bb_anchor: _,
+                dummy: _,
+                rel_bb: _,
+            } => match realization {
                 None | Some(SubCharacter::Empty) => Ok(BoundingBox::default()),
                 Some(SubCharacter::Single(ch)) => Ok(ch.get_bb().clone()),
                 Some(SubCharacter::Container(_, _)) => unreachable!(),
                 Some(SubCharacter::Dummy(dc)) => Ok(dc.bb.clone()),
             },
-            CharComponent::Container(_) => match realization {
+            CharComponent::Container {
+                layout: _,
+                bb_anchor: _,
+                dummy: _,
+                rel_bb: _,
+            } => match realization {
                 None | Some(SubCharacter::Empty) => Ok(BoundingBox::default()),
                 Some(SubCharacter::Single(ch)) => Ok(ch.get_bb().clone()),
                 Some(SubCharacter::Container(_, Some(bb))) => Ok(bb.clone()),
@@ -315,7 +407,7 @@ impl CharComponentSpec {
                 Some(SubCharacter::Dummy(dc)) => Ok(dc.bb.clone()),
             },
         }?;
-        let tf = if let Some(bb_anchor) = &self.bb_anchor {
+        let tf = if let Some(bb_anchor) = self.comp.bb_anchor() {
             let offset = bb_anchor.pos(&bb, Vec2::ZERO);
             self_tf * Affine2::from_translation(-offset)
         } else {
