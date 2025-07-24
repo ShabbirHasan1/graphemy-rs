@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use egui::WidgetText;
 use graphemy::{
     layout::{render::RenderColor, TypesetAlignment, TypesetArea, TypesetSettings},
@@ -255,4 +257,29 @@ impl CloseHandler {
     pub fn force_close(&mut self) {
         *self = Self::Close
     }
+}
+
+static NAME_REGEX: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"(?P<prefix>.+[^0-9])(?P<num>[0-9]+)").unwrap());
+
+pub fn unique_name(base: &str, check: impl Fn(&str) -> bool) -> String {
+    let mut name = base.to_string();
+    println!("unique_naming {name}");
+    let (prefix, mut num) = match NAME_REGEX.captures(&name) {
+        Some(cap) => {
+            let prefix = cap.name("prefix").unwrap().as_str();
+            let num = cap.name("num").unwrap().as_str().parse::<usize>().unwrap();
+            (prefix.to_string(), Some(num))
+        }
+        None => (name.clone(), None),
+    };
+    while !check(&name) {
+        println!("{name} taken");
+        num = match num {
+            Some(n) => Some(n + 1),
+            None => Some(1),
+        };
+        name = format!("{prefix}{}", num.unwrap());
+    }
+    name
 }

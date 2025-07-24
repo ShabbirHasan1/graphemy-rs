@@ -1,4 +1,4 @@
-use egui_dock::TabViewer;
+use egui_dock::{tab_viewer::OnCloseResponse, TabViewer};
 
 use crate::windows::{
     char_editor::CharEditor,
@@ -204,37 +204,37 @@ impl TabViewer for GmyTabViewer {
         }
     }
 
-    fn on_close(&mut self, tab: &mut Self::Tab) -> bool {
+    fn on_close(&mut self, tab: &mut Self::Tab) -> OnCloseResponse {
         match tab {
             GmyEditorTab::CharEditor(ce) => {
                 ce.try_close();
-                false
+                OnCloseResponse::Ignore
             }
             GmyEditorTab::ParserEditor(pe) => {
                 pe.try_close();
-                false
+                OnCloseResponse::Ignore
             }
             GmyEditorTab::Settings(settings) => {
                 settings.try_close();
-                false
+                OnCloseResponse::Ignore
             }
             GmyEditorTab::TypesetInput(ti) => {
                 ti.try_close();
-                false
+                OnCloseResponse::Ignore
             }
             GmyEditorTab::TypesetPreview(tp) => {
                 tp.try_close();
-                false
+                OnCloseResponse::Ignore
             }
             GmyEditorTab::ChartEditor(ce) => {
                 ce.try_close();
-                false
+                OnCloseResponse::Ignore
             }
             GmyEditorTab::Composer(cmp) => {
                 cmp.try_close();
-                false
+                OnCloseResponse::Ignore
             }
-            _ => true,
+            _ => OnCloseResponse::Close,
         }
     }
 

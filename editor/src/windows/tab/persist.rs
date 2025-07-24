@@ -192,39 +192,22 @@ impl DockNode {
     pub fn store(tree: &egui_dock::Tree<GmyEditorTab>, idx: NodeIndex) -> Self {
         match &tree[idx] {
             egui_dock::Node::Empty => Self::Empty,
-            egui_dock::Node::Leaf {
-                rect: _,
-                viewport: _,
-                tabs,
-                active,
-                scroll: _,
-                collapsed,
-            } => Self::Leaf {
-                tabs: tabs.iter().map(|tab| tab.into()).collect(),
-                active_tab: active.0,
-                collapsed: *collapsed,
+            egui_dock::Node::Leaf(node) => Self::Leaf {
+                tabs: node.tabs.iter().map(|tab| tab.into()).collect(),
+                active_tab: node.active.0,
+                collapsed: node.collapsed,
             },
-            egui_dock::Node::Horizontal {
-                rect: _,
-                fraction,
-                fully_collapsed,
-                collapsed_leaf_count: _,
-            } => Self::Horizontal {
+            egui_dock::Node::Horizontal(node) => Self::Horizontal {
                 left: Box::new(Self::store(tree, idx.left())),
                 right: Box::new(Self::store(tree, idx.right())),
-                ratio: *fraction,
-                collapsed: *fully_collapsed,
+                ratio: node.fraction,
+                collapsed: node.fully_collapsed,
             },
-            egui_dock::Node::Vertical {
-                rect: _,
-                fraction,
-                fully_collapsed,
-                collapsed_leaf_count: _,
-            } => Self::Vertical {
+            egui_dock::Node::Vertical(node) => Self::Vertical {
                 top: Box::new(Self::store(tree, idx.left())),
                 bottom: Box::new(Self::store(tree, idx.right())),
-                ratio: *fraction,
-                collapsed: *fully_collapsed,
+                ratio: node.fraction,
+                collapsed: node.fully_collapsed,
             },
         }
     }
@@ -316,8 +299,7 @@ impl DockNode {
         match tab.tab_type {
             GmyEditorTabType::CharEditor => {
                 let new_tab =
-                    CharEditor::with_char(&tab.reference, state.editor_id, state.handle.clone())
-                        .or_else(|| Some(CharEditor::new(state.editor_id, state.handle.clone())));
+                    CharEditor::with_char(&tab.reference, state.editor_id, state.handle.clone());
                 state.editor_id += 1;
                 new_tab.map(|ce| GmyEditorTab::CharEditor(ce))
             }

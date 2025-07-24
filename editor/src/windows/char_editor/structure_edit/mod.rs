@@ -6,8 +6,8 @@ use graphemy::settings::FileSettings;
 
 use crate::{
     preferences::PREFERENCES,
-    util::ColorSpec,
-    windows::char_editor::{name_comp, CopyComponent},
+    util::{unique_name, ColorSpec},
+    windows::char_editor::CopyComponent,
 };
 
 use super::{
@@ -244,14 +244,26 @@ impl StructureEditor {
                         add_undo_state = true;
                         match create_type {
                             CreateCommand::Reference => {
-                                let name = name_comp("ref", &structure.components);
+                                let names = structure
+                                    .components
+                                    .iter()
+                                    .map(|comp| comp.tag.clone())
+                                    .collect::<Vec<_>>();
+                                let name =
+                                    unique_name("ref", |name| names.iter().any(|s| *s == *name));
                                 self.edit_state = EditState::PlaceComponent(
                                     CharComponentSpec::new_ref(name),
                                     AnchorSelector::default(),
                                 );
                             }
                             CreateCommand::Container => {
-                                let name = name_comp("con", &structure.components);
+                                let names = structure
+                                    .components
+                                    .iter()
+                                    .map(|comp| comp.tag.clone())
+                                    .collect::<Vec<_>>();
+                                let name =
+                                    unique_name("con", |name| names.iter().any(|s| *s == *name));
                                 self.edit_state = EditState::PlaceComponent(
                                     CharComponentSpec::new_container(
                                         name,
@@ -486,7 +498,12 @@ impl StructureEditor {
                     &theme,
                 );
                 if path_draw.is_done() {
-                    let name = name_comp("path", &structure.components);
+                    let names = structure
+                        .components
+                        .iter()
+                        .map(|comp| comp.tag.clone())
+                        .collect::<Vec<_>>();
+                    let name = unique_name("path", |name| names.iter().any(|s| *s == *name));
                     let new_path = CharComponentSpec::new_path(name, path_draw.finalize());
                     structure.components.push(new_path);
                     self.edit_state = EditState::Idle;
@@ -562,8 +579,14 @@ impl StructureEditor {
                         preview.draw(&painter, &theme);
                     }
                     if response.clicked() {
+                        let names = structure
+                            .components
+                            .iter()
+                            .map(|comp| comp.tag.clone())
+                            .collect::<Vec<_>>();
                         for mut comp in instance {
-                            let name = name_comp(&comp.tag, &structure.components);
+                            let name =
+                                unique_name(&comp.tag, |name| names.iter().any(|s| *s == *name));
                             comp.tag = name;
                             structure.components.push(comp);
                         }

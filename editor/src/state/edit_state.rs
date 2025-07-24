@@ -6,7 +6,11 @@ use std::{
 
 use egui::Widget;
 use egui_dock::{DockArea, DockState};
-use graphemy::chart::CharacterChart;
+use graphemy::{
+    character::{CharDefinition, CharLibNode, Character, InsertPosition},
+    chart::CharacterChart,
+    parsing::ParsedCharacter,
+};
 
 use crate::{
     file_handle::FileHandle,
@@ -14,6 +18,7 @@ use crate::{
     preferences::{SaveToToml, PREFERENCES},
     side_bar,
     typeset_thread::{TypesetCache, TypesetTask},
+    util::unique_name,
     windows::{
         char_editor,
         chart_editor::{self, ChartEditor},
@@ -48,103 +53,131 @@ pub struct EditState {
 impl EditState {
     pub fn show(&mut self, ctx: &egui::Context, menu_cmd: Option<MenuCommand>) {
         let open_char_cmd = self.side_bar.update(&self.file, ctx);
-        if let Some(cmd) = open_char_cmd {
+        for cmd in open_char_cmd {
             match cmd {
-                side_bar::OpenCharCmd::New => {
-                    let ce = GmyEditorTab::CharEditor(char_editor::CharEditor::new(
-                        self.editor_counter,
-                        self.file.clone(),
-                    ));
-                    if PREFERENCES
-                        .read()
-                        .map(|prefs| prefs.behavior.open_in_window.char_edit)
-                        .unwrap_or_default()
-                    {
-                        self.dock_state.add_window(vec![ce]);
-                    } else {
-                        self.dock_state.push_to_focused_leaf(ce);
-                    }
+                side_bar::OpenCharCmd::NewChar(mut path) => {
+                    let name = {
+                        let library = &self.handle().borrow().characters;
+                        unique_name("New Character", |name| {
+                            !library.contains_key(&name.to_string())
+                        })
+                    };
+                    path.push(name.clone());
+                    println!("adding new char {path:?}");
+                    let val = CharDefinition::new(&self.handle().borrow().settings);
+                    self.handle().modify(|sf| {
+                        let _ = sf
+                            .characters
+                            .insert((&path).into(), &InsertPosition::First, val);
+                    });
+                    let node = CharLibNode::Character(name);
+                    self.open_char(&node);
                 }
-                side_bar::OpenCharCmd::Existing(name) => {
-                    if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
-                        GmyEditorTabType::CharEditor,
-                        name.clone(),
-                    )) {
-                        self.dock_state.set_active_tab(idx);
-                    } else if let Some(ed) = char_editor::CharEditor::with_char(
-                        &name,
-                        self.editor_counter,
-                        self.file.clone(),
-                    ) {
-                        if PREFERENCES
-                            .read()
-                            .map(|prefs| prefs.behavior.open_in_window.char_edit)
-                            .unwrap_or_default()
-                        {
-                            self.dock_state
-                                .add_window(vec![GmyEditorTab::CharEditor(ed)]);
-                        } else {
-                            self.dock_state
-                                .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
-                        }
-                    }
+                side_bar::OpenCharCmd::NewCompound(mut path) => {
+                    let name = {
+                        let library = &self.handle().borrow().characters;
+                        unique_name("New Compound", |name| {
+                            !library.contains_key(&name.to_string())
+                        })
+                    };
+                    path.push(name.clone());
+                    self.handle().modify(|sf| {
+                        let _ = sf.characters.insert_compound(
+                            (&path).into(),
+                            &InsertPosition::First,
+                            ParsedCharacter::from(String::new()),
+                        );
+                    });
+                    let node = CharLibNode::Compound(name);
+                    self.open_char(&node);
                 }
-                side_bar::OpenCharCmd::Copy(name) => {
-                    let sf_clone = self.file.clone();
-                    let char_copy = self
-                        .file
+                side_bar::OpenCharCmd::Open(path) => {
+                    let reference = self
+                        .handle()
                         .borrow()
                         .characters
-                        .get(&name)
-                        .map(|ch| ch.clone());
-                    if let Some(ch) = char_copy {
-                        let new_name = name + " copy";
-                        self.file.modify(|sf| {
-                            sf.characters.insert(new_name.clone(), ch);
-                        });
-                        if let Some(ed) = char_editor::CharEditor::with_char(
-                            &new_name,
-                            self.editor_counter,
-                            sf_clone,
-                        ) {
-                            if PREFERENCES
-                                .read()
-                                .map(|prefs| prefs.behavior.open_in_window.char_edit)
-                                .unwrap_or_default()
-                            {
-                                self.dock_state
-                                    .add_window(vec![GmyEditorTab::CharEditor(ed)]);
-                            } else {
-                                self.dock_state
-                                    .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
-                            }
-                        }
+                        .get_path((&path).into())
+                        .cloned();
+                    if let Some(reference) = reference {
+                        self.open_char(&reference);
                     }
                 }
-                side_bar::OpenCharCmd::Delete(name) => {
-                    self.file.modify(|sf| {
-                        sf.characters.remove(&name);
+                side_bar::OpenCharCmd::Copy(path) => {
+                    let name = path.last().cloned().unwrap_or_default();
+                    let base_name = name + "copy";
+                    let new_name = unique_name(&base_name, |name| {
+                        !self
+                            .file
+                            .borrow()
+                            .characters
+                            .contains_key(&name.to_string())
                     });
+                    let mut new_path = path.clone();
+                    new_path.last_mut().map(|name| *name = new_name);
+                    let mut char_ref = None;
+                    self.file.modify(|sf| {
+                        if let Ok(reference) =
+                            sf.characters.duplicate((&path).into(), (&new_path).into())
+                        {
+                            char_ref = Some(reference.clone());
+                        }
+                    });
+                    if let Some(reference) = char_ref {
+                        self.open_char(&reference);
+                    }
                 }
-                side_bar::OpenCharCmd::AddCategory(name) => {
+                side_bar::OpenCharCmd::Delete(path) => {
+                    let mut removed_node = None;
+                    self.file.modify(|sf| {
+                        if let Ok(node) = sf.characters.remove_path((&path).into()) {
+                            removed_node = Some(node)
+                        }
+                    });
+                    match removed_node {
+                        Some(CharLibNode::Character(name)) => {
+                            println!("TODO: close open editors when deleting character");
+                        }
+                        _ => {}
+                    }
+                }
+                side_bar::OpenCharCmd::NewCategory(name) => {
                     self.file.modify(|sf| sf.characters.add_category(name));
                 }
-                side_bar::OpenCharCmd::RemoveCategory(name) => {
-                    self.file.modify(|sf| sf.characters.remove_category(&name));
-                }
-                side_bar::OpenCharCmd::MoveToCategory { ch, old, new, idx } => {
-                    self.file.modify(|sf| {
-                        sf.characters.move_char(
-                            &ch,
-                            old.as_ref().map(|s| s.as_str()),
-                            new.as_ref().map(|s| s.as_str()),
-                            idx,
-                        )
-                    });
-                }
-                side_bar::OpenCharCmd::MoveCategory(name, idx) => {
-                    self.file
-                        .modify(|sf| sf.characters.move_category(&name, idx));
+                side_bar::OpenCharCmd::Drag(drag) => {
+                    let mut insert_pos = match drag.position {
+                        egui_ltreeview::DirPosition::First => InsertPosition::First,
+                        egui_ltreeview::DirPosition::Last => InsertPosition::Last,
+                        egui_ltreeview::DirPosition::Before(path) => {
+                            if let Some(name) = path.into_iter().last() {
+                                InsertPosition::Before(name)
+                            } else {
+                                InsertPosition::Last
+                            }
+                        }
+                        egui_ltreeview::DirPosition::After(path) => {
+                            if let Some(name) = path.into_iter().last() {
+                                InsertPosition::After(name)
+                            } else {
+                                InsertPosition::Last
+                            }
+                        }
+                    };
+                    // for some reason paths are sometimes duplicated, so the list is deduplicated here
+                    let mut source = drag.source.clone();
+                    source.dedup(); 
+                    for src in &source {
+                        self.file.modify(|sf| {
+                            if let Some(orig_node) = sf.characters.get_path(src.into()).cloned() {
+                                if let Ok(_) = sf.characters.move_path(
+                                    src.into(),
+                                    (&drag.target).into(),
+                                    &insert_pos,
+                                ) {
+                                    insert_pos = InsertPosition::After(orig_node.name().to_string())
+                                }
+                            }
+                        });
+                    }
                 }
             }
             self.editor_counter += 1;
@@ -480,6 +513,39 @@ impl EditState {
             .enumerate()
             .map(|(idx, (name, _))| (idx, name.clone()))
             .collect()
+    }
+
+    fn open_char(&mut self, reference: &CharLibNode) {
+        match reference {
+            CharLibNode::Character(name) => {
+                if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
+                    GmyEditorTabType::CharEditor,
+                    name.clone(),
+                )) {
+                    self.dock_state.set_active_tab(idx);
+                } else if let Some(ed) = char_editor::CharEditor::with_char(
+                    &name,
+                    self.editor_counter,
+                    self.file.clone(),
+                ) {
+                    if PREFERENCES
+                        .read()
+                        .map(|prefs| prefs.behavior.open_in_window.char_edit)
+                        .unwrap_or_default()
+                    {
+                        self.dock_state
+                            .add_window(vec![GmyEditorTab::CharEditor(ed)]);
+                    } else {
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::CharEditor(ed));
+                    }
+                }
+            }
+            CharLibNode::Compound(name) => {
+                todo!()
+            }
+            _ => {}
+        }
     }
 
     /// Returns true if any windows have unsaved changes

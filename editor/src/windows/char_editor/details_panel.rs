@@ -1,7 +1,7 @@
 use crate::{preferences::PREFERENCES, util::GmyWidgets};
 
 use super::{cond_panel, SelComponent};
-use egui::{TextEdit, Widget};
+use egui::{TextBuffer, TextEdit, Widget};
 use glam::Vec2;
 use graphemy::{
     character::*,
@@ -260,11 +260,11 @@ fn anchor_panel(
             };
         }
         CharPositionAnchor::Expression(expr) => {
-            let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {
+            let mut layouter = |ui: &egui::Ui, string: &dyn TextBuffer, wrap_width: f32| {
                 let mut layout_job = crate::syntax::pos_expr::highlight(
                     ui.ctx(),
                     PREFERENCES.read().unwrap().get_highlighter(),
-                    string,
+                    string.as_str(),
                 );
                 layout_job.wrap.max_width = wrap_width;
                 ui.fonts(|f| f.layout_job(layout_job))

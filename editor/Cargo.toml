@@ -9,27 +9,28 @@ edition = "2021"
 graphemy = { path = "../core", features = ["render"]}
 graphemy_syntax = { path = "../syntax" }
 graphemy_editor_macros = { path = "../editor_macro" }
-egui = "0.31.1"
-eframe = "0.31.1"
-egui_extras = "0.31.1"
+egui = "0.32.0"
+eframe = "0.32.0"
+egui_extras = "0.32.0"
 glam = { version = "0.30.0", features = ["serde"] }
 thiserror = "2.0.11"
 clap = { version = "4.5.7", features = ["derive"] }
-egui_commonmark = { version = "0.20.0", features = ["macros"] }
+egui_commonmark = { version = "0.21.1", features = ["macros"] }
 svg = "0.18.0"
 resvg = "0.45.1"
 png = "0.17.13"
 nom = "8.0.0"
 nom-unicode = "0.4.0"
 serde = { version = "1.0.190", features = ["derive"] }
-toml = "0.8.20"
+toml = "0.9.2"
 dirs = "6.0.0"
 fontdb = "0.23.0"
-egui_dock = "0.16.0"
-lru = "0.14.0"
-ron = "0.8"
+egui_dock = "0.17.0"
+lru = "0.16.0"
+ron = "0.10.1"
 open = "5.3.2"
-egui-file-dialog = "0.10.0"
+egui-file-dialog = "0.11.0"
 notify = "8.0.0"
 regex = "1.11.1"
 itertools = "0.14.0"
+egui_ltreeview = "0.5.3"

@@ -186,16 +186,36 @@ pub struct CharLibraryV2 {
 }
 
 impl From<CharLibraryV2> for CharLibrary {
-    fn from(value: CharLibraryV2) -> Self {
+    fn from(mut value: CharLibraryV2) -> Self {
+        let tree = value
+            .category_order
+            .into_iter()
+            .map(|cat| {
+                let content = value
+                    .categories
+                    .remove(&cat)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|ch| CharLibNode::Character(ch))
+                    .collect::<Vec<_>>();
+                CharLibNode::Category(cat, content.into())
+            })
+            .chain(
+                value
+                    .uncategorized
+                    .into_iter()
+                    .map(|ch| CharLibNode::Character(ch)),
+            )
+            .collect::<Vec<_>>()
+            .into();
         Self {
             library: value
                 .library
                 .into_iter()
                 .map(|(k, v)| (k, v.into()))
                 .collect(),
-            categories: value.categories,
-            category_order: value.category_order,
-            uncategorized: value.uncategorized,
+            compounds: HashMap::new(),
+            tree,
         }
     }
 }

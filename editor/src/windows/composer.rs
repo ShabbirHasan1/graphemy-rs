@@ -329,45 +329,45 @@ impl ComposerCharacter {
                 .inner;
 
             // generate suggestions if necessary
-            if (name_field.has_focus() && self.suggestions.is_none()) || name_field.changed() {
-                let (categories, uncat) = sf.characters.list();
-                let mut count = 0;
-                let mut cat_filtered = categories
-                    .iter()
-                    .filter_map(|(catname, chars)| {
-                        let filtered: Vec<String> = chars
-                            .iter()
-                            .filter_map(|ch| {
-                                if ch.contains(&name_int) && count < 15 {
-                                    count += 1;
-                                    Some(ch.to_string())
-                                } else {
-                                    None
-                                }
-                            })
-                            .collect();
-                        if !filtered.is_empty() {
-                            Some((catname.to_string(), filtered))
-                        } else {
-                            None
-                        }
-                    })
-                    .collect::<Vec<_>>();
-                if count < 15 {
-                    let uncat_filtered = uncat
-                        .iter()
-                        .filter_map(|ch| {
-                            if ch.contains(&name_int) && count < 15 {
-                                Some(ch.to_string())
-                            } else {
-                                None
-                            }
-                        })
-                        .collect();
-                    cat_filtered.push(("Uncategorized".to_string(), uncat_filtered));
-                }
-                self.suggestions = Some(cat_filtered)
-            }
+            // if (name_field.has_focus() && self.suggestions.is_none()) || name_field.changed() {
+            //     let (categories, uncat) = sf.characters.list();
+            //     let mut count = 0;
+            //     let mut cat_filtered = categories
+            //         .iter()
+            //         .filter_map(|(catname, chars)| {
+            //             let filtered: Vec<String> = chars
+            //                 .iter()
+            //                 .filter_map(|ch| {
+            //                     if ch.contains(&name_int) && count < 15 {
+            //                         count += 1;
+            //                         Some(ch.to_string())
+            //                     } else {
+            //                         None
+            //                     }
+            //                 })
+            //                 .collect();
+            //             if !filtered.is_empty() {
+            //                 Some((catname.to_string(), filtered))
+            //             } else {
+            //                 None
+            //             }
+            //         })
+            //         .collect::<Vec<_>>();
+            //     if count < 15 {
+            //         let uncat_filtered = uncat
+            //             .iter()
+            //             .filter_map(|ch| {
+            //                 if ch.contains(&name_int) && count < 15 {
+            //                     Some(ch.to_string())
+            //                 } else {
+            //                     None
+            //                 }
+            //             })
+            //             .collect();
+            //         cat_filtered.push(("Uncategorized".to_string(), uncat_filtered));
+            //     }
+            //     self.suggestions = Some(cat_filtered)
+            // }
             // show suggestions if there are suggestions
             if let Some(suggestions) = &self.suggestions {
                 let mut close = false;

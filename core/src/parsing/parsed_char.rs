@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
+use serde::{Deserialize, Serialize};
+
 /// A component with in a parsed character
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ParsedCharacterSlot {
     /// A single sub-character, used for references and containers
     Single(ParsedCharacter),
@@ -28,7 +30,7 @@ impl From<ParsedCharacter> for ParsedCharacterSlot {
 }
 
 /// An abstract parsed character
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ParsedCharacter {
     /// The name of the character
     pub name: String,

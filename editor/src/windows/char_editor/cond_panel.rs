@@ -1,3 +1,4 @@
+use egui::TextBuffer;
 use graphemy::{character::*, expression::condition::ExpressionCondition};
 
 use crate::preferences::PREFERENCES;
@@ -84,15 +85,16 @@ pub(super) fn show(
                         };
                     }
                     CharCondition::Expression(expr) => {
-                        let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {
-                            let mut layout_job = crate::syntax::cond_expr::highlight(
-                                ui.ctx(),
-                                PREFERENCES.read().unwrap().get_highlighter(),
-                                string,
-                            );
-                            layout_job.wrap.max_width = wrap_width;
-                            ui.fonts(|f| f.layout_job(layout_job))
-                        };
+                        let mut layouter =
+                            |ui: &egui::Ui, string: &dyn TextBuffer, wrap_width: f32| {
+                                let mut layout_job = crate::syntax::cond_expr::highlight(
+                                    ui.ctx(),
+                                    PREFERENCES.read().unwrap().get_highlighter(),
+                                    string.as_str(),
+                                );
+                                layout_job.wrap.max_width = wrap_width;
+                                ui.fonts(|f| f.layout_job(layout_job))
+                            };
 
                         let resp = ui.add(
                             egui::TextEdit::multiline(&mut expr.src)

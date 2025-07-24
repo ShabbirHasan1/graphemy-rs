@@ -1,6 +1,6 @@
 use std::{collections::HashMap, hash::Hasher, str::FromStr, sync::Arc};
 
-use egui::{text::LayoutJob, Galley, Ui};
+use egui::{text::LayoutJob, Galley, TextBuffer, Ui};
 use graphemy::parsing::ParseRuleType;
 
 use graphemy_syntax::{Token, TokenType};
@@ -17,30 +17,30 @@ pub mod pos_expr;
 pub mod rhai;
 
 /// Returns an appropriate layout function for use in the parser editor
-pub fn get_layouter(rtype: &ParseRuleType) -> impl Fn(&Ui, &str, f32) -> Arc<Galley> {
+pub fn get_layouter(rtype: &ParseRuleType) -> impl Fn(&Ui, &dyn TextBuffer, f32) -> Arc<Galley> {
     match rtype {
-        ParseRuleType::Ebnf => |ui: &egui::Ui, string: &str, wrap_width: f32| {
+        ParseRuleType::Ebnf => |ui: &egui::Ui, string: &dyn TextBuffer, wrap_width: f32| {
             let mut layout_job = ebnf::highlight(
                 ui.ctx(),
                 PREFERENCES.read().unwrap().get_highlighter(),
-                string,
+                string.as_str(),
             );
             layout_job.wrap.max_width = wrap_width;
             ui.fonts(|f| f.layout_job(layout_job))
         },
-        ParseRuleType::Script => |ui: &egui::Ui, string: &str, wrap_width: f32| {
+        ParseRuleType::Script => |ui: &egui::Ui, string: &dyn TextBuffer, wrap_width: f32| {
             let mut layout_job = rhai::highlight(
                 ui.ctx(),
                 PREFERENCES.read().unwrap().get_highlighter(),
-                string,
+                string.as_str(),
             );
             layout_job.wrap.max_width = wrap_width;
             ui.fonts(|f| f.layout_job(layout_job))
         },
-        _ => |ui: &egui::Ui, string: &str, wrap_width: f32| {
+        _ => |ui: &egui::Ui, string: &dyn TextBuffer, wrap_width: f32| {
             let mut layout_job = egui::text::LayoutJob::default();
             layout_job.append(
-                string,
+                string.as_str(),
                 0.0,
                 egui::TextFormat::simple(egui::FontId::monospace(12.0), egui::Color32::WHITE),
             );

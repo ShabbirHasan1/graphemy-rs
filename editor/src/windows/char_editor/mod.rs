@@ -47,7 +47,7 @@ pub struct CharEditor {
     /// The local copy of the character definition
     character: CharDefinition,
     /// The previous name of the character, `None` for newly created characters. Used to remove the previous version when renaming characters.
-    prev_name: Option<String>,
+    prev_name: String,
     /// The index of the currently selected variant
     sel_variant: usize,
     /// The currently selected component in the component panel and details panel
@@ -86,7 +86,7 @@ impl CharEditor {
             id,
             char_name: name.clone(),
             character: character,
-            prev_name: Some(name.clone()),
+            prev_name: name.clone(),
             sel_variant: 0,
             sel_component: None,
             structure_edit: StructureEditor::new(initial_bb),
@@ -101,32 +101,32 @@ impl CharEditor {
     }
 
     /// Creates an editor window with a new character
-    pub fn new(id: usize, sf: FileHandle) -> Self {
-        let _sf = sf.clone();
-        let savefile = sf.borrow();
-        let char_def = CharDefinition::new(&savefile.settings);
-        let initial_bb = BoundingBox::from_settings(
-            &savefile.settings.main_direction,
-            savefile.settings.char_size,
-        )
-        .expand(savefile.settings.grid_size);
-        CharEditor {
-            id,
-            char_name: "New Character".to_string(),
-            character: char_def,
-            prev_name: None,
-            sel_variant: 0,
-            sel_component: None,
-            structure_edit: StructureEditor::new(initial_bb),
-            modified: false,
-            try_save: false,
-            try_close: CloseHandler::new(),
-            savefile: _sf,
-            undo_stack: VecDeque::new(),
-            redo_stack: VecDeque::new(),
-            focused: false,
-        }
-    }
+    // pub fn new(id: usize, sf: FileHandle) -> Self {
+    //     let _sf = sf.clone();
+    //     let savefile = sf.borrow();
+    //     let char_def = CharDefinition::new(&savefile.settings);
+    //     let initial_bb = BoundingBox::from_settings(
+    //         &savefile.settings.main_direction,
+    //         savefile.settings.char_size,
+    //     )
+    //     .expand(savefile.settings.grid_size);
+    //     CharEditor {
+    //         id,
+    //         char_name: "New Character".to_string(),
+    //         character: char_def,
+    //         prev_name: None,
+    //         sel_variant: 0,
+    //         sel_component: None,
+    //         structure_edit: StructureEditor::new(initial_bb),
+    //         modified: false,
+    //         try_save: false,
+    //         try_close: CloseHandler::new(),
+    //         savefile: _sf,
+    //         undo_stack: VecDeque::new(),
+    //         redo_stack: VecDeque::new(),
+    //         focused: false,
+    //     }
+    // }
 
     /// Renders the character editor window. This method calls a variety of functions to show all its sections:
     ///
@@ -405,35 +405,25 @@ impl CharEditor {
                 .borrow()
                 .characters
                 .contains_key(&self.char_name)
-            && self
-                .prev_name
-                .as_ref()
-                .map_or(true, |n| *n != self.char_name)
+            && self.prev_name != self.char_name
         {
             false
         } else {
-            if let Some(pn) = self.prev_name.as_ref() {
-                if *pn != self.char_name {
-                    self.savefile.modify(|sf| {
-                        sf.characters.rename(
-                            self.char_name.clone(),
-                            pn,
-                            Some(self.character.clone()),
-                        )
-                    })
-                } else {
-                    self.savefile.modify(|sf| {
-                        sf.characters
-                            .update(&self.char_name, self.character.clone())
-                    });
-                }
+            if self.prev_name != self.char_name {
+                self.savefile.modify(|sf| {
+                    sf.characters.rename(
+                        self.char_name.clone(),
+                        &self.prev_name,
+                        Some(self.character.clone()),
+                    )
+                })
             } else {
                 self.savefile.modify(|sf| {
                     sf.characters
-                        .insert(self.char_name.clone(), self.character.clone());
+                        .update(&self.char_name, self.character.clone())
                 });
             }
-            self.prev_name = Some(self.char_name.clone());
+            self.prev_name = self.char_name.clone();
             self.modified = false;
             true
         }
@@ -466,31 +456,4 @@ impl CharEditor {
     pub fn should_close(&mut self) -> bool {
         self.try_close.should_close(false)
     }
-}
-
-static NAME_REGEX: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r"(?P<prefix>.+[^0-9])(?P<num>[0-9]+)").unwrap());
-
-pub(super) fn name_comp(base: &str, components: &Vec<CharComponentSpec>) -> String {
-    let names = components
-        .iter()
-        .map(|comp| comp.tag.clone())
-        .collect::<Vec<_>>();
-    let mut name = base.to_string();
-    let (prefix, mut num) = match NAME_REGEX.captures(&name) {
-        Some(cap) => {
-            let prefix = cap.name("prefix").unwrap().as_str();
-            let num = cap.name("num").unwrap().as_str().parse::<usize>().unwrap();
-            (prefix.to_string(), Some(num))
-        }
-        None => (name.clone(), None),
-    };
-    while names.contains(&name) {
-        num = match num {
-            Some(n) => Some(n + 1),
-            None => Some(1),
-        };
-        name = format!("{prefix}{}", num.unwrap());
-    }
-    name
 }
