@@ -456,4 +456,8 @@ impl CharEditor {
     pub fn should_close(&mut self) -> bool {
         self.try_close.should_close(false)
     }
+
+    pub fn force_close(&mut self) {
+        self.try_close.force_close();
+    }
 }

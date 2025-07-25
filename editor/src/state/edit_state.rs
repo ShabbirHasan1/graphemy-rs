@@ -136,7 +136,21 @@ impl EditState {
                     });
                     match removed_node {
                         Some(CharLibNode::Character(name)) => {
-                            println!("TODO: close open editors when deleting character");
+                            let dummy = GmyEditorTab::dummy(GmyEditorTabType::CharEditor, name);
+                            self.dock_state
+                                .iter_all_tabs_mut()
+                                .find(|(_, tab)| **tab == dummy)
+                                .map(|(_, tab)| tab.force_close());
+                        }
+                        Some(CharLibNode::Compound(name)) => {
+                            let dummy = GmyEditorTab::dummy(
+                                GmyEditorTabType::Composer,
+                                format!("0:{name}"),
+                            );
+                            self.dock_state
+                                .iter_all_tabs_mut()
+                                .find(|(_, tab)| **tab == dummy)
+                                .map(|(_, tab)| tab.force_close());
                         }
                         _ => {}
                     }

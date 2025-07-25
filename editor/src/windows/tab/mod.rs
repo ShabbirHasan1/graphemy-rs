@@ -112,6 +112,14 @@ impl GmyEditorTab {
         }
     }
 
+    pub fn force_close(&mut self) {
+        match self {
+            Self::CharEditor(ce) => ce.force_close(),
+            Self::Composer(cmp) => cmp.force_close(),
+            _ => {}
+        }
+    }
+
     /// Generates the tab title
     pub fn title(&self) -> String {
         match self {

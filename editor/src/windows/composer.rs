@@ -222,6 +222,10 @@ impl CharComposer {
         self.try_close.borrow_mut().should_close(false)
     }
 
+    pub fn force_close(&mut self) {
+        self.try_close.borrow_mut().force_close();
+    }
+
     pub fn title(&self) -> String {
         format!("Composer: {}", self.name)
     }
