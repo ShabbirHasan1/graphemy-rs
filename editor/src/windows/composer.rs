@@ -1,7 +1,6 @@
 use std::{
     cell::RefCell,
-    cmp::Reverse,
-    collections::{BTreeMap, HashMap},
+    collections::BTreeMap,
     rc::Rc,
     sync::{mpsc, Arc, Mutex},
 };
@@ -9,10 +8,9 @@ use std::{
 use egui::Widget;
 use graphemy::{
     character::{CharComponent, CharLibrary},
-    parsing::{explicit_charspec, ParseRuleType, ParsedCharacter, ParsedCharacterSlot, ParserRule},
+    parsing::{ParsedCharacter, ParsedCharacterSlot},
     OutputSize, RenderSettings, TypesetSettings,
 };
-use itertools::Itertools;
 
 use crate::{
     file_handle::FileHandle,
@@ -22,8 +20,7 @@ use crate::{
 };
 
 enum ComposerModal {
-    NoRule,
-    MultipleRules(Vec<String>),
+    Exists(bool),
 }
 
 pub struct CharComposer {
@@ -34,7 +31,8 @@ pub struct CharComposer {
     /// The current character
     char: ComposerCharacter,
     /// The name to save under
-    name: String,
+    pub name: String,
+    prev_name: String,
     /// The character has been modified
     modified: bool,
     /// The character can't be saved to parser directly
@@ -56,15 +54,16 @@ pub struct CharComposer {
 impl CharComposer {
     pub const ID_OFFSET: usize = 2000;
 
-    pub fn new(
+    pub fn open(
         id: usize,
+        name: String,
         savefile: FileHandle,
         typeset_tasks: mpsc::SyncSender<TypesetTask>,
         typeset_cache: Arc<Mutex<TypesetCache>>,
-    ) -> (Self, TypesetPreview) {
+    ) -> Option<(Self, TypesetPreview)> {
         let reference = TypesetNameRef {
             ref_type: TypesetRefType::Composer,
-            value: Rc::new(RefCell::new(String::new())),
+            value: Rc::new(RefCell::new(name.clone())),
         };
         let size = Rc::new(RefCell::new((500.0, 500.0)));
         let try_close = Rc::new(RefCell::new(CloseHandler::Idle));
@@ -76,8 +75,9 @@ impl CharComposer {
             try_close.clone(),
         );
         let render_settings = RenderSettings::new(&savefile.borrow().settings);
-        let cchar = ComposerCharacter::new(
-            String::new(),
+        let pchar = savefile.borrow().characters.get_compound(&name)?.clone();
+        let cchar = ComposerCharacter::from_pchar(
+            pchar,
             format!("composer_{id}_char"),
             &savefile.borrow().characters,
             true,
@@ -86,7 +86,8 @@ impl CharComposer {
             id: id + Self::ID_OFFSET,
             focused: false,
             char: cchar,
-            name: String::new(),
+            name: name.clone(),
+            prev_name: name.clone(),
             modified: false,
             modal: None,
             reference,
@@ -96,18 +97,22 @@ impl CharComposer {
             size,
             try_close,
         };
-        (composer, preview)
+        Some((composer, preview))
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui) {
         egui::TopBottomPanel::top(format!("composer_top_{}", self.id)).show_inside(ui, |ui| {
             ui.horizontal(|ui| {
-                egui::TextEdit::singleline(&mut self.name)
+                if egui::TextEdit::singleline(&mut self.name)
                     .desired_width(100.0)
-                    .ui(ui);
+                    .ui(ui)
+                    .changed()
+                {
+                    *self.reference.value.borrow_mut() = self.name.clone();
+                };
                 ui.add_enabled_ui(self.name.len() > 0 && self.char.is_valid(), |ui| {
                     if ui.square_button("💾").clicked() {
-                        self.modal = self.try_save();
+                        self.modal = self.try_save(false);
                     }
                 });
             });
@@ -122,7 +127,6 @@ impl CharComposer {
                     ui.allocate_space(ui.available_size());
                 });
             if redraw {
-                *self.reference.value.borrow_mut() = self.char.to_pchar().to_string();
                 let (w, h) = *self.size.borrow();
                 self.render_settings.size =
                     OutputSize::MaxRect(w * ui.pixels_per_point(), h * ui.pixels_per_point());
@@ -135,102 +139,82 @@ impl CharComposer {
             }
         });
         let mut close_modal = false;
-        let mut save_to = None;
         match &self.modal {
-            Some(ComposerModal::NoRule) => {
-                egui::Modal::new(egui::Id::from("composer_save_issue_modal")).show(ui.ctx(), |ui|{
-                    ui.set_max_width(400.0);
-                    modal_body(ui, Some(ModalIcon::Warn), "There is no composer managed rule, please create one from the parser editor");
-                    modal_buttons(ui, |ui| {
-                        if ui.button("Close").clicked() {
-                            close_modal = true;
-                        }
-                    });
-                });
-            }
-            Some(ComposerModal::MultipleRules(rules)) => {
+            Some(ComposerModal::Exists(close)) => {
+                let mut save = false;
                 egui::Modal::new(egui::Id::from("composer_save_issue_modal")).show(
                     ui.ctx(),
                     |ui| {
                         ui.set_max_width(400.0);
-                        ui.label("Multiple managed rules exist, please select one");
-                        for rule in rules {
-                            if ui.selectable_label(false, rule).clicked() {
-                                save_to = Some(rule.to_string());
-                                close_modal = true;
-                            }
-                        }
+                        modal_body(
+                            ui,
+                            Some(ModalIcon::Warn),
+                            format!("A character named {} exists already", self.name),
+                        );
                         modal_buttons(ui, |ui| {
                             if ui.button("Cancel").clicked() {
                                 close_modal = true;
+                                self.try_close.borrow_mut().abort();
+                            }
+                            if ui.button("Overwrite").clicked() {
+                                save = true;
+                                self.try_close.borrow_mut().confirm();
+                            }
+                            if *close && ui.alert_button("Discard").clicked() {
+                                self.try_close.borrow_mut().force_close();
+                                self.try_close.borrow_mut().confirm();
                             }
                         });
                     },
                 );
+                if save {
+                    self.save();
+                }
             }
-            _ => {}
-        }
-        if let Some(rule) = save_to {
-            self.save_parser(&rule);
+            None => {}
         }
         if close_modal {
             self.modal = None;
         }
-    }
-
-    fn try_save(&mut self) -> Option<ComposerModal> {
-        let rules = self
-            .savefile
-            .borrow()
-            .parser
-            .rules
-            .iter()
-            .filter_map(|(name, rule)| {
-                if matches!(rule.rule_type, ParseRuleType::Managed) {
-                    Some(name.clone())
-                } else {
-                    None
-                }
-            })
-            .collect::<Vec<_>>();
-        match rules.len() {
-            0 => Some(ComposerModal::NoRule),
-            1 => {
-                self.save_parser(&rules[0]);
-                None
+        if self.try_close.borrow_mut().update(ui, &self.name, false) {
+            self.modal = self.try_save(true);
+            if self.modal.is_none() {
+                self.try_close.borrow_mut().confirm();
             }
-            _ => Some(ComposerModal::MultipleRules(rules)),
         }
     }
 
-    fn save_parser(&mut self, name: &str) {
-        self.savefile.modify(|sf| {
-            if let Some((
-                _,
-                ParserRule {
-                    spec,
-                    rule_type: ParseRuleType::Managed,
-                },
-            )) = sf.parser.rules.iter_mut().find(|(rname, _)| rname == name)
-            {
-                if let Ok((_, parsed)) = explicit_charspec::parse_spec(&spec) {
-                    let mut rules = parsed.into_iter().collect::<HashMap<_, _>>();
-                    rules.insert(self.name.clone(), self.char.to_pchar());
-                    let mut out = rules.into_iter().collect::<Vec<_>>();
-                    out.sort_by_key(|(name, _)| Reverse(name.len()));
-                    *spec = out
-                        .into_iter()
-                        .map(|(name, pchar)| format!("{name}: {}\n", pchar.to_string()))
-                        .join("")
-                }
-            }
-        });
-        self.modified = false;
+    fn try_save(&mut self, close: bool) -> Option<ComposerModal> {
+        if self.name != self.prev_name && self.savefile.borrow().characters.contains_key(&self.name)
+        {
+            self.save();
+            Some(ComposerModal::Exists(close))
+        } else {
+            None
+        }
+    }
+
+    fn save(&mut self) {
+        if self.name != self.prev_name {
+            self.savefile.modify(|sf| {
+                sf.characters.rename_compound(
+                    self.name.clone(),
+                    &self.prev_name,
+                    Some(self.char.to_pchar()),
+                );
+            });
+            self.prev_name = self.name.clone();
+        } else {
+            self.savefile.modify(|sf| {
+                sf.characters
+                    .update_compound(&self.name, self.char.to_pchar())
+            });
+        }
     }
 
     /// Starts the closing sequence
     pub fn try_close(&mut self) {
-        self.try_close.borrow_mut().try_close(true);
+        self.try_close.borrow_mut().try_close(self.modified);
     }
 
     /// Returns `true` if the window should close
@@ -239,7 +223,7 @@ impl CharComposer {
     }
 
     pub fn title(&self) -> String {
-        format!("Character Composer {}", self.id - Self::ID_OFFSET)
+        format!("Composer: {}", self.name)
     }
 }
 
@@ -288,6 +272,39 @@ impl ComposerCharacter {
         }
     }
 
+    pub fn from_pchar(
+        pchar: ParsedCharacter,
+        parent_id: String,
+        library: &CharLibrary,
+        top: bool,
+    ) -> Self {
+        let mut base = Self::new(pchar.name, parent_id.clone(), library, top);
+        for (comp, content) in pchar.content {
+            base.slots.get_mut(&comp).map(|slot| match content {
+                ParsedCharacterSlot::Single(pch) => {
+                    slot.push(Self::from_pchar(
+                        pch,
+                        format!("{}_{}_{}_0", &parent_id, base.name, comp),
+                        library,
+                        false,
+                    ));
+                }
+                ParsedCharacterSlot::Container { contents } => {
+                    for (idx, pch) in contents.into_iter().enumerate() {
+                        slot.push(Self::from_pchar(
+                            pch,
+                            format!("{}_{}_{}_{}", &parent_id, base.name, comp, idx),
+                            library,
+                            false,
+                        ));
+                    }
+                }
+                _ => {}
+            });
+        }
+        base
+    }
+
     pub fn to_pchar(&self) -> ParsedCharacter {
         ParsedCharacter {
             name: self.name.clone(),
@@ -328,57 +345,27 @@ impl ComposerCharacter {
                 })
                 .inner;
 
-            // generate suggestions if necessary
-            // if (name_field.has_focus() && self.suggestions.is_none()) || name_field.changed() {
-            //     let (categories, uncat) = sf.characters.list();
-            //     let mut count = 0;
-            //     let mut cat_filtered = categories
-            //         .iter()
-            //         .filter_map(|(catname, chars)| {
-            //             let filtered: Vec<String> = chars
-            //                 .iter()
-            //                 .filter_map(|ch| {
-            //                     if ch.contains(&name_int) && count < 15 {
-            //                         count += 1;
-            //                         Some(ch.to_string())
-            //                     } else {
-            //                         None
-            //                     }
-            //                 })
-            //                 .collect();
-            //             if !filtered.is_empty() {
-            //                 Some((catname.to_string(), filtered))
-            //             } else {
-            //                 None
-            //             }
-            //         })
-            //         .collect::<Vec<_>>();
-            //     if count < 15 {
-            //         let uncat_filtered = uncat
-            //             .iter()
-            //             .filter_map(|ch| {
-            //                 if ch.contains(&name_int) && count < 15 {
-            //                     Some(ch.to_string())
-            //                 } else {
-            //                     None
-            //                 }
-            //             })
-            //             .collect();
-            //         cat_filtered.push(("Uncategorized".to_string(), uncat_filtered));
-            //     }
-            //     self.suggestions = Some(cat_filtered)
-            // }
+            //generate suggestions if necessary
+            if (name_field.has_focus() && self.suggestions.is_none()) || name_field.changed() {
+                self.suggestions = Some(sf.characters.suggestions(&name_int, 15));
+            }
             // show suggestions if there are suggestions
             if let Some(suggestions) = &self.suggestions {
                 let mut close = false;
                 let resp = util::popup_panel("composer_charname_suggest", &name_field, ui, |ui| {
-                    for (cat_name, chars) in suggestions {
-                        ui.label(egui::RichText::new(cat_name).weak().small());
-                        for ch in chars {
-                            if ui.selectable_label(false, ch).clicked() {
-                                new_name = Some(ch.clone());
-                                close = true;
-                            }
+                    ui.set_min_width(400.0);
+                    for (char_name, path) in suggestions {
+                        if ui
+                            .selectable_label(
+                                false,
+                                (
+                                    egui::RichText::new(path.join("/")).weak().small(),
+                                    egui::RichText::new(char_name),
+                                ),
+                            )
+                            .clicked()
+                        {
+                            new_name = Some(char_name.to_string());
                         }
                     }
                 });

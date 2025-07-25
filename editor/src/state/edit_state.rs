@@ -7,7 +7,7 @@ use std::{
 use egui::Widget;
 use egui_dock::{DockArea, DockState};
 use graphemy::{
-    character::{CharDefinition, CharLibNode, Character, InsertPosition},
+    character::{CharDefinition, CharLibNode, InsertPosition},
     chart::CharacterChart,
     parsing::ParsedCharacter,
 };
@@ -42,6 +42,7 @@ pub struct EditState {
     dock_state: egui_dock::DockState<GmyEditorTab>,
     /// The next character editor id
     editor_counter: usize,
+    composer_counter: usize,
     /// Handle to send data to the typesetter thread
     typeset_tasks: mpsc::SyncSender<TypesetTask>,
     /// The cache of typesetting results
@@ -140,8 +141,47 @@ impl EditState {
                         _ => {}
                     }
                 }
-                side_bar::OpenCharCmd::NewCategory(name) => {
-                    self.file.modify(|sf| sf.characters.add_category(name));
+                side_bar::OpenCharCmd::NewCategory(path) => {
+                    let name = unique_name("New Category", |name| {
+                        !self
+                            .file
+                            .borrow()
+                            .characters
+                            .get_path(
+                                (&path
+                                    .iter()
+                                    .map(|s| s.to_string())
+                                    .chain(std::iter::once(name.to_string()))
+                                    .collect::<Vec<_>>())
+                                    .into(),
+                            )
+                            .is_some()
+                    });
+                    self.file.modify(|sf| {
+                        let _ = sf.characters.add_category((&path).into(), name);
+                    });
+                }
+                side_bar::OpenCharCmd::RenameCategory(path, new_name) => {
+                    let new_path = path
+                        .iter()
+                        .map(|s| s.to_string())
+                        .chain(std::iter::once(new_name.clone()))
+                        .collect::<Vec<_>>();
+                    let path_ok = self
+                        .file
+                        .borrow()
+                        .characters
+                        .get_path((&new_path).into())
+                        .is_none();
+                    if path_ok {
+                        self.file.modify(|sf| {
+                            sf.characters.get_path_mut((&path).into()).map(|node| {
+                                if let CharLibNode::Category(name, _) = node {
+                                    *name = new_name;
+                                }
+                            });
+                        });
+                    }
                 }
                 side_bar::OpenCharCmd::Drag(drag) => {
                     let mut insert_pos = match drag.position {
@@ -164,7 +204,7 @@ impl EditState {
                     };
                     // for some reason paths are sometimes duplicated, so the list is deduplicated here
                     let mut source = drag.source.clone();
-                    source.dedup(); 
+                    source.dedup();
                     for src in &source {
                         self.file.modify(|sf| {
                             if let Some(orig_node) = sf.characters.get_path(src.into()).cloned() {
@@ -356,30 +396,20 @@ impl EditState {
                         .push_to_focused_leaf(GmyEditorTab::ChartEditor(edit));
                 }
             }
-            Some(MenuCommand::OpenComposer) => {
-                let (cmp, preview) = CharComposer::new(
-                    0,
-                    self.file.clone(),
-                    self.typeset_tasks.clone(),
-                    self.typeset_cache.clone(),
-                );
-                self.dock_state
-                    .push_to_focused_leaf(GmyEditorTab::Composer(cmp));
-                self.dock_state
-                    .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
-            }
             Some(MenuCommand::SaveLayout) => {
                 self.layout_save_name = Some(String::new());
             }
             Some(MenuCommand::LoadLayout(path)) => {
                 if let Some(layout) = NamedDockState::load(&path) {
-                    let (state, editor_count) = StoredDockState::from(layout).restore(
-                        self.file.clone(),
-                        self.typeset_tasks.clone(),
-                        self.typeset_cache.clone(),
-                    );
+                    let (state, editor_count, composer_count) = StoredDockState::from(layout)
+                        .restore(
+                            self.file.clone(),
+                            self.typeset_tasks.clone(),
+                            self.typeset_cache.clone(),
+                        );
                     self.dock_state = state;
                     self.editor_counter = editor_count;
+                    self.composer_counter = composer_count;
                 }
             }
             None => {}
@@ -464,18 +494,19 @@ impl EditState {
         typeset_tasks: mpsc::SyncSender<TypesetTask>,
         typeset_cache: Arc<Mutex<TypesetCache>>,
     ) -> Self {
-        let (dock_state, editor_counter) = if let Ok(layout) =
+        let (dock_state, editor_counter, composer_counter) = if let Ok(layout) =
             ron::de::from_str::<StoredDockState>(&file.borrow().editor_layout)
         {
             layout.restore(file.clone(), typeset_tasks.clone(), typeset_cache.clone())
         } else {
-            (DockState::new(vec![]), 0)
+            (DockState::new(vec![]), 0, 0)
         };
         Self {
             file,
             side_bar: side_bar::SideBar::default(),
             dock_state,
             editor_counter,
+            composer_counter,
             typeset_tasks,
             typeset_cache,
             layout_save_name: None,
@@ -542,7 +573,35 @@ impl EditState {
                 }
             }
             CharLibNode::Compound(name) => {
-                todo!()
+                if let Some(idx) = self.dock_state.find_tab(&GmyEditorTab::dummy(
+                    GmyEditorTabType::Composer,
+                    format!("0:{name}"),
+                )) {
+                    self.dock_state.set_active_tab(idx);
+                } else if let Some((cmp, preview)) = CharComposer::open(
+                    self.composer_counter,
+                    name.clone(),
+                    self.file.clone(),
+                    self.typeset_tasks.clone(),
+                    self.typeset_cache.clone(),
+                ) {
+                    self.composer_counter += 1;
+                    if PREFERENCES
+                        .read()
+                        .map(|prefs| prefs.behavior.open_in_window.composer)
+                        .unwrap_or_default()
+                    {
+                        self.dock_state.add_window(vec![
+                            GmyEditorTab::TypesetPreview(preview),
+                            GmyEditorTab::Composer(cmp),
+                        ]);
+                    } else {
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::TypesetPreview(preview));
+                        self.dock_state
+                            .push_to_focused_leaf(GmyEditorTab::Composer(cmp));
+                    }
+                }
             }
             _ => {}
         }

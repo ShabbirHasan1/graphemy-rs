@@ -475,13 +475,41 @@ impl<'a> CharLibrary {
         self.tree.find_mut(&old_name).map(|node| node.rename(key));
     }
 
+    /// Renames a character, optionally also updating it at the same time
+    pub fn rename_compound(
+        &mut self,
+        key: String,
+        old_name: &String,
+        val: Option<ParsedCharacter>,
+    ) {
+        let old = self.compounds.remove(old_name);
+        match (old, val) {
+            (Some(move_val), None) => {
+                self.compounds.insert(key.clone(), move_val);
+            }
+            (_, Some(new_val)) => {
+                self.compounds.insert(key.clone(), new_val);
+            }
+            _ => {}
+        }
+        self.tree.find_mut(&old_name).map(|node| node.rename(key));
+    }
+
     /// Gets a character from the library
     pub fn get(&self, key: &String) -> Option<&CharDefinition> {
         self.library.get(key)
     }
 
+    pub fn get_compound(&self, key: &String) -> Option<&ParsedCharacter> {
+        self.compounds.get(key)
+    }
+
     pub fn get_path(&self, path: CharLibPath) -> Option<&CharLibNode> {
         self.tree.get(&path)
+    }
+
+    pub fn get_path_mut(&mut self, path: CharLibPath) -> Option<&mut CharLibNode> {
+        self.tree.get_mut(&path)
     }
 
     pub fn duplicate(
@@ -538,14 +566,21 @@ impl<'a> CharLibrary {
     }
 
     /// Adds a new category with the given name
-    pub fn add_category(&mut self, name: String) {
-        self.tree
-            .push(CharLibNode::Category(name, CharLibCategory(Vec::new())));
+    pub fn add_category(&mut self, path: CharLibPath, name: String) -> Result<(), CharLibError> {
+        self.tree.insert(
+            &path,
+            &InsertPosition::First,
+            CharLibNode::Category(name, CharLibCategory(Vec::new())),
+        )
     }
 
     /// generates suggestions for a character name
-    pub fn suggestions(&'a mut self, name: &'a str) -> impl Iterator + use<'a> {
-        CharLibCharsIterPath::from(&self.tree).filter(move |(ch, _)| ch.contains(name))
+    pub fn suggestions(&'a self, name: &'a str, count: usize) -> Vec<(String, Vec<String>)> {
+        CharLibCharsIterPath::from(&self.tree)
+            .filter(move |(ch, _)| ch.contains(name))
+            .take(count)
+            .map(|(name, path)| (name.to_string(), path))
+            .collect()
     }
 
     /// Repairs the category index by removing any entries not found in the character library and adding any characters not found

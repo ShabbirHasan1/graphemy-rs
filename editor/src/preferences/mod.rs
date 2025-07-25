@@ -201,4 +201,6 @@ pub struct TabTypes<T: Default> {
     pub typeset: T,
     pub chart: T,
     pub settings: T,
+    #[serde(default)]
+    pub composer: T,
 }

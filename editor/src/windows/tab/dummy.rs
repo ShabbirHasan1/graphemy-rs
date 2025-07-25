@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::windows::tab::GmyEditorTab;
+use crate::windows::{composer::CharComposer, tab::GmyEditorTab};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 /// Describes the types of tab without any data attached
@@ -47,6 +47,13 @@ impl TabDummy {
             (GmyEditorTabType::ChartEditor, GmyEditorTab::ChartEditor(ce)) => {
                 ce.id.to_string() == self.reference
             }
+            (GmyEditorTabType::Composer, GmyEditorTab::Composer(cmp)) => {
+                if let Some((_, name)) = self.reference.split_once(':') {
+                    cmp.name == *name
+                } else {
+                    false
+                }
+            }
             _ => false,
         }
     }
@@ -73,7 +80,11 @@ impl From<&GmyEditorTab> for TabDummy {
             },
             GmyEditorTab::TypesetPreview(tp) => Self {
                 tab_type: GmyEditorTabType::TypesetPreview,
-                reference: tp.id.to_string(),
+                reference: if tp.id >= CharComposer::ID_OFFSET {
+                    format!("{}:{}", tp.id.to_string(), tp.name())
+                } else {
+                    tp.id.to_string()
+                },
             },
             GmyEditorTab::ChartEditor(ce) => Self {
                 tab_type: GmyEditorTabType::ChartEditor,
@@ -81,7 +92,7 @@ impl From<&GmyEditorTab> for TabDummy {
             },
             GmyEditorTab::Composer(cmp) => Self {
                 tab_type: GmyEditorTabType::Composer,
-                reference: cmp.id.to_string(),
+                reference: format!("{}:{}", cmp.id.to_string(), cmp.name),
             },
             GmyEditorTab::SearchDummy(dummy) => dummy.clone(),
         }

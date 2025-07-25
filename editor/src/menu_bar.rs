@@ -15,7 +15,6 @@ pub enum MenuCommand {
     FocusTypesetter(usize),
     OpenChart(usize),
     NewChart(usize, usize),
-    OpenComposer,
     SaveLayout,
     LoadLayout(PathBuf),
 }
@@ -135,11 +134,6 @@ pub fn show(
                             ui.label("");
                         }
                     });
-                });
-                ui.menu_button("Composer", |ui| {
-                    if ui.button("Open Composer").clicked() {
-                        cmd = Some(MenuCommand::OpenComposer);
-                    }
                 });
                 ui.menu_button("Layout", |ui| {
                     for (name, path) in NamedDockState::find_files() {

@@ -13,7 +13,6 @@ use graphemy::{
 use crate::{
     typeset_thread::{TypesetCache, TypesetResultRef, TypesetTask},
     util::{self, CloseHandler},
-    windows::composer::CharComposer,
 };
 
 use super::export::ExportModal;
@@ -262,9 +261,13 @@ impl TypesetPreview {
             }
             TypesetRefType::Chart => format!("Chart Output: {}", self.reference.value.borrow()),
             TypesetRefType::Composer => {
-                format!("Composer Output {}", self.id - CharComposer::ID_OFFSET)
+                format!("Composer Output: {}", self.reference.value.borrow())
             }
         }
+    }
+
+    pub fn name(&self) -> String {
+        self.reference.value.borrow().to_string()
     }
 
     /// Shows the preview window

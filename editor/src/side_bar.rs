@@ -1,4 +1,4 @@
-use egui_ltreeview::{Action, CloserState, DragAndDrop, NodeBuilder, TreeView, TreeViewBuilder, TreeViewState};
+use egui_ltreeview::{Action, DragAndDrop, NodeBuilder, TreeView, TreeViewBuilder};
 use graphemy::character::{CharLibNode, CharLibrary};
 
 use crate::file_handle::FileHandle;
@@ -10,14 +10,15 @@ pub enum OpenCharCmd {
     Open(Vec<String>),
     Copy(Vec<String>),
     Delete(Vec<String>),
-    NewCategory(String),
+    NewCategory(Vec<String>),
+    RenameCategory(Vec<String>, String),
     Drag(DragAndDrop<Vec<String>>),
 }
 
 /// Data needed to render the sidebar
 #[derive(Debug, Default)]
 pub struct SideBar {
-    new_cat_name: String,
+    rename_cat: Option<(Vec<String>, String, bool)>,
 }
 
 impl SideBar {
@@ -37,9 +38,19 @@ impl SideBar {
                         let library = &savefile.borrow().characters;
                         let (_, actions) =
                             TreeView::new(egui::Id::new("side_bar_tree")).show(ui, |builder| {
-                                builder.node(NodeBuilder::dir(Vec::new()).activatable(false).label("Character Definitions"));
+                                builder.node(
+                                    NodeBuilder::dir(Vec::new())
+                                        .activatable(false)
+                                        .label("Character Definitions"),
+                                );
                                 for node in &library.tree {
-                                    show_node(&Vec::new(), node, builder, &mut ret);
+                                    show_node(
+                                        &Vec::new(),
+                                        &node,
+                                        builder,
+                                        &mut ret,
+                                        &mut self.rename_cat,
+                                    );
                                 }
                                 builder.close_dir();
                             });
@@ -48,28 +59,15 @@ impl SideBar {
                         }
                     });
                 ui.horizontal(|ui| {
-                    if ui
-                        .add_sized([ui.available_width() / 2.0, 18.0], egui::Button::new("➕"))
-                        .clicked()
-                    {
+                    if ui.button("+🅰️").clicked() {
                         ret.push(OpenCharCmd::NewChar(Vec::new()));
                     };
-                    egui::menu::menu_custom_button(
-                        ui,
-                        egui::Button::new("🗀").min_size([ui.available_width(), 18.0].into()),
-                        |ui| {
-                            let textfield = ui.text_edit_singleline(&mut self.new_cat_name);
-                            textfield.request_focus();
-                            if (textfield.has_focus()
-                                && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-                                || ui.button("add").clicked()
-                            {
-                                ret.push(OpenCharCmd::NewCategory(self.new_cat_name.to_string()));
-                                self.new_cat_name = "".to_string();
-                                ui.close_menu();
-                            }
-                        },
-                    );
+                    if ui.button("+🔠").clicked() {
+                        ret.push(OpenCharCmd::NewCompound(Vec::new()));
+                    };
+                    if ui.button("+🗀").clicked() {
+                        ret.push(OpenCharCmd::NewCategory(Vec::new()));
+                    };
                 });
                 ui.allocate_space(ui.available_size());
             });
@@ -84,6 +82,7 @@ fn handle_action(action: Action<Vec<String>>, library: &CharLibrary) -> Vec<Open
             .iter()
             .filter_map(|path| match library.get_path(path.into()) {
                 Some(CharLibNode::Character(_)) => Some(OpenCharCmd::Open(path.clone())),
+                Some(CharLibNode::Compound(_)) => Some(OpenCharCmd::Open(path.clone())),
                 _ => None,
             })
             .collect(),
@@ -97,6 +96,7 @@ fn show_node(
     node: &CharLibNode,
     builder: &mut TreeViewBuilder<Vec<String>>,
     cmd: &mut Vec<OpenCharCmd>,
+    rename_cat: &mut Option<(Vec<String>, String, bool)>,
 ) {
     let node_path = path
         .iter()
@@ -106,8 +106,10 @@ fn show_node(
         .collect::<Vec<_>>();
     match node {
         CharLibNode::Category(name, content) => {
-            let node = NodeBuilder::dir(node_path.clone())
-                .label(name)
+            let mut set_rename_cat = None;
+            let mut clear_rename_cat = false;
+            let mut rename_result = None;
+            let node_base = NodeBuilder::dir(node_path.clone())
                 .activatable(false)
                 .icon(|ui| {
                     ui.label("🗀");
@@ -116,13 +118,48 @@ fn show_node(
                     if ui.small_button("New Character").clicked() {
                         cmd.push(OpenCharCmd::NewChar(node_path.clone()));
                     }
+                    if ui.small_button("New Compound").clicked() {
+                        cmd.push(OpenCharCmd::NewCompound(node_path.clone()));
+                    }
+                    if ui.small_button("New Category").clicked() {
+                        cmd.push(OpenCharCmd::NewCategory(node_path.clone()));
+                    }
+                    if ui.small_button("Rename Category").clicked() {
+                        set_rename_cat = Some((node_path.clone(), name.clone(), true))
+                    }
                     if ui.small_button("Delete Category").clicked() {
-                        cmd.push(OpenCharCmd::Delete(node_path.clone()))
+                        cmd.push(OpenCharCmd::Delete(node_path.clone()));
                     }
                 });
+            let node = match rename_cat {
+                Some((path, name, first_frame)) if *path == node_path => node_base.label_ui(|ui| {
+                    let resp = ui.text_edit_singleline(name);
+                    if *first_frame {
+                        resp.request_focus();
+                        *first_frame = false;
+                    }
+                    if resp.lost_focus() {
+                        if !ui.input(|i| i.key_down(egui::Key::Escape)) {
+                            rename_result =
+                                Some(OpenCharCmd::RenameCategory(node_path.clone(), name.clone()));
+                        }
+                        clear_rename_cat = true;
+                    }
+                }),
+                _ => node_base.label(name),
+            };
             builder.node(node);
-            for child in content {
-                show_node(&node_path, child, builder, cmd);
+            if set_rename_cat.is_some() {
+                *rename_cat = set_rename_cat;
+            }
+            if clear_rename_cat {
+                *rename_cat = None;
+            }
+            if let Some(rename) = rename_result {
+                cmd.push(rename);
+            }
+            for child in &*content {
+                show_node(&node_path, child, builder, cmd, rename_cat);
             }
             builder.close_dir();
         }
@@ -144,11 +181,19 @@ fn show_node(
             builder.node(node);
         }
         CharLibNode::Compound(name) => {
-            let node = NodeBuilder::leaf(node_path)
+            let node = NodeBuilder::leaf(node_path.clone())
                 .activatable(true)
                 .label(name)
                 .icon(|ui| {
                     ui.label("🔠");
+                })
+                .context_menu(|ui| {
+                    if ui.small_button("Duplicate").clicked() {
+                        cmd.push(OpenCharCmd::Copy(node_path.clone()));
+                    }
+                    if ui.small_button("Delete Compound").clicked() {
+                        cmd.push(OpenCharCmd::Delete(node_path.clone()));
+                    }
                 });
             builder.node(node);
         }

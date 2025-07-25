@@ -47,7 +47,7 @@ impl SaveFile {
     pub fn save(&self, filename: &path::PathBuf) -> ron::error::Result<()> {
         let mut f = File::create(filename)?;
 
-        f.write_all("graphemy save v2\n".as_bytes())?;
+        f.write_all("graphemy save v3\n".as_bytes())?;
 
         ron::ser::to_writer(f, self) //, ron::ser::PrettyConfig::new())
     }

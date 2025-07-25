@@ -38,8 +38,10 @@ pub(super) struct RestoreState {
     previews: HashMap<usize, TypesetPreview>,
     typesetters: HashMap<usize, TypesetInput>,
     charts: HashMap<usize, ChartEditor>,
-    composers: HashMap<usize, CharComposer>,
+    composers: HashMap<String, CharComposer>,
+    composer_previews: HashMap<String, TypesetPreview>,
     editor_id: usize,
+    composer_id: usize,
 }
 
 impl From<&DockState<GmyEditorTab>> for StoredDockState {
@@ -74,7 +76,7 @@ impl StoredDockState {
         handle: FileHandle,
         typeset_tasks: mpsc::SyncSender<TypesetTask>,
         typeset_cache: Arc<Mutex<TypesetCache>>,
-    ) -> (DockState<GmyEditorTab>, usize) {
+    ) -> (DockState<GmyEditorTab>, usize, usize) {
         let mut dock_state = DockState::new(Vec::new());
         let mut state = RestoreState {
             handle,
@@ -84,7 +86,9 @@ impl StoredDockState {
             typesetters: HashMap::new(),
             charts: HashMap::new(),
             composers: HashMap::new(),
+            composer_previews: HashMap::new(),
             editor_id: 0,
+            composer_id: 0,
         };
 
         self.surfaces.iter().for_each(|surf| match surf {
@@ -123,7 +127,7 @@ impl StoredDockState {
             dock_state.push_to_focused_leaf(GmyEditorTab::ChartEditor(ce));
         }
 
-        (dock_state, state.editor_id)
+        (dock_state, state.editor_id, state.composer_id)
     }
 }
 
@@ -327,40 +331,63 @@ impl DockNode {
                     .map(|input| GmyEditorTab::TypesetInput(input))
             }
             GmyEditorTabType::TypesetPreview => {
-                let id = tab.reference.parse().unwrap();
-                state
-                    .previews
-                    .remove(&id)
-                    .or_else(|| {
-                        if id < ChartEditor::ID_OFFSET {
-                            let (input, preview) = TypesetInput::new(
-                                id,
-                                state.typeset_tasks.clone(),
-                                state.typeset_cache.clone(),
-                                &state.handle.borrow().settings,
-                            );
-                            state.typesetters.insert(id, input);
-                            Some(preview)
-                        } else {
-                            let (name, chart) = state
-                                .handle
-                                .borrow()
-                                .charts
-                                .get(id - ChartEditor::ID_OFFSET)?
-                                .clone();
-                            let (ce, preview) = ChartEditor::new(
-                                id,
-                                chart,
-                                name,
-                                state.typeset_tasks.clone(),
-                                state.typeset_cache.clone(),
+                if let Ok(id) = tab.reference.parse() {
+                    state
+                        .previews
+                        .remove(&id)
+                        .or_else(|| {
+                            if id < ChartEditor::ID_OFFSET {
+                                let (input, preview) = TypesetInput::new(
+                                    id,
+                                    state.typeset_tasks.clone(),
+                                    state.typeset_cache.clone(),
+                                    &state.handle.borrow().settings,
+                                );
+                                state.typesetters.insert(id, input);
+                                Some(preview)
+                            } else if id < CharComposer::ID_OFFSET {
+                                let (name, chart) = state
+                                    .handle
+                                    .borrow()
+                                    .charts
+                                    .get(id - ChartEditor::ID_OFFSET)?
+                                    .clone();
+                                let (ce, preview) = ChartEditor::new(
+                                    id,
+                                    chart,
+                                    name,
+                                    state.typeset_tasks.clone(),
+                                    state.typeset_cache.clone(),
+                                    state.handle.clone(),
+                                );
+                                state.charts.insert(id, ce);
+                                Some(preview)
+                            } else {
+                                None
+                            }
+                        })
+                        .map(|preview| GmyEditorTab::TypesetPreview(preview))
+                } else if let Some((_, name_str)) = tab.reference.split_once(':') {
+                    let name = name_str.to_string();
+                    state
+                        .composer_previews
+                        .remove(&name)
+                        .or_else(|| {
+                            let (cmp, preview) = CharComposer::open(
+                                state.composer_id,
+                                name.clone(),
                                 state.handle.clone(),
-                            );
-                            state.charts.insert(id, ce);
+                                state.typeset_tasks.clone(),
+                                state.typeset_cache.clone(),
+                            )?;
+                            state.composer_id += 1;
+                            state.composers.insert(name, cmp);
                             Some(preview)
-                        }
-                    })
-                    .map(|preview| GmyEditorTab::TypesetPreview(preview))
+                        })
+                        .map(|preview| GmyEditorTab::TypesetPreview(preview))
+                } else {
+                    None
+                }
             }
             GmyEditorTabType::ChartEditor => {
                 let id = tab.reference.parse().unwrap();
@@ -388,18 +415,22 @@ impl DockNode {
                     .map(|ce| GmyEditorTab::ChartEditor(ce))
             }
             GmyEditorTabType::Composer => {
-                let id = tab.reference.parse().ok()?;
+                let name = tab
+                    .reference
+                    .split_once(':')
+                    .map(|(_, name_str)| name_str.to_string())?;
                 state
                     .composers
-                    .remove(&id)
+                    .remove(&name)
                     .or_else(|| {
-                        let (cmp, preview) = CharComposer::new(
-                            id - CharComposer::ID_OFFSET,
+                        let (cmp, preview) = CharComposer::open(
+                            state.composer_id,
+                            name.clone(),
                             state.handle.clone(),
                             state.typeset_tasks.clone(),
                             state.typeset_cache.clone(),
-                        );
-                        state.previews.insert(id, preview);
+                        )?;
+                        state.composer_previews.insert(name, preview);
                         Some(cmp)
                     })
                     .map(|cmp| GmyEditorTab::Composer(cmp))
