@@ -10,7 +10,7 @@ pub(super) fn show_splash_screen(
     ctx: &egui::Context,
 ) {
     egui::CentralPanel::default().show(ctx, |ui| {
-        ui.allocate_new_ui(
+        ui.scope_builder(
             UiBuilder::new()
                 .layout(Layout::top_down(egui::Align::Center))
                 .max_rect(egui::Rect::from_center_size(
@@ -69,7 +69,7 @@ pub(super) fn show_splash_screen(
                                         if ui
                                             .add_sized(
                                                 (ui.available_width(), 18.0),
-                                                egui::SelectableLabel::new(false, file),
+                                                egui::Button::selectable(false, file),
                                             )
                                             .clicked()
                                         {

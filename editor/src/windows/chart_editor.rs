@@ -308,7 +308,6 @@ impl ChartEditor {
                                         }
                                         if btn.clicked() {
                                             resize = Some((col + 1, row + 1));
-                                            ui.close_menu();
                                         }
                                     }
                                     ui.end_row();

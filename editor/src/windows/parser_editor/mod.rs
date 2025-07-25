@@ -169,7 +169,7 @@ impl ParserEditor {
                         {
                             let label = ui.add_sized(
                                 (ui.available_width(), 18.0),
-                                egui::SelectableLabel::new(self.sel_rule == Some(idx), name),
+                                egui::Button::selectable(self.sel_rule == Some(idx), name),
                             );
                             if label.clicked() {
                                 sel_idx = Some(idx);
@@ -177,7 +177,6 @@ impl ParserEditor {
                             label.context_menu(|ui| {
                                 if ui.small_button("Delete").clicked() {
                                     schedule_delete = Some(idx);
-                                    ui.close_menu();
                                 }
                             });
                             ui.end_row();

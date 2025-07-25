@@ -79,14 +79,12 @@ pub(super) fn show(
                                     label.context_menu(|ui| {
                                         if ui.button("Delete").clicked() {
                                             schedule_delete = Some(SelComponent::Component(idx));
-                                            ui.close_menu();
                                             *modified = true;
                                         }
                                         if ui.button("Copy").clicked() {
                                             ret = Some(CompPanelCommand::Copy(
                                                 SelComponent::Component(idx),
                                             ));
-                                            ui.close_menu();
                                         }
                                     });
                                     ui.end_row();
@@ -128,14 +126,12 @@ pub(super) fn show(
                                             .clicked()
                                         {
                                             schedule_delete = Some(SelComponent::Next(idx));
-                                            ui.close_menu();
                                             *modified = true;
                                         }
                                         if ui.button("Copy").clicked() {
                                             ret = Some(CompPanelCommand::Copy(SelComponent::Next(
                                                 idx,
                                             )));
-                                            ui.close_menu();
                                         }
                                     });
                                     ui.end_row();

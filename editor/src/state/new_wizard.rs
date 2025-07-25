@@ -47,7 +47,7 @@ impl TemplateWizard {
     pub fn show(&mut self, ctx: &egui::Context) -> TemplateWizardResult {
         let mut ret = TemplateWizardResult::Nothing;
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.allocate_new_ui(
+            ui.scope_builder(
                 UiBuilder::new()
                     .layout(Layout::top_down(egui::Align::Min))
                     .max_rect(egui::Rect::from_center_size(
@@ -254,7 +254,7 @@ fn direction_selector(dir: &mut WritingDirection, label: &str, ui: &mut egui::Ui
         if ui
             .add_sized(
                 (75.0, 18.0),
-                egui::SelectableLabel::new(
+                egui::Button::selectable(
                     matches!(dir, WritingDirection::LeftRight),
                     "Left to Right",
                 ),
@@ -266,7 +266,7 @@ fn direction_selector(dir: &mut WritingDirection, label: &str, ui: &mut egui::Ui
         if ui
             .add_sized(
                 (75.0, 18.0),
-                egui::SelectableLabel::new(
+                egui::Button::selectable(
                     matches!(dir, WritingDirection::RightLeft),
                     "Right to Left",
                 ),
@@ -278,7 +278,7 @@ fn direction_selector(dir: &mut WritingDirection, label: &str, ui: &mut egui::Ui
         if ui
             .add_sized(
                 (75.0, 18.0),
-                egui::SelectableLabel::new(matches!(dir, WritingDirection::TopDown), "Top Down"),
+                egui::Button::selectable(matches!(dir, WritingDirection::TopDown), "Top Down"),
             )
             .clicked()
         {
@@ -287,7 +287,7 @@ fn direction_selector(dir: &mut WritingDirection, label: &str, ui: &mut egui::Ui
         if ui
             .add_sized(
                 (75.0, 18.0),
-                egui::SelectableLabel::new(matches!(dir, WritingDirection::BottomUp), "Bottom Up"),
+                egui::Button::selectable(matches!(dir, WritingDirection::BottomUp), "Bottom Up"),
             )
             .clicked()
         {

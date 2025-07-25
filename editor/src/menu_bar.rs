@@ -31,44 +31,37 @@ pub fn show(
     let file_active = state.savefile().is_some();
     let mut cmd = None;
     egui::TopBottomPanel::top("menubar").show(ctx, |ui| {
-        egui::menu::bar(ui, |ui| {
+        egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
                 if ui.small_button("New").clicked() {
                     save_load.create(&state);
-                    ui.close_menu();
                 }
                 if ui.small_button("Open").clicked() {
                     save_load.load(&state, Some(session.recent_path().into()), ctx);
-                    ui.close_menu();
                 }
                 let recent = session.recent_files();
                 ui.menu_button("Open Recent", |ui| {
                     for f in recent {
                         if ui.small_button(f).clicked() {
                             save_load.load_path(PathBuf::from(f), &state);
-                            ui.close_menu();
                         }
                     }
                 });
                 ui.add_enabled_ui(file_active, |ui| {
                     if ui.small_button("Save").clicked() {
                         save_load.save();
-                        ui.close_menu();
                     }
                     if ui.small_button("Save As").clicked() {
                         save_load.save_as(&state.file_name(), ctx);
-                        ui.close_menu();
                     }
                     if ui.small_button("Close").clicked() {
                         if save_load.try_close(state, false) {
                             *state = EditorState::NoFile;
                         }
-                        ui.close_menu();
                     }
                 });
                 if ui.small_button("Preferences").clicked() {
                     prefs_window.open();
-                    ui.close_menu();
                 }
                 if ui.small_button("Exit").clicked() && save_load.try_close(state, true) {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -83,13 +76,11 @@ pub fn show(
                             .clicked()
                         {
                             cmd = Some(MenuCommand::FocusTypesetter(idx));
-                            ui.close_menu();
                         }
                     }
                     ui.separator();
                     if ui.button("New Typesetter").clicked() {
                         cmd = Some(MenuCommand::OpenTypesetter);
-                        ui.close_menu();
                     }
                 });
                 if ui.button("Parsing").clicked() {
@@ -122,7 +113,6 @@ pub fn show(
                                         }
                                         if btn.clicked() {
                                             cmd = Some(MenuCommand::NewChart(col + 1, row + 1));
-                                            ui.close_menu();
                                         }
                                     }
                                     ui.end_row();

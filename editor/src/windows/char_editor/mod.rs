@@ -3,7 +3,7 @@ mod cond_panel;
 mod details_panel;
 mod structure_edit;
 mod variant_panel;
-use std::{collections::VecDeque, sync::LazyLock};
+use std::collections::VecDeque;
 
 pub use structure_edit::theme;
 mod copy;

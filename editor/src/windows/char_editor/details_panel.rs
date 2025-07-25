@@ -205,7 +205,6 @@ fn anchor_panel(
         if ui.selectable_label(false, "Origin").clicked() {
             *anchor = CharPositionAnchor::Origin;
             *modified = true;
-            ui.close_menu();
         }
         if ui.selectable_label(false, "Parent bounding box").clicked() {
             *anchor = CharPositionAnchor::BoundingBox(settings.main_direction.to_bb_anchor());
@@ -394,19 +393,18 @@ fn path_edit(
                 if ui
                     .add_sized(
                         (ui.available_width(), 18.0),
-                        egui::SelectableLabel::new(stroke.is_none(), "none"),
+                        egui::Button::selectable(stroke.is_none(), "none"),
                     )
                     .clicked()
                 {
                     *stroke = None;
                     *modified = true;
-                    ui.close_menu()
                 }
                 for stroke_option in settings.strokes() {
                     if ui
                         .add_sized(
                             (ui.available_width(), 18.0),
-                            egui::SelectableLabel::new(
+                            egui::Button::selectable(
                                 *stroke == Some(stroke_option.clone()),
                                 stroke_option,
                             ),
@@ -415,7 +413,6 @@ fn path_edit(
                     {
                         *stroke = Some(stroke_option.clone());
                         *modified = true;
-                        ui.close_menu()
                     }
                 }
             });
@@ -655,23 +652,18 @@ fn path_seg_common(ui: &mut egui::Ui, idx: usize, normal: bool) -> Option<PathEd
         if normal {
             if ui.selectable_label(false, "Split segment").clicked() {
                 ret = Some(PathEditCommand::SplitSeg(idx));
-                ui.close_menu();
             };
             if ui.selectable_label(false, "Split path after").clicked() {
                 ret = Some(PathEditCommand::SplitPath(idx));
-                ui.close_menu();
             };
             if ui.selectable_label(false, "Close path after").clicked() {
                 ret = Some(PathEditCommand::Close(idx));
-                ui.close_menu();
             };
             if ui.selectable_label(false, "Convert to linear").clicked() {
                 ret = Some(PathEditCommand::ToLine(idx));
-                ui.close_menu();
             };
             if ui.selectable_label(false, "Convert to bezier").clicked() {
                 ret = Some(PathEditCommand::ToBezier(idx));
-                ui.close_menu();
             };
         }
     });
