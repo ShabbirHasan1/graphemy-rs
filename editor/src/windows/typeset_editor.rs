@@ -247,8 +247,8 @@ impl TypesetPreview {
                 let text = self.reference.value.borrow();
                 if text.len() > 0 {
                     let truncated = if text.len() > 10 {
-                        let mut trunc = text.clone().replace("\n", "");
-                        trunc.truncate(10);
+                        let singleline = text.clone().replace("\n", "");
+                        let mut trunc = singleline.chars().take(10).collect();
                         trunc += "...";
                         trunc
                     } else {
