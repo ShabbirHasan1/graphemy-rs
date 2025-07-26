@@ -11,7 +11,7 @@ mod script;
 use script::{ScriptError, ScriptParser};
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::{cmp::Reverse, collections::HashMap};
 use thiserror::Error;
 use unicode_normalization::UnicodeNormalization;
 
@@ -109,16 +109,19 @@ impl ParserRuleInst {
                         }
                     })
                     .flatten();
-                Ok(Self::SubString(
-                    characters
-                        .filter_map(|node| match node {
-                            CharLibNode::Character(ch) => {
-                                Some((ch.to_string(), ParsedCharacter::from(ch.to_string())))
-                            }
-                            _ => None,
-                        })
-                        .collect(),
-                ))
+                let mut chars = characters
+                    .filter_map(|node| match node {
+                        CharLibNode::Character(ch) => {
+                            Some((ch.to_string(), ParsedCharacter::from(ch.to_string())))
+                        }
+                        CharLibNode::Compound(name) => library
+                            .get_compound(name)
+                            .map(|pchar| (name.to_string(), pchar.clone())),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                chars.sort_by_key(|(name, _)| Reverse(name.len()));
+                Ok(Self::SubString(chars))
             }
         }
     }
