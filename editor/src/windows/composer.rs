@@ -110,7 +110,7 @@ impl CharComposer {
                 {
                     *self.reference.value.borrow_mut() = self.name.clone();
                 };
-                ui.add_enabled_ui(self.name.len() > 0 && self.char.is_valid(), |ui| {
+                ui.add_enabled_ui(self.modified && self.char.is_valid(), |ui| {
                     if ui.square_button("💾").clicked() {
                         self.modal = self.try_save(false);
                     }
@@ -126,6 +126,7 @@ impl CharComposer {
                     self.char.show(&self.savefile, &mut redraw, ui);
                     ui.allocate_space(ui.available_size());
                 });
+            self.modified |= redraw;
             if redraw {
                 let (w, h) = *self.size.borrow();
                 self.render_settings.size =
@@ -187,9 +188,9 @@ impl CharComposer {
     fn try_save(&mut self, close: bool) -> Option<ComposerModal> {
         if self.name != self.prev_name && self.savefile.borrow().characters.contains_key(&self.name)
         {
-            self.save();
             Some(ComposerModal::Exists(close))
         } else {
+            self.save();
             None
         }
     }
@@ -210,6 +211,7 @@ impl CharComposer {
                     .update_compound(&self.name, self.char.to_pchar())
             });
         }
+        self.modified = false;
     }
 
     /// Starts the closing sequence
@@ -227,7 +229,11 @@ impl CharComposer {
     }
 
     pub fn title(&self) -> String {
-        format!("Composer: {}", self.name)
+        format!(
+            "Composer: {}{}",
+            self.name,
+            if self.modified { " *" } else { "" }
+        )
     }
 }
 
