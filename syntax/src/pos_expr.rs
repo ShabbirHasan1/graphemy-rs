@@ -22,9 +22,18 @@ pub fn parse_pos_expr(input: &str) -> IResult<&str, Vec<Token>> {
             variable,
             map(space1, |s| vec![Token::new(s, TokenType::Default)]),
         ))),
-        |sub| sub.into_iter().flatten().collect(),
+        |sub| sub.into_iter().flatten().collect::<Vec<_>>(),
     )
     .parse(input)
+    .map(|(rem, tokens)| {
+        (
+            rem,
+            tokens
+                .into_iter()
+                .filter(|tk| !tk.text.is_empty())
+                .collect(),
+        )
+    })
 }
 
 /// Parses all accessors for positions, bounding boxes, and subcharacter counts

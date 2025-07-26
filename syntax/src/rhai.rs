@@ -14,9 +14,18 @@ use super::{Token, TokenType};
 /// Parses a rhai script for syntax highlighting
 pub fn parse_rhai(input: &str) -> IResult<&str, Vec<Token>> {
     map(many1(rhai_content(0)), |v| {
-        v.into_iter().flatten().collect()
+        v.into_iter().flatten().collect::<Vec<_>>()
     })
     .parse(input)
+    .map(|(rem, tokens)| {
+        (
+            rem,
+            tokens
+                .into_iter()
+                .filter(|tk| !tk.text.is_empty())
+                .collect(),
+        )
+    })
 }
 
 /// Parses any token at the given level of scope hierarchy

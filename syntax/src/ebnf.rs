@@ -13,9 +13,18 @@ use super::{Token, TokenType};
 /// Parses an EBNF parser specification into tokens
 pub fn parse_ebnf(input: &str) -> IResult<&str, Vec<Token>> {
     map(many1(alt((rule, category, comment))), |elems| {
-        elems.into_iter().flatten().collect()
+        elems.into_iter().flatten().collect::<Vec<_>>()
     })
     .parse(input)
+    .map(|(rem, tokens)| {
+        (
+            rem,
+            tokens
+                .into_iter()
+                .filter(|tk| !tk.text.is_empty())
+                .collect(),
+        )
+    })
 }
 
 /// Parses an EBNF rule
