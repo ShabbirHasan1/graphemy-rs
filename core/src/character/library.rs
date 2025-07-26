@@ -154,6 +154,10 @@ impl CharLibCategory {
     pub fn prune(&mut self, char_names: &[String]) {
         self.0.retain_mut(|node| node.prune(&char_names));
     }
+
+    pub fn iter(&self) -> CharLibIter {
+        CharLibIter::from(self)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -188,6 +192,10 @@ impl CharLibNode {
         match self {
             Self::Category(name, _) | Self::Character(name) | Self::Compound(name) => name.as_str(),
         }
+    }
+
+    pub fn is_category(&self) -> bool {
+        matches!(self, Self::Category(_, _))
     }
 
     pub fn rename(&mut self, name: String) {
@@ -300,18 +308,17 @@ impl CharLibNode {
                 cat.prune(chars);
                 true
             }
-            Self::Character(ch) => chars.contains(ch),
-            _ => true,
+            Self::Character(ch) | Self::Compound(ch) => chars.contains(ch),
         }
     }
 }
 
-struct CharLibCharsIter<'a> {
+pub struct CharLibIter<'a> {
     main: std::slice::Iter<'a, CharLibNode>,
-    inner: Option<Box<CharLibCharsIter<'a>>>,
+    inner: Option<Box<CharLibIter<'a>>>,
 }
 
-impl<'a> From<&'a CharLibCategory> for CharLibCharsIter<'a> {
+impl<'a> From<&'a CharLibCategory> for CharLibIter<'a> {
     fn from(value: &'a CharLibCategory) -> Self {
         Self {
             main: value.0.iter(),
@@ -320,8 +327,8 @@ impl<'a> From<&'a CharLibCategory> for CharLibCharsIter<'a> {
     }
 }
 
-impl<'a> Iterator for CharLibCharsIter<'a> {
-    type Item = &'a str;
+impl<'a> Iterator for CharLibIter<'a> {
+    type Item = &'a CharLibNode;
 
     fn next(&mut self) -> Option<Self::Item> {
         if let Some(inner) = self
@@ -340,8 +347,7 @@ impl<'a> Iterator for CharLibCharsIter<'a> {
                     }));
                     self.inner.as_mut().unwrap().next()
                 }
-                CharLibNode::Character(ch) => Some(ch.as_str()),
-                _ => None,
+                other => Some(other),
             })
         }
     }
@@ -587,15 +593,38 @@ impl<'a> CharLibrary {
     /// in any category to the uncategorized section
     pub fn repair(&mut self) {
         // remove any entries in the category table that don't exist in the library
-        let chars = self.library.keys().cloned().collect::<Vec<_>>();
+        let chars = self
+            .library
+            .keys()
+            .chain(self.compounds.keys())
+            .cloned()
+            .collect::<Vec<_>>();
         self.tree.prune(chars.as_slice());
         // if any characters in the library are not listed in any category or in the uncategorized section, add them to uncategorized
-        let categorized_chars = CharLibCharsIter::from(&self.tree)
-            .map(|ch| ch.to_string())
+        let categorized_chars = &self
+            .tree
+            .iter()
+            .filter_map(|node| match node {
+                CharLibNode::Character(ch) => Some(ch.to_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let categorized_compounds = &self
+            .tree
+            .iter()
+            .filter_map(|node| match node {
+                CharLibNode::Compound(ch) => Some(ch.to_string()),
+                _ => None,
+            })
             .collect::<Vec<_>>();
         self.library.keys().for_each(|chname| {
             if !categorized_chars.contains(chname) {
                 self.tree.push(CharLibNode::Character(chname.clone()))
+            }
+        });
+        self.compounds.keys().for_each(|chname| {
+            if !categorized_compounds.contains(chname) {
+                self.tree.push(CharLibNode::Compound(chname.clone()))
             }
         });
     }

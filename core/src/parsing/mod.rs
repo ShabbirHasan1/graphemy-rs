@@ -15,6 +15,8 @@ use std::collections::HashMap;
 use thiserror::Error;
 use unicode_normalization::UnicodeNormalization;
 
+use crate::character::{CharLibNode, CharLibrary};
+
 /// A parser rule definition, stored as the original string and a type to interpret it as. For processing, rules are parsed
 /// and internal representations constructed which are used for the actual parsing.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,8 +48,8 @@ pub enum ParseRuleType {
     Script,
     /// Number parser rule
     Number,
-    /// Rule managed by the character composer
-    Managed,
+    /// Category-based rule
+    Category,
 }
 
 /// A parser rule
@@ -65,26 +67,59 @@ enum ParserRuleInst {
     Number(NumberParser),
 }
 
-impl TryFrom<&ParserRule> for ParserRuleInst {
-    type Error = ParseError;
-    fn try_from(value: &ParserRule) -> Result<Self, Self::Error> {
+impl ParserRuleInst {
+    fn compile(value: &ParserRule, library: &CharLibrary) -> Result<Self, ParseError> {
         match value.rule_type {
             // managed rules are just lists of character structures
-            ParseRuleType::SubString | ParseRuleType::Managed => {
+            ParseRuleType::SubString => {
                 let (_, parsed) = explicit_charspec::parse_spec(&value.spec)?;
-                Ok(ParserRuleInst::SubString(parsed))
+                Ok(Self::SubString(parsed))
             }
             ParseRuleType::RegEx => {
                 let preproc = CompiledRegex::try_from(value.spec.as_str())?;
-                Ok(ParserRuleInst::RegEx(preproc))
+                Ok(Self::RegEx(preproc))
             }
             ParseRuleType::Ebnf => {
                 let preproc = EbnfSpecification::try_from(value.spec.as_str())?;
                 preproc.check()?;
-                Ok(ParserRuleInst::Ebnf(preproc))
+                Ok(Self::Ebnf(preproc))
             }
-            ParseRuleType::Script => Ok(ParserRuleInst::Script(value.spec.as_str().try_into()?)),
-            ParseRuleType::Number => Ok(ParserRuleInst::Number(value.spec.as_str().try_into()?)),
+            ParseRuleType::Script => Ok(Self::Script(value.spec.as_str().try_into()?)),
+            ParseRuleType::Number => Ok(Self::Number(value.spec.as_str().try_into()?)),
+            ParseRuleType::Category => {
+                let categories = value
+                    .spec
+                    .lines()
+                    .map(|line| {
+                        line.replace("\\/", "\0")
+                            .split('/')
+                            .map(|seg| seg.replace('\0', "\\/").replace("\\\\", "\\"))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>();
+                let characters = categories
+                    .iter()
+                    .filter_map(|path| {
+                        if let Some(CharLibNode::Category(_, content)) =
+                            library.get_path(path.into())
+                        {
+                            Some(content.iter())
+                        } else {
+                            None
+                        }
+                    })
+                    .flatten();
+                Ok(Self::SubString(
+                    characters
+                        .filter_map(|node| match node {
+                            CharLibNode::Character(ch) => {
+                                Some((ch.to_string(), ParsedCharacter::from(ch.to_string())))
+                            }
+                            _ => None,
+                        })
+                        .collect(),
+                ))
+            }
         }
     }
 }
@@ -141,8 +176,12 @@ pub struct CharParser {
 impl CharParser {
     /// Parses the given input with this parser. The parser is first compiled, which incurs some performance penalty.
     /// Should only be used if interaction with the parsed result is required, otherwise use [crate::Engine].
-    pub fn parse(&self, input: &str) -> Result<Vec<ParsedCharacter>, ParseError> {
-        let instance = ParserInst::try_from(self)?;
+    pub fn parse(
+        &self,
+        input: &str,
+        library: &CharLibrary,
+    ) -> Result<Vec<ParsedCharacter>, ParseError> {
+        let instance = ParserInst::compile(self, library)?;
         instance.parse(input, ParserRuleFilter::None)
     }
 }
@@ -153,15 +192,14 @@ pub(crate) struct ParserInst {
     pub normalization: NormalizationMode,
 }
 
-impl TryFrom<&CharParser> for ParserInst {
-    type Error = ParseError;
-    fn try_from(value: &CharParser) -> Result<Self, Self::Error> {
+impl ParserInst {
+    pub fn compile(value: &CharParser, library: &CharLibrary) -> Result<Self, ParseError> {
         Ok(ParserInst {
             rules: value
                 .rules
                 .iter()
                 .map(|(name, rule)| {
-                    Ok::<_, ParseError>((name.clone(), ParserRuleInst::try_from(rule)?))
+                    Ok::<_, ParseError>((name.clone(), ParserRuleInst::compile(rule, library)?))
                 })
                 .collect::<Result<Vec<_>, _>>()?,
             normalization: value.normalization,

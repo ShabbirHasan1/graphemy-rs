@@ -54,9 +54,11 @@ impl<'a> TryFrom<&std::path::PathBuf> for Engine<'a> {
 impl<'a> TryFrom<SaveFile> for Engine<'a> {
     type Error = EngineError;
     fn try_from(value: SaveFile) -> Result<Self, Self::Error> {
+        let parser =
+            ParserInst::compile(&value.parser, &value.characters).map_err(EngineError::Compile)?;
         Ok(Self {
             library: value.characters,
-            parser: ParserInst::try_from(&value.parser).map_err(EngineError::Compile)?,
+            parser,
             settings: value.settings,
             #[cfg(feature = "render")]
             resvg_options: Default::default(),
@@ -67,9 +69,10 @@ impl<'a> TryFrom<SaveFile> for Engine<'a> {
 impl<'a> TryFrom<(CharLibrary, CharParser, FileSettings)> for Engine<'a> {
     type Error = EngineError;
     fn try_from(value: (CharLibrary, CharParser, FileSettings)) -> Result<Self, Self::Error> {
+        let parser = ParserInst::compile(&value.1, &value.0).map_err(EngineError::Compile)?;
         Ok(Self {
             library: value.0,
-            parser: ParserInst::try_from(&value.1).map_err(EngineError::Compile)?,
+            parser,
             settings: value.2,
             #[cfg(feature = "render")]
             resvg_options: Default::default(),
