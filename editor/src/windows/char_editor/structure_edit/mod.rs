@@ -250,7 +250,7 @@ impl StructureEditor {
                                     .map(|comp| comp.tag.clone())
                                     .collect::<Vec<_>>();
                                 let name =
-                                    unique_name("ref", |name| names.iter().any(|s| *s == *name));
+                                    unique_name("ref", |name| !names.iter().any(|s| *s == *name));
                                 self.edit_state = EditState::PlaceComponent(
                                     CharComponentSpec::new_ref(name),
                                     AnchorSelector::default(),
@@ -263,7 +263,7 @@ impl StructureEditor {
                                     .map(|comp| comp.tag.clone())
                                     .collect::<Vec<_>>();
                                 let name =
-                                    unique_name("con", |name| names.iter().any(|s| *s == *name));
+                                    unique_name("con", |name| !names.iter().any(|s| *s == *name));
                                 self.edit_state = EditState::PlaceComponent(
                                     CharComponentSpec::new_container(
                                         name,
@@ -503,7 +503,7 @@ impl StructureEditor {
                         .iter()
                         .map(|comp| comp.tag.clone())
                         .collect::<Vec<_>>();
-                    let name = unique_name("path", |name| names.iter().any(|s| *s == *name));
+                    let name = unique_name("path", |name| !names.iter().any(|s| *s == *name));
                     let new_path = CharComponentSpec::new_path(name, path_draw.finalize());
                     structure.components.push(new_path);
                     self.edit_state = EditState::Idle;
@@ -586,7 +586,7 @@ impl StructureEditor {
                             .collect::<Vec<_>>();
                         for mut comp in instance {
                             let name =
-                                unique_name(&comp.tag, |name| names.iter().any(|s| *s == *name));
+                                unique_name(&comp.tag, |name| !names.iter().any(|s| *s == *name));
                             comp.tag = name;
                             structure.components.push(comp);
                         }

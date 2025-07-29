@@ -1,7 +1,7 @@
 mod stroke;
 
 use graphemy::{
-    character::{PenStroke, StrokeSettings},
+    character::{Brush, PenStroke, StrokeSettings},
     layout::linebreak::{LineSkip, LineWrapTrigger},
     save::{gui::EditorGuide, metadata::SaveMetadata},
     settings::{FileSettings, WritingDirection},
@@ -24,6 +24,7 @@ pub struct SettingsWindow {
     strokes_local: Vec<(String, StrokeSettings)>,
     /// The local copy of the stroke settings
     pens_local: Vec<(String, PenStroke)>,
+    brushes_local: Vec<(String, Brush)>,
     /// A local copy of the line break trigger characters
     linebreak_allowed_local: String,
     /// The currently active tab
@@ -66,6 +67,13 @@ impl SettingsWindow {
                 .pens
                 .iter()
                 .map(|(name, stroke)| (name.clone(), stroke.clone()))
+                .collect(),
+            brushes_local: savefile
+                .borrow()
+                .settings
+                .brushes
+                .iter()
+                .map(|(name, brush)| (name.clone(), brush.clone()))
                 .collect(),
             linebreak_allowed_local: match &savefile.borrow().settings.line_wrap.trigger {
                 LineWrapTrigger::AllowedChars(chars) => chars.join("\n"),
@@ -155,6 +163,7 @@ impl SettingsWindow {
             sf.metadata = self.local_metadata.clone();
             sf.settings.stroke_settings = self.strokes_local.clone().into_iter().collect();
             sf.settings.pens = self.pens_local.clone().into_iter().collect();
+            sf.settings.brushes = self.brushes_local.clone().into_iter().collect();
         });
         self.modified = false;
     }

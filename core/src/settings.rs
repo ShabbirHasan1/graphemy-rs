@@ -4,7 +4,7 @@ use glam::f32::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    character::{self, BoundingBoxAnchor, PenStroke, StrokeWrap},
+    character::{self, BoundingBoxAnchor, Brush, PenStroke, StrokeWrap},
     layout::{
         linebreak::{JustifySettings, LineWrapSettings},
         TypesetSettings,
@@ -26,6 +26,8 @@ pub struct FileSettings {
     pub stroke_settings: HashMap<String, character::StrokeSettings>,
     #[serde(default)]
     pub pens: HashMap<String, PenStroke>,
+    #[serde(default)]
+    pub brushes: HashMap<String, Brush>,
     /// The color of output text
     #[serde(default)]
     pub fgcolor: (u8, u8, u8, u8),
@@ -52,6 +54,8 @@ impl FileSettings {
             Some(StrokeWrap::Basic(basic))
         } else if let Some(pen) = self.pens.get(name) {
             Some(StrokeWrap::Pen(pen))
+        } else if let Some(brush) = self.brushes.get(name) {
+            Some(StrokeWrap::Brush(brush))
         } else {
             None
         }
@@ -62,6 +66,7 @@ impl FileSettings {
         self.stroke_settings
             .keys()
             .chain(self.pens.keys())
+            .chain(self.brushes.keys())
             .collect()
     }
 }
@@ -76,6 +81,7 @@ impl Default for FileSettings {
                 character::StrokeSettings::default(),
             )]),
             pens: HashMap::new(),
+            brushes: HashMap::new(),
             fgcolor: (255, 255, 255, 255),
             main_direction: WritingDirection::LeftRight,
             boustrophedon: false,

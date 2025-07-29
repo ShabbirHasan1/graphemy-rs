@@ -1,16 +1,26 @@
-use egui::CornerRadius;
+use egui::{CornerRadius, Widget};
 use graphemy::character::{
-    LineCap, LineJoin, PenStroke, RectanglePen, StrokePolygon, StrokeSettings,
+    Brush, BrushCapSetting, BrushStrokeSetting, LineCap, LineJoin, PenStroke, RectanglePen,
+    StrokePolygon, StrokeSettings,
 };
 
 use crate::{
     preferences::PREFERENCES,
-    util::{ColorSpec, GmyWidgets},
+    util::{unique_name, ColorSpec, GmyWidgets},
 };
 
 use super::SettingsWindow;
 
 impl SettingsWindow {
+    fn stroke_names(&self) -> Vec<&String> {
+        self.strokes_local
+            .iter()
+            .map(|(name, _)| name)
+            .chain(self.pens_local.iter().map(|(name, _)| name))
+            .chain(self.brushes_local.iter().map(|(name, _)| name))
+            .collect()
+    }
+
     /// Renders the stroke settings tab
     pub(super) fn show_stroke(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
@@ -169,6 +179,54 @@ impl SettingsWindow {
                         self.modified = true;
                     };
                 });
+            ui.separator();
+            ui.heading("Brushes");
+            egui::Grid::new("settings_brush_list")
+                .min_col_width(18.0)
+                .num_columns(5)
+                .striped(true)
+                .show(ui, |ui| {
+                    let mut queue_delete = None;
+                    for (idx, (name, brush)) in &mut self.brushes_local.iter_mut().enumerate() {
+                        if ui.square_button("-").clicked() {
+                            queue_delete = Some(idx);
+                        };
+                        self.modified |= ui
+                            .add_sized((100.0, 18.0), egui::TextEdit::singleline(name))
+                            .changed();
+                        self.modified |= brush_cap_edit(
+                            &mut brush.start_cap,
+                            ui,
+                            &format!("settings_brush_{idx}_startcap"),
+                        );
+                        self.modified |= brush_edit(
+                            &mut brush.stroke,
+                            ui,
+                            &format!("settings_brush_{idx}_stroke"),
+                        );
+                        self.modified |= brush_cap_edit(
+                            &mut brush.end_cap,
+                            ui,
+                            &format!("settings_brush_{idx}_endcap"),
+                        );
+                        ui.end_row();
+                    }
+                    if let Some(idx) = queue_delete {
+                        self.brushes_local.remove(idx);
+                        self.modified = true;
+                    }
+                    if ui.square_button("+").clicked() {
+                        let name = unique_name("Brush", |s| {
+                            !self
+                                .stroke_names()
+                                .iter()
+                                .any(|strokename| **strokename == *s)
+                        });
+                        self.brushes_local.push((name, Brush::default()));
+                        self.modified = true;
+                    };
+                });
+
             ui.allocate_space(ui.available_size());
         });
     }
@@ -249,4 +307,31 @@ fn stroke_preview(stroke: &PenStroke, ui: &mut egui::Ui, size: f32) {
         fill_color,
         egui::Stroke::NONE,
     ));
+}
+
+fn brush_cap_edit(cap: &mut BrushCapSetting, ui: &mut egui::Ui, id: &str) -> bool {
+    ui.horizontal(|ui| {
+        ui.label("flat cap"); // placeholder until more types are implemented
+    });
+    false
+}
+
+fn brush_edit(brush: &mut BrushStrokeSetting, ui: &mut egui::Ui, id: &str) -> bool {
+    let mut modified = false;
+    ui.horizontal(|ui| {
+        ui.label("directional stroke");
+        ui.menu_button("⚙", |ui| {
+            egui::Grid::new(format!("{id}_settings_grid"))
+                .num_columns(2)
+                .show(ui, |ui| match brush {
+                    BrushStrokeSetting::Directional(directional) => {
+                        ui.label("direction");
+                        let mut angle_32 = directional.direction as f32;
+                        modified |= ui.drag_angle(&mut angle_32).changed();
+                        directional.direction = angle_32 as f64;
+                    }
+                })
+        })
+    });
+    modified
 }

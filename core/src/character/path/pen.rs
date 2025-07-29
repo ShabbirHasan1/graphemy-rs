@@ -1,8 +1,7 @@
-use kurbo::{
-    Affine, BezPath, Line, ParamCurve, ParamCurveDeriv, ParamCurveExtrema, PathEl, PathSeg, Point,
-    Vec2,
-};
+use kurbo::{Affine, BezPath, ParamCurve, ParamCurveExtrema, Point, Vec2};
 use serde::{Deserialize, Serialize};
+
+use crate::character::path::{find_angle_intersect, path_deriv};
 
 use super::{ResolvedPath, Stroke};
 
@@ -72,7 +71,7 @@ impl Stroke for PenStroke {
     fn draw(&self, path: ResolvedPath, color: &str, fill: bool) -> svg::node::element::Path {
         let mut final_path = svg::node::element::Path::new();
         final_path = final_path.set("fill", color);
-        final_path.set("d", self.apply(path.data, fill).to_svg())
+        final_path.set("d", self.apply(path, fill).to_svg())
     }
 }
 
@@ -109,37 +108,12 @@ impl PenStroke {
     ///       which caused the intersection
     ///     - Repeat until there are no more intersections and the end of the segment is reached
     ///   - Finalize the component by tracing along the stroke polygon and closing the path
-    fn apply(&self, path: BezPath, fill: bool) -> ResolvedPath {
+    fn apply(&self, path: ResolvedPath, fill: bool) -> ResolvedPath {
         let pen_segments = self.to_segments();
-
-        // split the path into components
-        let mut components = Vec::new();
-        let mut cur_component = Vec::new();
-        for seg in path {
-            match seg {
-                PathEl::MoveTo(_) => {
-                    if cur_component.len() > 0 {
-                        let comp = cur_component.drain(..).collect();
-                        components.push((BezPath::from_vec(comp), false));
-                    }
-                    cur_component.push(seg);
-                }
-                PathEl::ClosePath => {
-                    cur_component.push(seg);
-                    let comp = cur_component.drain(..).collect();
-                    components.push((BezPath::from_vec(comp), true));
-                }
-                e => cur_component.push(e),
-            }
-        }
-        if cur_component.len() > 0 {
-            let comp = cur_component.drain(..).collect();
-            components.push((BezPath::from_vec(comp), false));
-        }
 
         // create a new path for each component
         let mut final_path = BezPath::new();
-        for (mut comp, closed) in components {
+        for (mut comp, closed) in path.components() {
             let mut pen_idx = 0;
             let mut first_pen_idx = 0;
             let mut first_seg = true;
@@ -148,15 +122,7 @@ impl PenStroke {
             }
             for seg in comp.segments() {
                 // determine derivative of the segment
-                let deriv = match seg {
-                    PathSeg::Line(l) => {
-                        let pt = l.deriv().eval(0.0);
-                        PathSeg::Line(Line::new(pt, pt))
-                    }
-                    PathSeg::Quad(q) => PathSeg::Line(q.deriv()),
-
-                    PathSeg::Cubic(c) => PathSeg::Quad(c.deriv()),
-                };
+                let deriv = path_deriv(&seg);
                 // get the bounding box of the derivative to scale the direction vectors
                 let bb = deriv.bounding_box();
                 // easy overestimation for simplicity
@@ -246,23 +212,6 @@ impl PenStroke {
 
         ResolvedPath::from(final_path)
     }
-}
-
-/// Finds the intersection of a derivative (really any path segment) with the given angle, starting ag `min_t`
-fn find_angle_intersect(deriv: &PathSeg, angle: f64, size: f64, min_t: f64) -> Option<f64> {
-    deriv
-        .intersect_line(Line::new(
-            Point::ZERO,
-            Point::ZERO + Vec2::from_angle(angle) * size,
-        ))
-        .iter()
-        .find_map(|res| {
-            if res.segment_t > min_t {
-                Some(res.segment_t)
-            } else {
-                None
-            }
-        })
 }
 
 /// A rectangular pen at an angle
