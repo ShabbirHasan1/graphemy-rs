@@ -1,7 +1,8 @@
 use egui::{CornerRadius, Widget};
 use graphemy::character::{
-    Brush, BrushCapSetting, BrushStrokeSetting, LineCap, LineJoin, PenStroke, RectanglePen,
-    StrokePolygon, StrokeSettings,
+    Brush, BrushCapSetting, BrushFlatCap, BrushRoundCap, BrushStrokeSetting, BrushTaperCap,
+    DirectionalBrush, LineCap, LineJoin, PenStroke, RectanglePen, StrokePolygon, StrokeSettings,
+    TaperBrush,
 };
 
 use crate::{
@@ -310,16 +311,77 @@ fn stroke_preview(stroke: &PenStroke, ui: &mut egui::Ui, size: f32) {
 }
 
 fn brush_cap_edit(cap: &mut BrushCapSetting, ui: &mut egui::Ui, id: &str) -> bool {
+    let mut modified = false;
     ui.horizontal(|ui| {
-        ui.label("flat cap"); // placeholder until more types are implemented
+        let mut sel_idx = match cap {
+            BrushCapSetting::Flat(_) => 0,
+            BrushCapSetting::Round(_) => 1,
+            BrushCapSetting::Taper(_) => 2,
+        };
+        if egui::ComboBox::from_id_salt(id)
+            .show_index(ui, &mut sel_idx, 3, |idx| match idx {
+                0 => "Flat",
+                1 => "Round",
+                2 => "Taper",
+                _ => unreachable!(),
+            })
+            .changed()
+        {
+            modified = true;
+            *cap = match sel_idx {
+                0 => BrushCapSetting::Flat(BrushFlatCap),
+                1 => BrushCapSetting::Round(BrushRoundCap),
+                2 => BrushCapSetting::Taper(BrushTaperCap::default()),
+                _ => unreachable!(),
+            }
+        }
+        ui.menu_button("⚙", |ui| {
+            egui::Grid::new(format!("{id}_settings_grid"))
+                .num_columns(2)
+                .show(ui, |ui| match cap {
+                    BrushCapSetting::Taper(t) => {
+                        ui.label("Length Factor");
+                        if egui::DragValue::new(&mut t.length_factor)
+                            .range(0.0..=f64::INFINITY)
+                            .speed(0.01)
+                            .ui(ui)
+                            .changed()
+                        {
+                            modified = true;
+                        }
+                    }
+                    _ => {
+                        ui.label("");
+                        ui.label("cap type has no parameters");
+                    }
+                })
+        });
     });
-    false
+    modified
 }
 
 fn brush_edit(brush: &mut BrushStrokeSetting, ui: &mut egui::Ui, id: &str) -> bool {
     let mut modified = false;
     ui.horizontal(|ui| {
-        ui.label("directional stroke");
+        let mut sel_idx = match brush {
+            BrushStrokeSetting::Directional(_) => 0,
+            BrushStrokeSetting::Taper(_) => 1,
+        };
+        if egui::ComboBox::from_id_salt(id)
+            .show_index(ui, &mut sel_idx, 2, |idx| match idx {
+                0 => "Directional",
+                1 => "Taper",
+                _ => unreachable!(),
+            })
+            .changed()
+        {
+            modified = true;
+            *brush = match sel_idx {
+                0 => BrushStrokeSetting::Directional(DirectionalBrush::default()),
+                1 => BrushStrokeSetting::Taper(TaperBrush::default()),
+                _ => unreachable!(),
+            };
+        }
         ui.menu_button("⚙", |ui| {
             egui::Grid::new(format!("{id}_settings_grid"))
                 .num_columns(2)
@@ -329,6 +391,35 @@ fn brush_edit(brush: &mut BrushStrokeSetting, ui: &mut egui::Ui, id: &str) -> bo
                         let mut angle_32 = directional.direction as f32;
                         modified |= ui.drag_angle(&mut angle_32).changed();
                         directional.direction = angle_32 as f64;
+                        ui.end_row();
+                        ui.label("max width");
+                        modified |= egui::DragValue::new(&mut directional.max)
+                            .range(0.0..=f64::INFINITY)
+                            .speed(0.01)
+                            .ui(ui)
+                            .changed();
+                        ui.end_row();
+                        ui.label("min width");
+                        modified |= egui::DragValue::new(&mut directional.min)
+                            .range(0.0..=f64::INFINITY)
+                            .speed(0.01)
+                            .ui(ui)
+                            .changed();
+                    }
+                    BrushStrokeSetting::Taper(taper) => {
+                        ui.label("start");
+                        modified |= egui::DragValue::new(&mut taper.start)
+                            .range(0.0..=f64::INFINITY)
+                            .speed(0.01)
+                            .ui(ui)
+                            .changed();
+                        ui.end_row();
+                        ui.label("end");
+                        modified |= egui::DragValue::new(&mut taper.end)
+                            .range(0.0..=f64::INFINITY)
+                            .speed(0.01)
+                            .ui(ui)
+                            .changed();
                     }
                 })
         })

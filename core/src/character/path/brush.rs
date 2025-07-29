@@ -21,9 +21,11 @@ impl Brush {
             let start_cap =
                 self.start_cap
                     .generate(gen.start_angle, gen.start_width, gen.start_pos);
-            let end_cap = self
-                .end_cap
-                .generate(-gen.end_angle, gen.end_width, gen.end_pos);
+            let end_cap = self.end_cap.generate(
+                gen.end_angle - std::f64::consts::PI,
+                gen.end_width,
+                gen.end_pos,
+            );
             let right_reversed = gen.right.reverse_subpaths();
             if closed && fill {
                 if gen
@@ -55,6 +57,7 @@ impl Brush {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum BrushStrokeSetting {
     Directional(DirectionalBrush),
+    Taper(TaperBrush),
 }
 
 impl Default for BrushStrokeSetting {
@@ -67,6 +70,7 @@ impl BrushStrokeSetting {
     fn generate(&self, path: &BezPath) -> BrushGenResult {
         match self {
             Self::Directional(db) => db.generate(path),
+            Self::Taper(tb) => tb.generate(path),
         }
     }
 }
@@ -74,6 +78,8 @@ impl BrushStrokeSetting {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum BrushCapSetting {
     Flat(BrushFlatCap),
+    Round(BrushRoundCap),
+    Taper(BrushTaperCap),
 }
 
 impl Default for BrushCapSetting {
@@ -86,6 +92,8 @@ impl BrushCapSetting {
     fn generate(&self, angle: f64, width: f64, pos: Point) -> BezPath {
         match self {
             Self::Flat(f) => f.generate(angle, width, pos),
+            Self::Round(r) => r.generate(angle, width, pos),
+            Self::Taper(t) => t.generate(angle, width, pos),
         }
     }
 }
@@ -286,7 +294,6 @@ pub struct DirectionalBrush {
     pub direction: f64,
     pub min: f64,
     pub max: f64,
-    pub angle_resolution: usize,
 }
 
 impl Default for DirectionalBrush {
@@ -295,7 +302,6 @@ impl Default for DirectionalBrush {
             direction: 0.0,
             min: 0.2,
             max: 1.0,
-            angle_resolution: 4,
         }
     }
 }
@@ -307,7 +313,36 @@ impl BrushStroke for DirectionalBrush {
     }
 
     fn angle_res(&self) -> usize {
-        self.angle_resolution
+        4
+    }
+
+    fn seg_t_res(&self) -> f64 {
+        1.0
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TaperBrush {
+    pub start: f64,
+    pub end: f64,
+}
+
+impl Default for TaperBrush {
+    fn default() -> Self {
+        Self {
+            start: 1.0,
+            end: 0.25,
+        }
+    }
+}
+
+impl BrushStroke for TaperBrush {
+    fn eval(&self, _angle: f64, _curvature: f64, _len: f64, t: f64) -> f64 {
+        t * (self.end - self.start) + self.start
+    }
+
+    fn angle_res(&self) -> usize {
+        4
     }
 
     fn seg_t_res(&self) -> f64 {
@@ -323,5 +358,59 @@ impl BrushCap for BrushFlatCap {
         let start = perpendicular_point(pos, angle, width / 2.0, true);
         let end = perpendicular_point(pos, angle, width / 2.0, false);
         BezPath::from_path_segments(std::iter::once(PathSeg::from(Line::new(start, end))))
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BrushRoundCap;
+
+impl BrushCap for BrushRoundCap {
+    fn generate(&self, angle: f64, width: f64, pos: Point) -> BezPath {
+        let halfwidth = width / 2.0;
+        let opposite_dir = Vec2::from_angle(angle - std::f64::consts::PI);
+        let start = perpendicular_point(pos, angle, halfwidth, true);
+        let end = perpendicular_point(pos, angle, halfwidth, false);
+        let top = pos + (opposite_dir * halfwidth);
+        let control_distance = width / 4.0;
+        let mut path = BezPath::new();
+        path.move_to(start);
+        path.curve_to(
+            start + (opposite_dir * control_distance),
+            perpendicular_point(top, angle, control_distance, true),
+            top,
+        );
+        path.curve_to(
+            perpendicular_point(top, angle, control_distance, false),
+            end + (opposite_dir * control_distance),
+            end,
+        );
+        path
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrushTaperCap {
+    pub length_factor: f64,
+}
+
+impl Default for BrushTaperCap {
+    fn default() -> Self {
+        Self { length_factor: 1.0 }
+    }
+}
+
+impl BrushCap for BrushTaperCap {
+    fn generate(&self, angle: f64, width: f64, pos: Point) -> BezPath {
+        let halfwidth = width / 2.0;
+        let opposite_dir = Vec2::from_angle(angle - std::f64::consts::PI);
+        let start = perpendicular_point(pos, angle, halfwidth, true);
+        let end = perpendicular_point(pos, angle, halfwidth, false);
+        let top = pos + (opposite_dir * halfwidth * self.length_factor);
+        let control_distance = self.length_factor * width / 4.0;
+        let mut path = BezPath::new();
+        path.move_to(start);
+        path.curve_to(start + (opposite_dir * control_distance), top, top);
+        path.curve_to(top, end + (opposite_dir * control_distance), end);
+        path
     }
 }
