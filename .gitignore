@@ -1,2 +1,5 @@
 /target
 /testdata
+
+# macOS file system detritus
+.DS_Store

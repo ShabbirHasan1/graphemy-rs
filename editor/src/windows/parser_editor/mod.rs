@@ -6,7 +6,7 @@ use std::{
 };
 
 use char_visualization::Visualize;
-use egui::Widget;
+use egui::{Widget};
 use graphemy::{
     character::{CharLibNode, CharLibrary},
     parsing::{self, NormalizationMode, ParseRuleType, ParsedCharacter},
@@ -209,6 +209,12 @@ impl ParserEditor {
                 egui::ComboBox::new("norm_mode_sel", "").show_index(ui, &mut norm_sel, 3, |idx| {
                     NormalizationMode::from(idx).to_string()
                 });
+                // actually save the normalization setting when the user changes it:
+                if norm_sel != self.savefile.borrow().parser.normalization.into() {
+                    self.savefile.modify(|sf|{
+                        sf.parser.normalization = norm_sel.into();
+                    });
+                }
                 ui.end_row();
                 ui.separator();
                 let mut sel_idx = None;
