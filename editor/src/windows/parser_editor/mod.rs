@@ -206,9 +206,17 @@ impl ParserEditor {
                 ui.label("Preprocessing");
                 ui.end_row();
                 let mut norm_sel = self.savefile.borrow().parser.normalization.into();
-                egui::ComboBox::new("norm_mode_sel", "").show_index(ui, &mut norm_sel, 3, |idx| {
-                    NormalizationMode::from(idx).to_string()
-                });
+                if egui::ComboBox::new("norm_mode_sel", "")
+                    .show_index(ui, &mut norm_sel, 3, |idx| {
+                        NormalizationMode::from(idx).to_string()
+                    })
+                    // save the normalization setting when the user changes it:
+                    .changed()
+                {
+                    self.savefile.modify(|sf| {
+                        sf.parser.normalization = norm_sel.into();
+                    });
+                }
                 ui.end_row();
                 ui.separator();
                 let mut sel_idx = None;
