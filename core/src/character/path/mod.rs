@@ -2,9 +2,14 @@ mod pen;
 pub use pen::*;
 mod basic_stroke;
 pub use basic_stroke::*;
+mod brush;
+pub use brush::*;
 
 use glam::Affine2;
-use kurbo::{BezPath, PathEl, Shape};
+use kurbo::{
+    BezPath, Line, ParamCurve, ParamCurveCurvature, ParamCurveDeriv, PathEl, PathSeg, Point, Shape,
+    Vec2,
+};
 
 use crate::expression::position::SubCharCounts;
 
@@ -14,6 +19,7 @@ use super::{BoundingBox, PathSegment, PosResolveError, ResolverStateRef};
 pub enum StrokeWrap<'s> {
     Basic(&'s StrokeSettings),
     Pen(&'s PenStroke),
+    Brush(&'s Brush),
 }
 
 impl<'s> Stroke for StrokeWrap<'s> {
@@ -21,6 +27,7 @@ impl<'s> Stroke for StrokeWrap<'s> {
         match self {
             Self::Basic(b) => b.draw(path, color, fill),
             Self::Pen(p) => p.draw(path, color, fill),
+            Self::Brush(b) => b.draw(path, color, fill),
         }
     }
 }
@@ -87,6 +94,33 @@ impl ResolvedPath {
         })
     }
 
+    pub fn components(&self) -> Vec<(BezPath, bool)> {
+        let mut components = Vec::new();
+        let mut cur_component = Vec::new();
+        for seg in &self.data {
+            match seg {
+                PathEl::MoveTo(_) => {
+                    if cur_component.len() > 0 {
+                        let comp = cur_component.drain(..).collect();
+                        components.push((BezPath::from_vec(comp), false));
+                    }
+                    cur_component.push(seg);
+                }
+                PathEl::ClosePath => {
+                    cur_component.push(seg);
+                    let comp = cur_component.drain(..).collect();
+                    components.push((BezPath::from_vec(comp), true));
+                }
+                e => cur_component.push(e),
+            }
+        }
+        if cur_component.len() > 0 {
+            let comp = cur_component.drain(..).collect();
+            components.push((BezPath::from_vec(comp), false));
+        }
+        components
+    }
+
     /// Computes the tight bounding box around the path
     pub fn tight_bounding_box(&self) -> BoundingBox {
         let rect = self.data.bounding_box();
@@ -113,4 +147,42 @@ impl ToKurbo for glam::Vec2 {
     fn into_kurbo(self) -> kurbo::Vec2 {
         kurbo::Vec2::new(self.x as f64, self.y as f64)
     }
+}
+
+fn path_deriv(seg: &PathSeg) -> PathSeg {
+    match seg {
+        PathSeg::Line(l) => {
+            let pt = l.deriv().eval(0.0);
+            PathSeg::Line(Line::new(pt, pt))
+        }
+        PathSeg::Quad(q) => PathSeg::Line(q.deriv()),
+
+        PathSeg::Cubic(c) => PathSeg::Quad(c.deriv()),
+    }
+}
+
+fn path_curvature(seg: &PathSeg, t: f64) -> f64 {
+    match seg {
+        PathSeg::Line(l) => l.curvature(t),
+        PathSeg::Quad(q) => q.curvature(t),
+
+        PathSeg::Cubic(c) => c.curvature(t),
+    }
+}
+
+/// Finds the intersection of a derivative (really any path segment) with the given angle, starting ag `min_t`
+fn find_angle_intersect(deriv: &PathSeg, angle: f64, size: f64, min_t: f64) -> Option<f64> {
+    deriv
+        .intersect_line(Line::new(
+            Point::ZERO,
+            Point::ZERO + Vec2::from_angle(angle) * size,
+        ))
+        .iter()
+        .find_map(|res| {
+            if res.segment_t > min_t {
+                Some(res.segment_t)
+            } else {
+                None
+            }
+        })
 }
