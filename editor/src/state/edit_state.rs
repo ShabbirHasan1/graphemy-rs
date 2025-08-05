@@ -105,7 +105,7 @@ impl EditState {
                 }
                 side_bar::OpenCharCmd::Copy(path) => {
                     let name = path.last().cloned().unwrap_or_default();
-                    let base_name = name + "copy";
+                    let base_name = name + " copy";
                     let new_name = unique_name(&base_name, |name| {
                         !self
                             .file

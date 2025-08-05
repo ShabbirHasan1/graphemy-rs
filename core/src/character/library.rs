@@ -523,13 +523,27 @@ impl<'a> CharLibrary {
         from: CharLibPath,
         to: CharLibPath,
     ) -> Result<&CharLibNode, CharLibError> {
-        let node = match self.get_path(from) {
-            Some(node @ CharLibNode::Character(_)) | Some(node @ CharLibNode::Compound(_)) => {
-                Ok(node.clone())
+        let (mut node, orig_name) = match self.get_path(from) {
+            Some(node @ CharLibNode::Character(n)) | Some(node @ CharLibNode::Compound(n)) => {
+                Ok((node.clone(), n.clone()))
             }
             _ => Err(CharLibError::PathNotFound),
         }?;
         if let Some((name, path)) = to.split_last() {
+            node.rename(name.clone());
+            match &node {
+                CharLibNode::Character(_) => {
+                    if let Some(ch) = self.library.get(&orig_name) {
+                        self.library.insert(name.clone(), ch.clone());
+                    }
+                }
+                CharLibNode::Compound(_) => {
+                    if let Some(cmp) = self.compounds.get(&orig_name) {
+                        self.compounds.insert(name.clone(), cmp.clone());
+                    }
+                }
+                _ => {}
+            }
             self.tree
                 .insert(&path, &InsertPosition::After(name.clone()), node)?;
         }
