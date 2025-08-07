@@ -214,7 +214,7 @@ impl<'s, 'c> Typesetter<'s, 'c> {
                 let can_squeeze = matches!(self.typeset_settings.align, TypesetAlignment::Justify)
                     && overrun
                         < (self.line_buf.len() as f32 * self.settings.justify.max_squeeze().abs());
-                if self.context.line_pos() == 0 || can_squeeze {
+                if self.line_buf.is_empty() || can_squeeze {
                     self.commit_word();
                     start_word = true;
                     if matches!(self.typeset_settings.align, TypesetAlignment::Justify) {
